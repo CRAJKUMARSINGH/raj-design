@@ -69,7 +69,7 @@ def build(path,out,overrides,baseline=None,*,replayed=None):
     rows.append([s.title,c.coordinate,label,formula,sub,fmt(b),fmt(a),status,replacement])
     equations = [p('Equation: '+formula)]
     if replacement:
-     equations.append(p('Reconstructed equation: '+replacement))
+     equations.append(p('Equation used for replay: '+replacement))
     blocks.append(KeepTogether([p(f'{c.coordinate}  |  {label[:350]}','Step'),*equations,p('Numerical substitution: '+sub),p('Computed: '+fmt(a)+'   |   Original stored: '+fmt(b)+'   |   '+status),Spacer(1,3)]))
   if local: sections.append((s.title,local,blocks))
  story.extend([p('RAJ-DESIGN','Title'),p('Legacy engineering computation record','Heading1'),p('Source: '+path.name),p('Experimental legacy calculation engine. Original worksheet wording is retained as historical context.'),p('Computed cells are compared with original workbook caches. Missing dependencies are marked unresolved.'),p('Baseline comparison: '+str(dict(counts)),'Heading2'),p('DIFFERS can also result from intentional input overrides. Range substitutions are not expanded. Worksheet text may contain stale conclusions.'),p('Calculation chapters','Heading2')])

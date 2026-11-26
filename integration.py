@@ -4,12 +4,15 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 
 from anchorage import review_som_anchorage
 from bedach import review_estimate, review_footings, review_measurements
+from drawings import export_legacy_geometry
 from engine import calculate, sheet_values
+from foundation import review_som_bearing
 from hydraulics import compare_som_afflux, compare_som_hydraulics
 from project import LegacyProject
 from reinforcement import compare_som_caps
@@ -17,7 +20,7 @@ from repair import bedach_load_summary_repairs, bedach_title_array, plan_repairs
 from report import build
 from template_report import render
 from unresolved import write_unresolved
-from workbook import load_source_workbook, write_workbook
+from workbook import load_source_workbook, sheet_parts, write_workbook
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = ROOT / "sources"
@@ -41,7 +44,9 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
     if array_values:
         raw.update({f"'[{source.name}]{sheet.upper()}'!{cell}": value
                     for (sheet, cell), value in array_values.items()})
-    replayed = {("loadsumm ", cell): "=" + expression for _, cell, _, expression in reconstructed}
+    with ZipFile(source) as package:
+        titles = {part: sheet for sheet, part in sheet_parts(package)}
+    replayed = {(titles[part], cell): "=" + expression for part, cell, _, expression in changes}
     statuses = build(source, output / f"{stem}.pdf", overrides, baseline=raw, replayed=replayed)
     filename = "recalculated.xlsx" if stem == "legacy" else f"{stem}.xlsx"
     print_metadata = write_workbook(source, output / filename, overrides, computed=fresh, repairs=changes,
@@ -69,8 +74,11 @@ def audit(out, project):
         if project.case == "som":
             metadata = run_workbook(SOM, stage, project.overrides, som=True)
             workbook = stage / "recalculated.xlsx"
-            metadata["report_pages"] = render(workbook, stage / "design-report.pdf")
             calculated = load_workbook(workbook, data_only=True)
+            metadata["bearing_review"] = review_som_bearing(calculated)
+            metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
+            metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
+                                               review=metadata)
             for key, review in (("hydraulic_comparison", compare_som_hydraulics),
                                 ("afflux_comparison", compare_som_afflux),
                                 ("cap_flexure_comparison", compare_som_caps),
@@ -82,8 +90,11 @@ def audit(out, project):
         elif project.case == "sirval":
             metadata = run_workbook(SIRVAL, stage, {})
             metadata["estimate"] = run_workbook(ESTIMATE, stage, {}, stem="estimate")
+            calculated = load_workbook(stage / "recalculated.xlsx", data_only=True)
+            metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
+            metadata["drawing_geometry"]["design_notes_span_cc_m"] = 10.8
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
-                                               case="sirval", estimate=stage / "estimate.xlsx")
+                                               case="sirval", estimate=stage / "estimate.xlsx", review=metadata)
         else:
             source = BEDACH_SOURCES[project.case]
             high_level = project.case == "bedach-high"

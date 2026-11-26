@@ -71,7 +71,7 @@ def write_svg(path, lines, annotation, waterline=False):
     path.write_text("".join(markup), encoding="utf-8")
 
 
-def export(inputs, out):
+def export(inputs, out, *, basis=""):
     project = GeometryProject(**inputs)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -81,7 +81,32 @@ def export(inputs, out):
          f"Deck RL {project.deck:g} m, HFL {project.hfl:g} m, span c/c {project.span:g} m"),
     ]
     for name, lines, dimensions in descriptions:
-        title = f"{name.capitalize()} | {dimensions} | NOT FOR CONSTRUCTION"
+        heading = f"{basis} {name}" if basis else name.capitalize()
+        title = f"{heading} | {dimensions} | NOT FOR CONSTRUCTION"
         write_svg(out / f"{name}.svg", lines, title, name == "elevation")
         write_dxf(out / f"{name}.dxf", lines, title, name == "elevation")
     return project.results()
+
+
+def export_legacy_geometry(book, case, out):
+    """Draw SOM or SIRVAL at the stability workbook geometry, with source locations."""
+    sheet = book["STABILITY CHECK FOR PIER"]
+    refs = {"span": "E6", "width": "E7", "hfl": "E8", "deck": "E21", "thickness": "H27"}
+    values = {key: sheet[cell].value for key, cell in refs.items()}
+    sources = {key: f"{sheet.title}!{cell}" for key, cell in refs.items()}
+    if case == "som":
+        values["n"] = book["afflux calculation"]["C18"].value
+        sources["n"] = "afflux calculation!C18"
+    else:
+        values["n"] = 8
+        sources["n"] = "SIRVAL design notes, Decking Arrangement"
+    values["pier"] = values["span"] - sheet["E5"].value
+    sources["pier"] = f"{sheet.title}!E6 minus E5"
+    values["skew"] = 0
+    sources["skew"] = f"{case.upper()} preamble, Decking Arrangement (right-angle crossing)"
+    return {
+        "inputs": values,
+        "sources": sources,
+        "scope": "Schematic deck and support axes. Elevation shows structural slab thickness.",
+        "results": export(values, out, basis=f"{case.upper()} workbook"),
+    }

@@ -19,7 +19,9 @@ from takeoff import calculate as calculate_takeoff, export_takeoff
 
 RUNS = ROOT / "output" / "projects"
 SAMPLE_RUNS = ROOT / "output" / "verified"
-SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL", "takeoff-demo": "BOQ and BBS example"}
+SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL",
+                 "som-hydraulic-inputs": "SOM modified roughness and silt factor",
+                 "takeoff-demo": "BOQ and BBS example"}
 ARTIFACTS = {
     "project.json": "Project JSON",
     "plan.svg": "Plan SVG",
@@ -52,6 +54,8 @@ GEOMETRY_LABELS = {
 }
 LEGACY_LABELS = {
     "hfl": "High flood level (m)",
+    "manning_n": "Manning roughness coefficient",
+    "silt_factor": "Legacy scour silt factor",
     "sbc_t_m2": "Legacy SBC (t/m²)",
     "rock_embedment": "Rock embedment (m)",
 }
@@ -103,6 +107,23 @@ def table(values, labels):
         displayed = "Unpriced" if value is None else f"{value:.5g}" if isinstance(value, float) else str(value)
         cells.append(f"<tr><th>{escape(labels.get(key, key))}</th><td>{escape(displayed)}</td></tr>")
     return "<table>" + "".join(cells) + "</table>"
+
+
+def som_bearing_results(results):
+    cases = results.get("bearing_review")
+    if not cases:
+        return ""
+    rows = {}
+    for case in cases:
+        peak = case.get("model_max_kpa")
+        capacity = case["active_sbc_kpa"]
+        detail = f" ({peak:.2f} / {capacity:.2f} kN/m²)" if peak is not None else ""
+        rows[case["case"]] = case["screen"] + detail
+    return (
+        f'<section><h2>SOM foundation bearing</h2>{table(rows, {})}'
+        '<p>Model peak pressure and active bearing capacity. Full details are in the PDF and audit JSON.</p>'
+        '</section>'
+    )
 
 
 def bedach_results(results):
@@ -229,7 +250,8 @@ class Handler(BaseHTTPRequestHandler):
         if results is not None:
             values = results["comparison"] if kind == "legacy" else results
             result_html = (f'<section><h2>Saved run</h2>{table(values, RESULT_LABELS)}'
-                           f'<ul>{links(folder, route)}</ul></section>{bedach_results(results)}')
+                           f'<ul>{links(folder, route)}</ul></section>'
+                           f'{som_bearing_results(results)}{bedach_results(results)}')
         sample_links = "".join(
             f"<h3>{label}</h3><ul>{links(SAMPLE_RUNS / key, '/samples/' + key)}</ul>"
             for key, label in SAMPLE_LABELS.items()
@@ -271,7 +293,7 @@ li{{margin:4px 0}}
 <header><h1>RAJ-DESIGN</h1><p>Offline bridge design review and workbook replay</p></header>
 <main>{result_html}
 <section><h2>Legacy workbook verification</h2>
-<p>SOM accepts the three mapped overrides below. Blank fields use source values. SIRVAL and BEDACH use source values.
+<p>SOM accepts the mapped overrides below. Blank fields use source values. SIRVAL and BEDACH use source values.
 All results require engineering review before construction.</p>
 <form action="/legacy" method="post"><div class="grid">
 <label>Bridge project<select name="case">{case_options}</select></label>

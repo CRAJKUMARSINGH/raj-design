@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from zipfile import ZipFile
 
+import ezdxf
 from openpyxl import load_workbook
 from pypdf import PdfReader
 
@@ -50,6 +51,20 @@ def verify_unresolved(folder, result):
     assert row_count == sum(result["unresolved_categories"].values())
 
 
+def verify_legacy_drawings(folder, result, spans, span_cc, hfl):
+    geometry = result["drawing_geometry"]
+    assert geometry["inputs"]["n"] == spans
+    assert math.isclose(geometry["inputs"]["span"], span_cc)
+    plan = ezdxf.readfile(folder / "plan.dxf")
+    elevation = ezdxf.readfile(folder / "elevation.dxf")
+    assert plan.units == elevation.units == ezdxf.units.M
+    assert len(plan.modelspace().query("LINE")) == spans + 3
+    mark, = elevation.modelspace().query('LINE[layer=="HFL"]')
+    assert math.isclose(mark.dxf.start.y, hfl)
+    assert math.isclose(mark.dxf.end.x, spans * span_cc)
+    assert all((folder / f"{view}.svg").is_file() for view in ("plan", "elevation"))
+
+
 def verify(output):
     verify_source_hashes()
     som_cases = {
@@ -61,6 +76,7 @@ def verify(output):
         folder = output / case
         result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
         verify_unresolved(folder, result)
+        verify_legacy_drawings(folder, result, 12, 8.8, hfl)
         book = verify_workbook(SOM, folder / "recalculated.xlsx")
         assert book["HYDRAULICS"]["F4"].value == hfl
         assert math.isclose(book["HYDRAULICS"]["C35"].value, discharge)
@@ -83,20 +99,43 @@ def verify(output):
         for item in result["anchorage_review"]["comparisons"].values():
             assert math.isclose(item["named"], item["workbook"], rel_tol=1e-9)
         assert result["anchorage_review"]["status"] == "engineering_review_required"
+        bearing = result["bearing_review"]
+        assert len(bearing) == 11
+        assert all(item["active_sbc_kpa"] == 10 * sbc for item in bearing)
+        for cell in ("D225", "D279"):
+            screen = next(item for item in bearing if item["workbook_max_cell"] == cell)
+            assert math.isclose(screen["peak_difference_kpa"], 12, abs_tol=1e-8)
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    [f"{hfl:.3f} m", f"{scour:.3f} m", "Archived standard slab drawing",
-                    "Bed Slope", "River longitudinal section", "UNRESOLVED"])
+                    "Bed Slope", "River longitudinal section", "UNRESOLVED",
+                    "Current SOM foundation bearing screen", f"{10 * sbc:.2f}",
+                    "Schematic plan and elevation", "12 spans at 8.8 m c/c"])
         print(f"{case}: {result['report_pages']} PDF pages, {result['comparison']}")
 
     folder = output / "sirval"
     result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
     verify_unresolved(folder, result)
+    verify_legacy_drawings(folder, result, 8, 11.2, 87.75)
+    assert result["drawing_geometry"]["design_notes_span_cc_m"] == 10.8
     verify_workbook(SIRVAL, folder / "recalculated.xlsx")
     verify_workbook(ESTIMATE, folder / "estimate.xlsx")
     verify_pdf(folder / "design-report.pdf", result["report_pages"],
-               ["SIRVAL design provenance", "11.2 m c/c", "10.80 m c/c", "Archived estimate and rates"])
+               ["SIRVAL design provenance", "11.2 m c/c", "10.80 m c/c", "Archived estimate and rates",
+                "Schematic plan and elevation", "8 spans at 11.2 m c/c"])
     print(f"sirval: {result['report_pages']} PDF pages, {result['comparison']}, "
           f"estimate {result['estimate']['comparison']}")
+    folder = output / "som-hydraulic-inputs"
+    result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
+    verify_unresolved(folder, result)
+    book = verify_workbook(SOM, folder / "recalculated.xlsx")
+    assert book["HYDRAULICS"]["C32"].value == .036
+    assert book["afflux calculation"]["G27"].value == 1.7
+    assert math.isclose(book["HYDRAULICS"]["C35"].value, 899.9299344694023 * .033 / .036)
+    assert book["afflux calculation"]["B33"].value < 5.82
+    for key in ("hydraulic_comparison", "afflux_comparison"):
+        assert all(math.isclose(item["named"], item["workbook"], rel_tol=1e-9)
+                   for item in result[key].values())
+    verify_pdf(folder / "design-report.pdf", result["report_pages"], ["0.036", "1.700"])
     for case, source in BEDACH_SOURCES.items():
         folder = output / case
         result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))

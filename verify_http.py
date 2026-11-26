@@ -62,10 +62,17 @@ def check_routes(client):
     status, _, content = request("POST", "/import", {"kind": "takeoff", "project_json": takeoff})
     assert status == 200 and b"Synthetic takeoff example" in content
 
-    status, route, _ = request("POST", "/legacy", {"case": "som", "hfl": "101"})
+    status, route, _ = request("POST", "/legacy",
+                               {"case": "som", "hfl": "101", "manning_n": "0.036"})
     assert status == 303
+    status, _, content = request("GET", route)
+    assert status == 200 and b"SOM foundation bearing" in content and b"Within active SBC" in content
+    assert b"elevation.dxf" in content
     status, _, content = request("GET", f"{route}/audit.json")
-    assert status == 200 and json.loads(content)["project"]["hfl"] == 101
+    assert status == 200
+    payload = json.loads(content)
+    assert payload["project"]["hfl"] == payload["drawing_geometry"]["inputs"]["hfl"] == 101
+    assert payload["project"]["manning_n"] == .036
     status, _, content = request("GET", f"{route}/unresolved.csv")
     assert status == 200 and b"AQUEDUCT ACROSS SOM RIVER 181205.xls" in content
     status, _, content = request("GET", f"{route}/design-report.pdf")

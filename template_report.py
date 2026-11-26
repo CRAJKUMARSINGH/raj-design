@@ -17,7 +17,8 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
 from bedach import ESTIMATE_SHEETS, numeric
-from project import CASE_LABELS
+from drawings import elevation, plan
+from project import CASE_LABELS, GeometryProject
 from worksheet_assets import EMU_PER_POINT, archived_sheet_images, load_assets, paint_chart, paint_shape
 
 
@@ -273,7 +274,7 @@ def point(marker, xs, ys, scale, offset):
     return xs[col] + dx / EMU_PER_POINT * scale, offset - ys[row] - dy / EMU_PER_POINT * scale
 
 
-def print_index(pdf, sections, book):
+def print_index(pdf, sections, book, has_arrangement):
     if pdf.case == "som":
         subtitle = "Kherwara - Jawas - Suveri Road | Km 9/000"
         title = "Design of submersible bridge across SOM River"
@@ -313,13 +314,15 @@ def print_index(pdf, sections, book):
         pdf.drawRightString(MARGIN + 20, y, str(number))
         pdf.setFont("Helvetica", 9)
         pdf.drawString(MARGIN + 30, y, title)
-        if sheets or number == 1:
+        if sheets or number == 1 or (number == 11 and has_arrangement):
             pdf.linkRect("", f"section-{number}", (MARGIN, y - 3, 355, y + 9), relative=0)
         note = AVAILABILITY.get(number) if pdf.case == "som" else None
         if pdf.case == "sirval" and not sheets and number != 1:
             note = "Referenced annexure unavailable in the supplied SIRVAL source files."
         if pdf.case == "sirval" and number == 9:
             note = "Available bed slope worksheet. Original complete survey unavailable."
+        if number == 11 and has_arrangement:
+            note = "Schematic plan and elevation from workbook geometry."
         if is_bedach:
             note = {
                 8: "Archived footing inputs and cantilever/return wall checks.",
@@ -414,6 +417,86 @@ def display_number(value, *, decimals=2):
     return f"{value:,.{decimals}f}" if numeric(value) else "Unavailable"
 
 
+def print_som_bearing_review(pdf, cases):
+    header(pdf, "5. Design of Pier Footing | Section 8 abutment bearing included",
+           "Current SOM foundation bearing screen")
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(MARGIN, TOP - 15,
+                   "Linear elastic contact check using the recalculated workbook loads and active SBC.")
+    columns = ((MARGIN + 8, "Load case"), (246, "Worksheet peak"),
+               (350, "Model peak"), (448, "Model minimum"), (558, "Active SBC"), (650, "Screen"))
+    y = TOP - 45
+    pdf.setFillColor(TEAL)
+    pdf.rect(MARGIN, y - 9, PAGE_W - MARGIN * 2, 23, fill=1, stroke=0)
+    pdf.setFillColor(colors.white)
+    pdf.setFont("Helvetica-Bold", 9)
+    for x, label in columns:
+        pdf.drawString(x, y, label)
+    for i, case in enumerate(cases):
+        y -= 24
+        if i % 2 == 0:
+            pdf.setFillColor(colors.HexColor("#eef4f4"))
+            pdf.rect(MARGIN, y - 9, PAGE_W - MARGIN * 2, 24, fill=1, stroke=0)
+        pdf.setFillColor(INK)
+        pdf.setFont("Helvetica", 9)
+        pressures = [display_number(case.get(key)) for key in (
+            "workbook_max_kpa", "model_max_kpa", "model_min_kpa", "active_sbc_kpa")]
+        for (x, _), value in zip(columns, (case["case"], *pressures, case["screen"])):
+            pdf.drawString(x, y, value)
+    y -= 29
+    notes = (
+        "Pressures are in kN/m². The abutment uses a one-metre strip and a resultant before workbook rounding.",
+        "SOM pier worksheet D225 and D279 deduct 12 kN/m² from the peak. Confirm the basis of the deductions.",
+        "Fixed conclusions in the workbook are historical. Sliding, overturning and detailing require separate checks.",
+        "See audit.json for load and pressure cell references. Site bearing capacity still requires confirmation.",
+    )
+    for note in notes:
+        pdf.drawString(MARGIN, y, note)
+        y -= 15
+    pdf.showPage()
+
+
+def print_arrangement(pdf, geometry):
+    project = GeometryProject(**geometry["inputs"])
+    pdf.bookmarkPage("section-11")
+    pdf.addOutlineEntry("11. General Arrangement Drawing", "section-11")
+    header(pdf, "11. General Arrangement Drawing", "Workbook geometry | Schematic plan and elevation")
+    length = project.n * project.span
+    left = MARGIN + 28
+    right = PAGE_W - MARGIN - 45
+    scale = (right - left) / length
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(MARGIN, TOP - 18,
+                   f"{project.n:g} spans at {project.span:g} m c/c | "
+                   f"{project.width:g} m wide | {length:.2f} m between end support axes")
+    pdf.drawString(MARGIN, TOP - 53, "Plan")
+    pdf.drawString(MARGIN, TOP - 206, "Elevation")
+    high = max(project.deck, project.hfl)
+    low = min(project.deck - project.thickness, project.hfl)
+    for lines, base, datum, drawing_scale, waterline in (
+        (plan(project), TOP - 150, 0, scale, False),
+        (elevation(project), TOP - 245, high, min(scale, 72 / (high - low)), True),
+    ):
+        for index, (x1, y1, x2, y2) in enumerate(lines):
+            is_waterline = waterline and index == len(lines) - 1
+            pdf.setStrokeColor(TEAL if is_waterline else INK)
+            pdf.setDash([5, 3] if is_waterline else [])
+            pdf.line(left + x1 * drawing_scale, base + (y1 - datum) * drawing_scale,
+                     left + x2 * drawing_scale, base + (y2 - datum) * drawing_scale)
+    pdf.setDash([])
+    pdf.drawString(MARGIN, TOP - 334,
+                   f"Deck RL {project.deck:.3f} m | HFL {project.hfl:.3f} m | "
+                   f"Structural slab thickness {project.thickness:g} m")
+    notes = ["Support axes and slab envelope are schematic. The signed arrangement and structural details are unavailable.",
+             "Metre-coordinate DXF and SVG files accompany the report. Source cells are listed in audit.json."]
+    if "design_notes_span_cc_m" in geometry:
+        notes.append(f"The SIRVAL design notes give {geometry['design_notes_span_cc_m']:.2f} m c/c. "
+                     f"This drawing uses the worksheet spacing of {project.span:.2f} m c/c.")
+    for index, note in enumerate(notes):
+        pdf.drawString(MARGIN, TOP - 368 - 15 * index, note)
+    pdf.showPage()
+
+
 def print_sbc_exhibits(pdf, source):
     with ZipFile(source) as package:
         for number, (_, data) in enumerate(archived_sheet_images(package, "SBC"), 1):
@@ -493,6 +576,8 @@ def print_hydraulic_summary(pdf, book):
     pdf.setFont("Helvetica", 10)
     active = [
         ("HFL", hydraulic["F4"].value, "m", "HYDRAULICS F4"),
+        ("Manning roughness coefficient", hydraulic["C32"].value, "", "HYDRAULICS C32"),
+        ("Legacy scour silt factor", sheet["G27"].value, "", "afflux calculation G27"),
         ("Unrounded Manning discharge", hydraulic["C35"].value, "m³/s", "HYDRAULICS C35"),
         ("Discharge used in legacy scour", sheet["C14"].value, "m³/s", "afflux calculation C14"),
         ("Mean scour depth", sheet["B33"].value, "m", "afflux calculation B33"),
@@ -503,7 +588,7 @@ def print_hydraulic_summary(pdf, book):
     y = TOP - 20
     for label, value, unit, reference in active:
         pdf.drawString(MARGIN, y, label)
-        result = f"{value:.3f} {unit}" if type(value) in (float, int) else "UNRESOLVED"
+        result = f"{value:.3f} {unit}".rstrip() if type(value) in (float, int) else "UNRESOLVED"
         pdf.drawRightString(390, y, result)
         pdf.drawString(435, y, reference)
         y -= 22
@@ -585,7 +670,8 @@ def render(source, output, *, case="som", estimate=None, review=None):
                       if name in book))
         for number, (title, sheets) in enumerate(labels, 1)
     ]
-    print_index(pdf, sections, book)
+    arrangement = (review or {}).get("drawing_geometry")
+    print_index(pdf, sections, book, bool(arrangement))
     if not is_bedach:
         (print_preamble if case == "som" else print_sirval_preamble)(pdf, book)
     for number, (title, sheets) in enumerate(sections, 1):
@@ -603,8 +689,12 @@ def render(source, output, *, case="som", estimate=None, review=None):
             print_sbc_exhibits(pdf, source)
         if case == "som" and number == 2:
             print_hydraulic_summary(pdf, book)
+        if case == "som" and number == 5 and review and "bearing_review" in review:
+            print_som_bearing_review(pdf, review["bearing_review"])
         if case == "som" and number == 9:
             print_reference_profiles(pdf)
+        if arrangement and number == 11:
+            print_arrangement(pdf, arrangement)
     if case == "som":
         print_reference_plates(pdf)
     if estimate:

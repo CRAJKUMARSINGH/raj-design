@@ -1,15 +1,34 @@
+import csv
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from bedach import review_footings
-from foundation import uniaxial_contact
+from foundation import review_som_bearing, uniaxial_contact
 from integration import BEDACH_SOURCES, SOM
 from unresolved import linked_filenames, source_dependency, write_unresolved
 from workbook import load_source_workbook
 
 
 class FoundationTests(unittest.TestCase):
+    def test_som_bearing_follows_active_capacity_and_exposes_peak_adjustment(self):
+        book = load_source_workbook(SOM, data_only=True)
+        cases = review_som_bearing(book)
+        self.assertEqual(len(cases), 11)
+        self.assertEqual(cases[0]["screen"], "Within active SBC")
+        self.assertAlmostEqual(cases[0]["peak_difference_kpa"], 0)
+        adjusted = [case["workbook_max_cell"] for case in cases
+                    if case["peak_difference_kpa"] > 10]
+        self.assertEqual(adjusted, ["D225", "D279"])
+        self.assertAlmostEqual(cases[-1]["model_max_kpa"], 159.922568, places=5)
+        book["STABILITY CHECK FOR PIER"]["G17"] = 130
+        self.assertEqual(review_som_bearing(book)[0]["screen"], "Exceeds active SBC")
+        book["STABILITY CHECK FOR PIER"]["H213"] = 10_000
+        self.assertEqual(review_som_bearing(book)[0]["screen"], "Withheld: uplift")
+        book["STABILITY CHECK FOR PIER"]["H213"] = "#N/A"
+        self.assertEqual(review_som_bearing(book)[0]["screen"], "Unavailable")
+
     def test_full_and_partial_contact_equilibrium(self):
         full = uniaxial_contact(600, 6, 2, 600)
         self.assertEqual(full["state"], "full_contact")
@@ -51,6 +70,13 @@ class FoundationTests(unittest.TestCase):
             target = Path(folder) / "unresolved.csv"
             source.write_text("sheet,cell,status,formula,replayed_formula\n"
                               "Table,F5,UNRESOLVED,=[1]TROUGH!A21,\n"
-                              "Table,F6,MATCH,=F5,\n", encoding="utf-8")
-            self.assertEqual(write_unresolved(SOM, source, target), {"External reference": 1})
-            self.assertIn(expected, target.read_text(encoding="utf-8-sig"))
+                              "Table,F6,MATCH,=F5,\n"
+                              "Other,A1,UNRESOLVED,=SUM('TABLE'!$F$5:$F$6),\n"
+                              "Other,A2,UNRESOLVED,=10,=A1\n", encoding="utf-8")
+            self.assertEqual(write_unresolved(SOM, source, target),
+                             {"External reference": 1, "Depends on external reference or source error": 2})
+            with target.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(json.loads(rows[-1]["unresolved_precedents"]), [["Other", "A1"]])
+            self.assertEqual(json.loads(rows[-1]["terminal_precedents"])[0]["linked_workbook"],
+                             expected)

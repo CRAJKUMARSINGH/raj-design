@@ -7,6 +7,8 @@ from design import geometry, quantities
 
 BINDINGS = {
     "hfl": "HYDRAULICS!F4",
+    "manning_n": "HYDRAULICS!C32",
+    "silt_factor": "afflux calculation!G27",
     "sbc_t_m2": "STABILITY CHECK FOR PIER!E17",
     "rock_embedment": "STABILITY CHECK FOR PIER!E19",
 }
@@ -23,6 +25,8 @@ class LegacyProject:
     schema_version: int = 1
     case: str = "som"
     hfl: float | None = None  # metres, reduced level
+    manning_n: float | None = None  # legacy Manning roughness coefficient
+    silt_factor: float | None = None  # legacy scour equation silt factor
     sbc_t_m2: float | None = None  # workbook convention: t/m²
     rock_embedment: float | None = None  # metres
 
@@ -50,8 +54,8 @@ class LegacyProject:
                 continue
             if type(value) not in (float, int) or not math.isfinite(value):
                 raise ValueError(f"{field} requires a finite number.")
-            if field == "sbc_t_m2" and value <= 0:
-                raise ValueError("SBC must be positive.")
+            if field in {"manning_n", "silt_factor", "sbc_t_m2"} and value <= 0:
+                raise ValueError(f"{field} must be positive.")
             if field == "rock_embedment" and value < 0:
                 raise ValueError("Rock embedment must be zero or greater.")
 
