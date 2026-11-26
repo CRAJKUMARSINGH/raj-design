@@ -1,0 +1,82 @@
+[
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(span,AA27:AC39,2,0.1)",
+    "VLOOKUP(LLOAD!$C$25,AA27:AC39,2,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(span,AA27:AC39,3,0.1)",
+    "VLOOKUP(LLOAD!$C$25,AA27:AC39,3,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "span",
+    "LLOAD!$C$25"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "load1*0.9*3-I109",
+    "LLOAD!$D$192*0.9*3-I109"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(two_span_length,T195:W200,2,0.1)",
+    "VLOOKUP(LLOAD!$T$200,T195:W200,2,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(two_span_length,T195:W200,4,0.1)",
+    "VLOOKUP(LLOAD!$T$200,T195:W200,4,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(two_span_length,T195:W200,3,0.1)",
+    "VLOOKUP(LLOAD!$T$200,T195:W200,3,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(load1,R218:S221,2,0.1)",
+    "VLOOKUP(LLOAD!$D$192,R218:S221,2,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "VLOOKUP(load,Q205:S214,3,0.1)",
+    "VLOOKUP(LLOAD!$E$192,Q205:S214,3,0.1)"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "load1-I202",
+    "LLOAD!$D$192-I202"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "load1*2-H226",
+    "LLOAD!$D$192*2-H226"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "load1*0.9*3-H250",
+    "LLOAD!$D$192*0.9*3-H250"
+  ],
+  [
+    "xl/worksheets/sheet14.xml",
+    "load1*0.9*3-H274",
+    "LLOAD!$D$192*0.9*3-H274"
+  ],
+  [
+    "xl/worksheets/sheet13.xml",
+    "'[6]STABILITY CHECK FOR PIER'!H27",
+    "'STABILITY CHECK FOR PIER'!H27"
+  ],
+  [
+    "xl/worksheets/sheet13.xml",
+    "'[6]STABILITY CHECK ABUTMENT'!F4",
+    "'STABILITY CHECK ABUTMENT'!F4"
+  ],
+  [
+    "xl/worksheets/sheet13.xml",
+    "'[6]STABILITY CHECK FOR PIER'!H28",
+    "'STABILITY CHECK FOR PIER'!H28"
+  ]
+]

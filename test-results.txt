@@ -1,0 +1,18 @@
+test_invalid (test_design.Tests.test_invalid) ... ok
+test_sirval (test_design.Tests.test_sirval) ... ok
+test_som_abutment (test_design.Tests.test_som_abutment) ... FAIL
+test_uplift (test_design.Tests.test_uplift) ... ok
+
+======================================================================
+FAIL: test_som_abutment (test_design.Tests.test_som_abutment)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/raj08/test_design.py", line 7, in test_som_abutment
+    r=abutment(1004.041,8.05,4132.472,471.349,194.4,.6,200);self.assertAlmostEqual(r['overturning'],8.77,places=2);self.assertAlmostEqual(r['sliding'],3.1,places=1);self.assertAlmostEqual(r['q_max'],160.06,delta=.1)
+                                                                                                                                                                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 159.9225678021682 != 160.06 within 0.1 delta (0.13743219783179939 difference)
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (failures=1)
