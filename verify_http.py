@@ -66,6 +66,8 @@ def check_routes(client):
     assert status == 303
     status, _, content = request("GET", f"{route}/audit.json")
     assert status == 200 and json.loads(content)["project"]["hfl"] == 101
+    status, _, content = request("GET", f"{route}/unresolved.csv")
+    assert status == 200 and b"AQUEDUCT ACROSS SOM RIVER 181205.xls" in content
     status, _, content = request("GET", f"{route}/design-report.pdf")
     report = PdfReader(BytesIO(content))
     assert status == 200 and "101.000 m" in report.pages[1].extract_text()

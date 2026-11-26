@@ -343,15 +343,18 @@ def bedach_review_summary(pdf, number, review):
     if number == 8:
         heading = "Cantilever abutments and return walls"
         caption = "Eccentricity screen using the archived axial load, longitudinal moment and footing length."
-        columns = ("Worksheet", "Length (m)", "Ecc. (m)", "Source pressure", "Contact screen")
-        positions = (40, 282, 358, 423, 540)
+        columns = ("Worksheet", "Length (m)", "Ecc. (m)", "Source pressure", "Contact screen", "Model peak")
+        positions = (40, 265, 328, 393, 512, 733)
         entries = []
         for row in review["abutment_review"]:
+            peak = (row.get("uniaxial_contact") or {}).get("q_max_kpa")
             entries.append((row["sheet"], display_number(row["length_m"]), display_number(row["eccentricity_m"]),
-                            display_number(row["archived_pressure_kpa"]) + " kN/m²", row["status"]))
+                            display_number(row["archived_pressure_kpa"]) + " kN/m²", row["status"],
+                            f"{peak:.2f} kN/m²" if numeric(peak) else "Withheld"))
         notes = (
             "The screen uses e = |M| / V along the stated longitudinal axis. Confirm the load axis and footing dimensions.",
-            "Source pressure is an archived result. Contact outside the middle third requires separate analysis.",
+            "The model peak uses the listed total force and plan dimensions with uniaxial, compression-only contact.",
+            "Confirm the total-force versus strip-load basis before comparing the model peak with the archived pressure.",
             "Archived sheets may retain SIRVAL titles, reduced levels or loads. Verify these before reusing the design.",
         )
     else:

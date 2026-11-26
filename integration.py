@@ -16,6 +16,7 @@ from reinforcement import compare_som_caps
 from repair import bedach_load_summary_repairs, bedach_title_array, plan_repairs
 from report import build
 from template_report import render
+from unresolved import write_unresolved
 from workbook import load_source_workbook, write_workbook
 
 ROOT = Path(__file__).resolve().parent
@@ -45,6 +46,8 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
     filename = "recalculated.xlsx" if stem == "legacy" else f"{stem}.xlsx"
     print_metadata = write_workbook(source, output / filename, overrides, computed=fresh, repairs=changes,
                                     array_values=array_values)
+    ledger_name = "unresolved.csv" if stem == "legacy" else f"{stem}-unresolved.csv"
+    unresolved = write_unresolved(source, output / f"{stem}.csv", output / ledger_name)
     return {
         "source": source.name,
         "overrides": overrides,
@@ -52,6 +55,7 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
         "reconstructed_formula_cells": [cell for _, cell, _, _ in reconstructed],
         "invalid_print_names_removed": print_metadata,
         "comparison": statuses,
+        "unresolved_categories": unresolved,
         "elapsed_seconds": round(perf_counter() - start, 3),
     }
 

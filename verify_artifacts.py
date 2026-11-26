@@ -1,6 +1,7 @@
 """Verify generated sample artifacts and original file hashes."""
 
 import hashlib
+import csv
 import json
 import math
 from pathlib import Path
@@ -42,6 +43,13 @@ def verify_pdf(path, pages, expected):
     assert "NOT FOR CONSTRUCTION" in text
 
 
+def verify_unresolved(folder, result):
+    with (folder / "unresolved.csv").open(encoding="utf-8-sig", newline="") as stream:
+        row_count = sum(1 for _ in csv.DictReader(stream))
+    assert row_count == result["comparison"].get("UNRESOLVED", 0)
+    assert row_count == sum(result["unresolved_categories"].values())
+
+
 def verify(output):
     verify_source_hashes()
     som_cases = {
@@ -52,6 +60,7 @@ def verify(output):
     for case, (hfl, discharge, scour, sbc, embedment, footing) in som_cases.items():
         folder = output / case
         result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
+        verify_unresolved(folder, result)
         book = verify_workbook(SOM, folder / "recalculated.xlsx")
         assert book["HYDRAULICS"]["F4"].value == hfl
         assert math.isclose(book["HYDRAULICS"]["C35"].value, discharge)
@@ -81,6 +90,7 @@ def verify(output):
 
     folder = output / "sirval"
     result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
+    verify_unresolved(folder, result)
     verify_workbook(SIRVAL, folder / "recalculated.xlsx")
     verify_workbook(ESTIMATE, folder / "estimate.xlsx")
     verify_pdf(folder / "design-report.pdf", result["report_pages"],
@@ -90,6 +100,7 @@ def verify(output):
     for case, source in BEDACH_SOURCES.items():
         folder = output / case
         result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
+        verify_unresolved(folder, result)
         book = verify_workbook(source, folder / "recalculated.xlsx")
         estimate = result["estimate_review"]
         assert estimate["abstract_matches"]
@@ -99,6 +110,7 @@ def verify(output):
         assert (folder / "measurements.csv").is_file()
         assert book["Tech Report"]["D3"].value.startswith("DESIGN OF")
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
+        assert result["abutment_review"][-1]["uniaxial_contact"]["q_max_kpa"] is None
         if case == "bedach-high":
             assert result["replayed_array"]["destination"] == "Tech Report!D3:K3"
             assert load_workbook(folder / "recalculated.xlsx")["Tech Report"].array_formulae == {"D3": "D3:K3"}
@@ -109,7 +121,7 @@ def verify(output):
             spans = 12
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    ["Cantilever abutments and return walls", "Estimate reconciliation",
-                    "Archived foundation evidence", "Bridge measurements"])
+                    "Archived foundation evidence", "Bridge measurements", "Model peak", "Withheld"])
         cover = PdfReader(folder / "design-report.pdf").pages[0].extract_text()
         assert f"Spans in preamble\n{spans}\n" in cover
         print(f"{case}: {result['report_pages']} PDF pages, {result['comparison']}, "

@@ -3,11 +3,12 @@
 import csv
 from math import fsum, isclose, isfinite, prod
 
+from foundation import uniaxial_contact
 
 ESTIMATE_SHEETS = ("Tech Report", "General Abs. ", "Abstract", "Bridge measurements")
 ABUTMENT_FOOTINGS = {
-    "CAN-ABUTMENT FOOTING DESIGN": ("D5", "D8", "D9", "E18"),
-    "CAN-RETURN FOOTING DESIGN": ("D6", "D9", "D10", "E19"),
+    "CAN-ABUTMENT FOOTING DESIGN": ("D5", "D6", "D8", "D9", "D10", "E18"),
+    "CAN-RETURN FOOTING DESIGN": ("D6", "D7", "D9", "D10", "D11", "E19"),
 }
 
 
@@ -70,11 +71,16 @@ def review_estimate(book, csv_path):
 
 def review_footings(book):
     reviews = []
-    for name, (length, vertical, moment, pressure) in ABUTMENT_FOOTINGS.items():
+    for name, (length, width, vertical, moment, other_axis, pressure) in ABUTMENT_FOOTINGS.items():
         if name not in book:
             continue
         sheet = book[name]
-        span, force, bending = (sheet[cell].value for cell in (length, vertical, moment))
+        span, breadth, force, bending, transverse = (
+            sheet[cell].value for cell in (length, width, vertical, moment, other_axis))
+        contact = None
+        if all(numeric(value) for value in (span, breadth, force, bending, transverse)):
+            if min(span, breadth, force) > 0 and transverse == 0:
+                contact = uniaxial_contact(force, span, breadth, bending)
         if all(numeric(value) for value in (span, force, bending)) and min(span, force) > 0:
             eccentricity = abs(bending / force)
             if eccentricity >= span / 2:
@@ -91,6 +97,9 @@ def review_footings(book):
             "archived_pressure_cell": pressure, "archived_pressure_kpa": sheet[pressure].value,
             "length_m": span, "vertical_kn": force, "moment_knm": bending,
             "eccentricity_m": eccentricity, "status": status,
+            "breadth_m": breadth, "breadth_cell": width,
+            "transverse_moment_knm": transverse, "transverse_moment_cell": other_axis,
+            "uniaxial_contact": contact,
             "heading": sheet["A2"].value if isinstance(sheet["A2"].value, str) else None,
         })
     return reviews

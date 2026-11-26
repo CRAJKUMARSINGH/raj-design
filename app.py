@@ -30,6 +30,7 @@ ARTIFACTS = {
     "recalculated.xlsx": "Recalculated source XLSX",
     "legacy.pdf": "Calculation audit PDF",
     "legacy.csv": "Calculation audit CSV",
+    "unresolved.csv": "Unresolved source references CSV",
     "estimate.xlsx": "Archived estimate XLSX",
     "estimate.csv": "Estimate audit CSV",
     "measurements.csv": "Measurement audit CSV",

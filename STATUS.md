@@ -4,7 +4,7 @@ Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
-**42.9% of tracked work items complete (15 of 35).** The previous build scored 14 of 35 (40.0%) under the same checklist. Each item has equal weight and is counted only when its stated scope has evidence. The percentage measures checklist completion. **Release acceptance is 0 of 7 complete gates** because every gate still has open mandatory items.
+**42.9% of tracked work items complete (15 of 35), with 20 due.** The latest footing and dependency work advanced two open items. Both still need source confirmation and remain open under the same scoring rules. Each work item has equal weight and counts once its stated scope has evidence. **Release acceptance is 0 of 7 complete gates** because every gate still has open mandatory items.
 
 | Gate | Done / due | Completed items | Open items |
 | --- | ---: | --- | --- |
@@ -17,6 +17,14 @@ Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 accept
 | 7. Release verification | 2 / 5 | Pinned offline Windows installation and launch; automated review workflow and sample verification | Complete release test matrix; end-to-end validated design cases; independent qualified review |
 
 ### Work advanced in this update
+
+- The BEDACH footing review now checks uniaxial compression-only contact, including the full-contact limit, triangular partial contact, and the footing edge. With the listed force and dimensions, the high-level abutment check gives a 15.38 kPa model peak versus the source's 187.68 kPa. Confirm the total-force or strip-load basis before relying on the archived pressure. Both return-wall checks withhold pressure because the resultant is beyond the stated footprint. The calculation model follows the rigid-footing idealisation in §6.6. [FHWA shallow foundation design guidance](https://www.fhwa.dot.gov/engineering/geotech/pubs/010943.pdf)
+- Each run now exports `unresolved.csv` with the affected cell, the type of failure, and the workbook filename and reference for direct external links. The SOM source links identify `AQUEDUCT ACROSS SOM RIVER 181205.xls` for the TROUGH references and `design of Pier Footing ayad bridge.xls` for the stress diagrams. BEDACH high-level references `CANTILEVER AbutMENT Drawing` in `Stability Analysis HIGH LEVEL BRIDGE - SIRVAL.xls`. The source filenames come from the embedded link relationships.
+- Across the four baseline stability cases, the register traces 45 of the 138 unresolved cells to direct external references, 14 to errors written directly into source formulas, and 79 to precedents or evaluator failures requiring further tracing. The supplied SIRVAL XLSX has an abutment drawing sheet but lacks the cantilever drawing sheet used by the BEDACH link.
+- The available SOM printout describes the anchorage objective and points to a separate detail on physical page 25. The cited detail is still absent from the supplied sources, leaving the effective bar area and loaded width open.
+- All 25 unit tests and six workbook integration cases passed. The footing tests cover the contact boundary, force and moment equilibrium, withholding a pressure at the footing edge, and refraining from the uniaxial check when there is a transverse moment.
+
+### Previous update
 
 - The offline app and CLI now generate measured BOQ and bar bending schedules from supplied dimensions, cut lengths, unit masses, drawing references and optional rates. The sample uses synthetic data and verifies 6 m³, 8.88 kg and INR 1,044.00. Drawings and approved project inputs remain the source of actual quantities. All 21 unit tests passed. The local browser test verified calculation, saved-run reload, BOQ download and takeoff JSON import.
 - The SOM anchorage audit independently reproduces the archived 38.19 kN-per-bar arithmetic and identifies the differing gross circular area (804.25 mm² compared with 200.96 mm² in the archived expression). It traces the uplift-area multiplier to the number of spans. Capacity and uplift checks remain open until the original detail, load path and effective loaded width are confirmed.
