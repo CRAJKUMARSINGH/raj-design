@@ -31,6 +31,21 @@ def load_assets(package):
     return assets
 
 
+def archived_sheet_images(package, sheet_name):
+    """Read embedded raster objects in worksheet anchor order."""
+    part = dict(sheet_parts(package))[sheet_name]
+    embed = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+    for drawing in relationships(package, part).values():
+        if not drawing.startswith("xl/drawings/"):
+            continue
+        targets = relationships(package, drawing)
+        root = ET.fromstring(package.read(drawing))
+        for image in root.findall(".//{*}pic/{*}blipFill/{*}blip"):
+            target = targets.get(image.get(embed), "")
+            if target.startswith("xl/media/") and target.lower().endswith((".png", ".jpeg", ".jpg")):
+                yield target, package.read(target)
+
+
 def marker(anchor, name):
     node = anchor.find(f"{{*}}{name}")
     return tuple(int(node.findtext(f"{{*}}{key}", "0"))

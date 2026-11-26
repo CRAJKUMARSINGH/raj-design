@@ -1,6 +1,5 @@
 """Generate review exports from the original legacy workbooks."""
 
-from collections import Counter
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,36 +7,48 @@ from time import perf_counter
 
 from openpyxl import load_workbook
 
+from bedach import review_estimate, review_footings
 from engine import calculate, sheet_values
 from hydraulics import compare_som_hydraulics
 from project import LegacyProject
-from repair import plan_repairs
+from repair import bedach_load_summary_repairs, bedach_title_array, plan_repairs
 from report import build
 from template_report import render
-from workbook import write_workbook
+from workbook import load_source_workbook, write_workbook
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = ROOT / "sources"
 SOM = next(SOURCES.glob("Stability Analysis SUBMERSIBLE*.xlsx"))
 SIRVAL = next(SOURCES.glob("plus Stability*.xlsx"))
 ESTIMATE = next(SOURCES.glob("plus Detailed*.xlsx"))
+BEDACH_SOURCES = {
+    "bedach-high": ROOT / "CODE-JUNCTION" / "plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx",
+    "bedach-submersible": ROOT / "CODE-JUNCTION" / "plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx",
+}
 
 
-def run_workbook(source, output, overrides, *, som=False, stem="legacy"):
+def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconstructed=(), array_values=None):
     start = perf_counter()
-    changes = plan_repairs(source, som=som)
+    changes = [*plan_repairs(source, som=som), *reconstructed]
     with TemporaryDirectory() as temp:
         candidate = Path(temp) / source.name
         write_workbook(source, candidate, overrides, repairs=changes)
         raw = calculate(candidate, {}, typed=True)
         fresh = sheet_values(candidate, raw)
-    statuses = build(source, output / f"{stem}.pdf", overrides, baseline=raw)
+    if array_values:
+        raw.update({f"'[{source.name}]{sheet.upper()}'!{cell}": value
+                    for (sheet, cell), value in array_values.items()})
+    replayed = {("loadsumm ", cell): "=" + expression for _, cell, _, expression in reconstructed}
+    statuses = build(source, output / f"{stem}.pdf", overrides, baseline=raw, replayed=replayed)
     filename = "recalculated.xlsx" if stem == "legacy" else f"{stem}.xlsx"
-    write_workbook(source, output / filename, overrides, computed=fresh, repairs=changes)
+    print_metadata = write_workbook(source, output / filename, overrides, computed=fresh, repairs=changes,
+                                    array_values=array_values)
     return {
         "source": source.name,
         "overrides": overrides,
         "repairs": changes,
+        "reconstructed_formula_cells": [cell for _, cell, _, _ in reconstructed],
+        "invalid_print_names_removed": print_metadata,
         "comparison": statuses,
         "elapsed_seconds": round(perf_counter() - start, 3),
     }
@@ -57,11 +68,27 @@ def audit(out, project):
                 metadata["hydraulic_comparison"] = compare_som_hydraulics(load_workbook(workbook, data_only=True))
             except (ValueError, TypeError) as error:
                 metadata["hydraulic_comparison_unavailable"] = str(error)
-        else:
+        elif project.case == "sirval":
             metadata = run_workbook(SIRVAL, stage, {})
             metadata["estimate"] = run_workbook(ESTIMATE, stage, {}, stem="estimate")
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case="sirval", estimate=stage / "estimate.xlsx")
+        else:
+            source = BEDACH_SOURCES[project.case]
+            high_level = project.case == "bedach-high"
+            reconstructed = () if high_level else bedach_load_summary_repairs(
+                source, BEDACH_SOURCES["bedach-high"], SIRVAL)
+            title_array = bedach_title_array(source) if high_level else None
+            metadata = run_workbook(source, stage, {}, reconstructed=reconstructed, array_values=title_array)
+            if title_array:
+                metadata["replayed_array"] = {
+                    "destination": "Tech Report!D3:K3", "source": "afflux calculation!A4:H4"
+                }
+            archived = load_source_workbook(source, data_only=True)
+            metadata["abutment_review"] = review_footings(archived)
+            metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
+            metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
+                                               case=project.case, review=metadata)
         metadata["project"] = project.to_dict()
         metadata["status"] = "engineering_review_required"
         metadata["limitations"] = (

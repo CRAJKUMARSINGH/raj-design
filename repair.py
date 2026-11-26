@@ -1,11 +1,12 @@
 """Compatibility edits applied only to generated workbook copies."""
 
 import re
+from math import isclose
 from zipfile import ZipFile
 
 from lxml import etree as ET
 
-from workbook import sheet_parts, write_workbook
+from workbook import load_source_workbook, sheet_parts, write_workbook
 
 
 def plan_repairs(source, som=False):
@@ -59,3 +60,45 @@ def prepare(source, dest):
     changes = plan_repairs(source)
     write_workbook(source, dest, {}, repairs=changes)
     return changes
+
+
+def bedach_load_summary_repairs(source, high_level, sirval):
+    """Recover local links only when both references and BEDACH precedents agree."""
+    archive = load_source_workbook(source, data_only=True)
+    trial = load_source_workbook(source)
+    references = [load_source_workbook(path)["loadsumm "] for path in (high_level, sirval)]
+    with ZipFile(source) as package:
+        part = dict(sheet_parts(package))["loadsumm "]
+    repairs = []
+    for row in trial["loadsumm "].iter_rows():
+        for cell in row:
+            if cell.value != "=#N/A":
+                continue
+            formula, confirmation = (sheet[cell.coordinate].value for sheet in references)
+            if formula != confirmation or not isinstance(formula, str):
+                continue
+            if not re.fullmatch(r"=LLOAD![A-Z]+\d+(?:\+LLOAD![A-Z]+\d+)*", formula):
+                continue
+            addresses = re.findall(r"LLOAD!([A-Z]+\d+)", formula)
+            inputs = [trial["LLOAD"][address].value for address in addresses]
+            expected = archive["loadsumm "][cell.coordinate].value
+            if all(type(value) in (int, float) for value in (*inputs, expected)):
+                if isclose(sum(inputs), expected, rel_tol=1e-9, abs_tol=1e-9):
+                    repairs.append((part, cell.coordinate, "#N/A", formula[1:]))
+    return repairs
+
+
+def bedach_title_array(source):
+    """Evaluate the direct Tech Report title array from eight original cells."""
+    book = load_source_workbook(source)
+    sheet = book["Tech Report"]
+    title = sheet["D3"].value
+    if (getattr(title, "ref", None), getattr(title, "text", None)) != (
+        "D3:K3", "='afflux calculation'!A4:H4"
+    ):
+        return {}
+    cells = book["afflux calculation"]["A4:H4"][0]
+    if any(cell.data_type in {"f", "e"} for cell in cells):
+        return {}
+    return {(sheet.title, f"{column}3"): cell.value if cell.value is not None else 0
+            for column, cell in zip("DEFGHIJK", cells)}

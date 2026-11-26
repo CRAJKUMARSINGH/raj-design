@@ -8,5 +8,7 @@ __pycache__/
 /changed/
 /history/
 /handoff/
-/CODE-JUNCTION/
+/CODE-JUNCTION/*
+!/CODE-JUNCTION/plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx
+!/CODE-JUNCTION/plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx
 /wheelhouse/

@@ -10,6 +10,12 @@ BINDINGS = {
     "sbc_t_m2": "STABILITY CHECK FOR PIER!E17",
     "rock_embedment": "STABILITY CHECK FOR PIER!E19",
 }
+CASE_LABELS = {
+    "som": "SOM submersible",
+    "sirval": "SIRVAL high-level",
+    "bedach-high": "BEDACH high-level skew",
+    "bedach-submersible": "BEDACH submersible skew",
+}
 
 
 @dataclass(frozen=True)
@@ -34,10 +40,10 @@ class LegacyProject:
     def __post_init__(self):
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError("Unsupported project schema version.")
-        if self.case not in ("som", "sirval"):
-            raise ValueError("Expected the som or sirval workbook case.")
-        if self.case == "sirval" and self.overrides:
-            raise ValueError("The SIRVAL replay uses source inputs. Overrides are available for SOM.")
+        if not isinstance(self.case, str) or self.case not in CASE_LABELS:
+            raise ValueError("Select a supported legacy workbook case.")
+        if self.case != "som" and self.overrides:
+            raise ValueError("This replay uses source inputs. Overrides are available for SOM.")
         for field in BINDINGS:
             value = getattr(self, field)
             if value is None:

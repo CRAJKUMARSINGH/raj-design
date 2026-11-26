@@ -38,7 +38,7 @@ def check_routes(client):
         return response.status, response.getheader("Location"), response.read()
 
     status, _, content = request("GET", "/")
-    assert status == 200 and b"SIRVAL high-level" in content
+    assert status == 200 and b"SIRVAL high-level" in content and b"BEDACH high-level skew" in content
 
     geometry = json.loads(Path("samples/skew25/project.json").read_text())
     status, route, _ = request("POST", "/geometry", geometry)
@@ -57,6 +57,13 @@ def check_routes(client):
     status, _, content = request("GET", f"{route}/design-report.pdf")
     report = PdfReader(BytesIO(content))
     assert status == 200 and "101.000 m" in report.pages[1].extract_text()
+
+    status, route, _ = request("POST", "/legacy", {"case": "bedach-high"})
+    assert status == 303
+    status, _, content = request("GET", f"{route}/estimate.csv")
+    assert status == 200 and b"Abstract!G9" in content and b"recomputed_amount_inr" in content
+    status, _, content = request("GET", f"{route}/audit.json")
+    assert status == 200 and json.loads(content)["estimate_review"]["abstract_matches"]
 
     status, _, _ = request("POST", "/legacy", {"case": "sirval", "hfl": "95"})
     assert status == 400

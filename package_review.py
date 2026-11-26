@@ -9,7 +9,7 @@ from verify_artifacts import verify
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "output"
-SAMPLE_RUNS = ("som", "som-hfl", "som-foundation", "sirval", "skew25")
+SAMPLE_RUNS = ("som", "som-hfl", "som-foundation", "sirval", "skew25", "bedach-high", "bedach-submersible")
 
 
 def build_package():

@@ -1,6 +1,7 @@
-"""Publish an A4 landscape review report from the recalculated SOM workbook."""
+"""Publish A4 landscape design reviews from recalculated workbooks."""
 
 from bisect import bisect_right
+from io import BytesIO
 from itertools import accumulate
 import re
 from pathlib import Path
@@ -15,7 +16,9 @@ from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
-from worksheet_assets import EMU_PER_POINT, load_assets, paint_chart, paint_shape
+from bedach import ESTIMATE_SHEETS, numeric
+from project import CASE_LABELS
+from worksheet_assets import EMU_PER_POINT, archived_sheet_images, load_assets, paint_chart, paint_shape
 
 
 SECTIONS = (
@@ -55,12 +58,22 @@ AVAILABILITY = {
     18: "See AbutMENT Drawing in section 17 for archived approach-slab geometry.",
 }
 
+BEDACH_SECTION_SHEETS = {
+    1: ("TechNote",),
+    8: (*SECTIONS[7][1], "CAN-ABUTMENT FOOTING DESIGN",
+        "Abut Footing STRESS DIAGRAM (2)", "CAN-RETURN FOOTING DESIGN"),
+    10: ("SBC",),
+    17: (*SECTIONS[16][1], "STEEL IN CANT-ABUTMENT", "STEEL IN CANT-RETURNS"),
+    19: ESTIMATE_SHEETS,
+}
+
 PAGE_W, PAGE_H = landscape(A4)
 MARGIN = 30
 TOP = PAGE_H - 57
 BOTTOM = 35
 INK = colors.HexColor("#18364b")
 RULE = colors.HexColor("#d4dfe6")
+TEAL = colors.HexColor("#156d73")
 
 
 class ReviewCanvas(Canvas):
@@ -75,7 +88,8 @@ def header(pdf, section, title):
     pdf.drawString(MARGIN, PAGE_H - 24, title)
     pdf.setFont("Helvetica", 8)
     pdf.drawString(MARGIN, PAGE_H - 39, section)
-    pdf.drawRightString(PAGE_W - MARGIN, PAGE_H - 39, f"{pdf.case.upper()} RIVER | LEGACY REVIEW")
+    river = pdf.case.split("-")[0].upper()
+    pdf.drawRightString(PAGE_W - MARGIN, PAGE_H - 39, f"{river} RIVER | LEGACY REVIEW")
     pdf.setStrokeColor(RULE)
     pdf.line(MARGIN, PAGE_H - 45, PAGE_W - MARGIN, PAGE_H - 45)
     pdf.drawString(MARGIN, 19, "ENGINEERING REVIEW REQUIRED | NOT FOR CONSTRUCTION")
@@ -191,12 +205,12 @@ def page_limits(sheet, ys, assets):
         start = stop
 
 
-def print_sheet(pdf, book, sheet, assets, section, bookmark=None):
+def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_level=0):
     xs, ys, content, scale = prepare_rows(sheet, assets)
     for start, stop in page_limits(sheet, ys, assets):
         if bookmark is not None:
             pdf.bookmarkPage(bookmark)
-            pdf.addOutlineEntry(section, bookmark)
+            pdf.addOutlineEntry(sheet.title.strip() if outline_level else section, bookmark, level=outline_level)
             bookmark = None
         header(pdf, section, sheet.title.strip())
         offset = TOP + ys[start]
@@ -259,28 +273,60 @@ def point(marker, xs, ys, scale, offset):
     return xs[col] + dx / EMU_PER_POINT * scale, offset - ys[row] - dy / EMU_PER_POINT * scale
 
 
-def print_index(pdf, sections):
+def print_index(pdf, sections, book):
     if pdf.case == "som":
         subtitle = "Kherwara - Jawas - Suveri Road | Km 9/000"
         title = "Design of submersible bridge across SOM River"
-    else:
+    elif pdf.case == "sirval":
         subtitle = "High-level bridge | Original stability and estimate workbooks"
         title = "Design of high-level bridge across SIRVAL River"
+    else:
+        bedach_type = "high-level" if pdf.case == "bedach-high" else "submersible"
+        title = f"Design of {bedach_type} skew bridge across BEDACH River"
+        subtitle = "Design, abutment details and estimate | CODE-JUNCTION workbook"
     header(pdf, subtitle, title)
+    is_bedach = pdf.case.startswith("bedach-")
+    if is_bedach:
+        note = book["TechNote"]
+        preamble_text = " ".join(cell.value for cell in note["A"] if isinstance(cell.value, str))
+        spans = re.search(r"\b(\d+)\s+(?:Nos?\.?\s+of\s+)?spans\b", preamble_text, re.I)
+        for index, (label, value) in enumerate((
+            ("High flood level (m)", display_number(note["L8"].value, decimals=3)),
+            ("Deck level (m)", display_number(note["M8"].value, decimals=3)),
+            ("Spans in preamble", spans[1] if spans else "Unavailable"),
+        )):
+            x = MARGIN + index * 267
+            pdf.setFillColor(colors.HexColor("#eaf3f3"))
+            pdf.roundRect(x, TOP - 46, 247, 42, 4, fill=1, stroke=0)
+            pdf.setFillColor(TEAL)
+            pdf.setFont("Helvetica", 8)
+            pdf.drawString(x + 10, TOP - 18, label)
+            pdf.setFont("Helvetica-Bold", 14)
+            pdf.drawString(x + 10, TOP - 36, value)
     for number, (title, sheets) in enumerate(sections, 1):
-        y = TOP - 17 * number
+        y = TOP - (50 if is_bedach else 0) - 17 * number
+        if is_bedach and number in {8, 17, 19}:
+            pdf.setFillColor(colors.HexColor("#edf5f5"))
+            pdf.rect(MARGIN, y - 4, PAGE_W - MARGIN * 2, 16, fill=1, stroke=0)
         pdf.setFillColor(INK)
         pdf.setFont("Helvetica-Bold", 9)
         pdf.drawRightString(MARGIN + 20, y, str(number))
         pdf.setFont("Helvetica", 9)
         pdf.drawString(MARGIN + 30, y, title)
         if sheets or number == 1:
-            pdf.linkRect("", f"section-{number}", (MARGIN, y - 3, 335, y + 9), relative=0)
+            pdf.linkRect("", f"section-{number}", (MARGIN, y - 3, 355, y + 9), relative=0)
         note = AVAILABILITY.get(number) if pdf.case == "som" else None
         if pdf.case == "sirval" and not sheets and number != 1:
             note = "Referenced annexure unavailable in the supplied SIRVAL source files."
         if pdf.case == "sirval" and number == 9:
             note = "Available bed slope worksheet. Original complete survey unavailable."
+        if is_bedach:
+            note = {
+                8: "Archived footing inputs and cantilever/return wall checks.",
+                10: "SBC worksheet and embedded exhibits.",
+                17: "Abutment, cantilever walls, returns, cap and dirt wall.",
+                19: "Technical report, price abstract and detailed measurements.",
+            }.get(number, "See linked worksheet detail." if sheets else "Source drawing unavailable.")
         if note:
             pdf.setFillColor(colors.HexColor("#586b76"))
             pdf.drawString(360, y, note)
@@ -291,6 +337,86 @@ def print_index(pdf, sections):
     pdf.drawString(MARGIN, 130, "Workbook-derived tables and drawings. Original worksheet prose may contain historical values.")
     pdf.drawString(MARGIN, 113, "UNRESOLVED indicates that a formula could not be evaluated with the available evidence.")
     pdf.showPage()
+
+
+def bedach_review_summary(pdf, number, review):
+    if number == 8:
+        heading = "Cantilever abutments and return walls"
+        caption = "Eccentricity screen using the archived axial load, longitudinal moment and footing length."
+        columns = ("Worksheet", "Length (m)", "Ecc. (m)", "Source pressure", "Contact screen")
+        positions = (40, 282, 358, 423, 540)
+        entries = []
+        for row in review["abutment_review"]:
+            entries.append((row["sheet"], display_number(row["length_m"]), display_number(row["eccentricity_m"]),
+                            display_number(row["archived_pressure_kpa"]) + " kN/m²", row["status"]))
+        notes = (
+            "The screen uses e = |M| / V along the stated longitudinal axis. Confirm the load axis and footing dimensions.",
+            "Source pressure is an archived result. Contact outside the middle third requires separate analysis.",
+            "Archived sheets may retain SIRVAL titles, reduced levels or loads. Verify these before reusing the design.",
+        )
+    else:
+        heading = "Estimate reconciliation"
+        estimate = review["estimate_review"]
+        caption = estimate["basis"]
+        columns = ("Source", "Amount (INR)", "Reference")
+        positions = (40, 425, 595)
+        entries = [
+            ("Recomputed quantity × rate total", display_number(estimate["abstract_recomputed_inr"]), "Priced lines in Abstract"),
+            ("Archived cost abstract", display_number(estimate["abstract_archived_inr"]), estimate["abstract_cell"]),
+            ("General abstract including charges", display_number(estimate["general_abstract_grand_total_inr"]),
+             "General Abs. G23"),
+            ("Recomputed sum including archived charges",
+             display_number(estimate["general_abstract_grand_total_recomputed_inr"]), "General Abs. G11–G23"),
+        ]
+        match = estimate["line_status"]["MATCH"]
+        notes = (
+            f"{match} of {estimate['estimate_lines']} lines match within INR 0.01. "
+            f"{estimate['line_status']['ZERO QUANTITY']} have zero quantity and a blank source amount.",
+            f"Archived technical report (D38) reads “{estimate['technical_report_cost_statement']}”",
+            "The technical report statement differs from the estimate totals. Confirm the governing estimate and rate edition.",
+        )
+    key = f"section-{number}"
+    pdf.bookmarkPage(key)
+    pdf.addOutlineEntry(f"{number}. {heading}", key)
+    header(pdf, f"{number}. BEDACH workbook review", heading)
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(MARGIN, TOP - 18, caption)
+    y = TOP - 52
+    pdf.setFillColor(TEAL)
+    pdf.roundRect(MARGIN, y - 9, PAGE_W - MARGIN * 2, 24, 3, fill=1, stroke=0)
+    pdf.setFillColor(colors.white)
+    pdf.setFont("Helvetica-Bold", 9)
+    for x, col in zip(positions, columns):
+        pdf.drawString(x, y, col)
+    for index, entry in enumerate(entries):
+        y -= 28
+        if index % 2 == 0:
+            pdf.setFillColor(colors.HexColor("#eef4f4"))
+            pdf.rect(MARGIN, y - 10, PAGE_W - MARGIN * 2, 27, fill=1, stroke=0)
+        pdf.setFillColor(INK)
+        pdf.setFont("Helvetica", 9)
+        for x, value in zip(positions, entry):
+            pdf.drawString(x, y, value)
+    for note in notes:
+        y -= 24
+        pdf.drawString(MARGIN, y, note)
+    pdf.showPage()
+
+
+def display_number(value, *, decimals=2):
+    return f"{value:,.{decimals}f}" if numeric(value) else "Unavailable"
+
+
+def print_sbc_exhibits(pdf, source):
+    with ZipFile(source) as package:
+        for number, (_, data) in enumerate(archived_sheet_images(package, "SBC"), 1):
+            header(pdf, f"10. SBC | Embedded workbook exhibit {number}", "Archived foundation evidence")
+            image = ImageReader(BytesIO(data))
+            width, height = image.getSize()
+            scale = min((PAGE_W - MARGIN * 2) / width, (TOP - BOTTOM) / height)
+            pdf.drawImage(image, (PAGE_W - width * scale) / 2, TOP - height * scale,
+                          width * scale, height * scale)
+            pdf.showPage()
 
 
 def print_preamble(pdf, book):
@@ -439,19 +565,35 @@ def print_reference_profiles(pdf):
         pdf.showPage()
 
 
-def render(source, output, *, case="som", estimate=None):
+def render(source, output, *, case="som", estimate=None, review=None):
     book = load_workbook(source, data_only=True)
     pdf = ReviewCanvas(output, case)
-    pdf.setTitle(f"{case.upper()} River bridge | Workbook-derived legacy review")
+    pdf.setTitle(f"{CASE_LABELS[case]} bridge | Workbook-derived legacy review")
     with ZipFile(source) as package:
         assets = load_assets(package)
-    sections = [(title, tuple(name for name in sheets if name in book)) for title, sheets in SECTIONS]
-    print_index(pdf, sections)
-    (print_preamble if case == "som" else print_sirval_preamble)(pdf, book)
+    is_bedach = case.startswith("bedach-")
+    labels = (*SECTIONS, ("Technical report and estimate", ())) if is_bedach else SECTIONS
+    sections = [
+        (title, tuple(name for name in (BEDACH_SECTION_SHEETS.get(number, sheets) if is_bedach else sheets)
+                      if name in book))
+        for number, (title, sheets) in enumerate(labels, 1)
+    ]
+    print_index(pdf, sections, book)
+    if not is_bedach:
+        (print_preamble if case == "som" else print_sirval_preamble)(pdf, book)
     for number, (title, sheets) in enumerate(sections, 1):
+        custom_summary = is_bedach and number in (8, 19)
+        if custom_summary:
+            bedach_review_summary(pdf, number, review)
         for index, name in enumerate(sheets):
+            child = is_bedach and (custom_summary or number == 17 and index > 0)
+            bookmark = f"section-{number}-sheet-{index}" if child else (
+                f"section-{number}" if index == 0 and not custom_summary else None
+            )
             print_sheet(pdf, book, book[name], assets[name], f"{number}. {title}",
-                        f"section-{number}" if index == 0 else None)
+                        bookmark, outline_level=int(child))
+        if is_bedach and number == 10:
+            print_sbc_exhibits(pdf, source)
         if case == "som" and number == 2:
             print_hydraulic_summary(pdf, book)
         if case == "som" and number == 9:

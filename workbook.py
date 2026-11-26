@@ -2,6 +2,7 @@
 
 from collections import Counter
 import csv
+from io import BytesIO
 import json
 import posixpath
 import re
@@ -10,6 +11,35 @@ from zipfile import ZipFile
 from lxml import etree as ET
 from openpyxl import load_workbook
 from openpyxl.formula.tokenizer import Tokenizer, TokenizerError
+
+WORKBOOK_PART = "xl/workbook.xml"
+
+
+def compatible_print_metadata(data):
+    root = ET.fromstring(data)
+    invalid = [node for node in root.findall("{*}definedNames/{*}definedName")
+               if node.get("name") in ("_xlnm.Print_Area", "_xlnm.Print_Titles")
+               and (node.text or "").strip() == "#N/A"]
+    if not invalid:
+        return data, []
+    removed = [dict(node.attrib, formula=node.text) for node in invalid]
+    for node in invalid:
+        node.getparent().remove(node)
+    return ET.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True), removed
+
+
+def load_source_workbook(source, *, data_only=False):
+    with ZipFile(source) as package:
+        xml, removed = compatible_print_metadata(package.read(WORKBOOK_PART))
+        if removed:
+            buffer = BytesIO()
+            with ZipFile(buffer, "w") as compatible:
+                for item in package.infolist():
+                    data = xml if item.filename == WORKBOOK_PART else package.read(item)
+                    compatible.writestr(item, data)
+            buffer.seek(0)
+            return load_workbook(buffer, data_only=data_only)
+    return load_workbook(source, data_only=data_only)
 
 
 def relationships(package, part):
@@ -28,7 +58,7 @@ def relationships(package, part):
 
 
 def sheet_parts(package):
-    part = "xl/workbook.xml"
+    part = WORKBOOK_PART
     book = ET.fromstring(package.read(part))
     targets = relationships(package, part)
     for sheet in book.findall("{*}sheets/{*}sheet"):
@@ -36,10 +66,12 @@ def sheet_parts(package):
         yield sheet.get("name"), targets[sheet.get(rid)]
 
 
-def write_workbook(source, destination, overrides, computed=None, repairs=()):
+def write_workbook(source, destination, overrides, computed=None, repairs=(), *, array_values=None):
     """Write input cells, known compatibility repairs and fresh formula caches."""
     if source.resolve() == destination.resolve():
         raise ValueError("The output workbook must have a different path from the source.")
+    removed = []
+    array_values = array_values or {}
     with ZipFile(source) as original, ZipFile(destination, "w") as result:
         parts = dict(sheet_parts(original))
         input_cells = {}
@@ -51,6 +83,8 @@ def write_workbook(source, destination, overrides, computed=None, repairs=()):
         for item in original.infolist():
             data = original.read(item)
             name = item.filename
+            if name == WORKBOOK_PART:
+                data, removed = compatible_print_metadata(data)
             if name in sheets:
                 values = input_cells.get(name, {})
                 root = ET.fromstring(data)
@@ -64,7 +98,8 @@ def write_workbook(source, destination, overrides, computed=None, repairs=()):
                             raise ValueError(f"Expected a numeric input at {sheets[name]}!{reference}")
                         cache.text = str(values[reference])
                         changed = True
-                    if formula is None:
+                    key = (sheets[name], reference)
+                    if formula is None and key not in array_values:
                         continue
                     if (name, reference) in formula_repairs:
                         formula.text = formula_repairs[name, reference]
@@ -72,7 +107,7 @@ def write_workbook(source, destination, overrides, computed=None, repairs=()):
                     if computed is not None:
                         if cache is None:
                             cache = ET.SubElement(cell, f"{{{ET.QName(cell).namespace}}}v")
-                        value = computed.get((sheets[name], reference))
+                        value = array_values[key] if key in array_values else computed.get(key)
                         if value is None:
                             cell.set("t", "e")
                             cache.text = "#N/A"
@@ -89,12 +124,13 @@ def write_workbook(source, destination, overrides, computed=None, repairs=()):
                 if changed:
                     data = ET.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True)
             result.writestr(item, data)
+    return removed
 
 
 def inventory(source, output, writer):
     """Record formulas and their direct reference tokens beside layout metadata."""
-    book = load_workbook(source)
-    cached = load_workbook(source, data_only=True)
+    book = load_source_workbook(source)
+    cached = load_source_workbook(source, data_only=True)
     with ZipFile(source) as package:
         workbook = ET.fromstring(package.read("xl/workbook.xml"))
         report = {
@@ -152,17 +188,18 @@ def inventory(source, output, writer):
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def inventory_sources(sources, output):
+def inventory_sources(sources, output, *, additional=()):
     output.mkdir(parents=True, exist_ok=True)
     with (output / "formulas.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(("workbook", "sheet", "cell", "kind", "shared_index",
                          "formula_range", "formula", "direct_reference_tokens", "original_cache",
                          "raw_ooxml_cache", "visible_to_openpyxl"))
-        for source in sorted(sources.glob("*.xlsx")):
+        for source in sorted((*sources.glob("*.xlsx"), *additional)):
             inventory(source, output / f"{source.stem}.json", writer)
 
 
 if __name__ == "__main__":
     from pathlib import Path
-    inventory_sources(Path("sources"), Path("output/source-inventory"))
+    inventory_sources(Path("sources"), Path("output/source-inventory"),
+                      additional=Path("CODE-JUNCTION").glob("*.xlsx"))

@@ -2,16 +2,40 @@
 
 Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
+## BEDACH extension
+
+Both CODE-JUNCTION workbooks are available as offline cases in the browser and CLI. The original source hashes are in the manifest. Sections 8 and 17 include the cantilever abutment and return-wall footing, stress diagram and reinforcement sheets available in each variant. Section 10 includes two original SBC exhibits per case. Section 19 includes the archived technical report, general abstract, cost abstract and detailed bridge measurements, with a separate estimate reconciliation.
+
+| BEDACH variant | Raw formula nodes | Audited matches | Review | Unresolved | PDF pages |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| High-level | 825 | 779 | 8 | 34 | 145 |
+| Submersible | 253 | 225 | 1 | 23 | 141 |
+
+- Four formula records within merged `loadsumm ` ranges in each variant are retained in the raw inventory. The high-level workbook contains 40 shared members and one native array, `Tech Report!D3:K3`. The latter was freshly evaluated from `afflux calculation!A4:H4` and retained as an array in the exported copy. The combined five-workbook inventory contains 4,021 formula nodes.
+- Of the 560 same-sheet, same-cell formula positions shared by high-level BEDACH and SIRVAL stability, all 560 have identical formula text when compared case-insensitively. High-level BEDACH and SOM share 727 positions, 706 with identical text. Submersible BEDACH and SOM share 221 positions, 145 with identical text. Agreement supports code reuse and formula provenance. Several BEDACH sheets contain fixed archived engineering outputs.
+- Submersible `loadsumm ` contained 60 `=#N/A` formulas with archived result caches. The replacements were identical in high-level BEDACH and SIRVAL and use only local `LLOAD` cells. Replaying those links on the supplied submersible `LLOAD` inputs reproduced all 60 source results. The audit records original and reconstructed expressions. Eleven invalid print-only names were removed from generated submersible copies so the workbook parser could open them.
+- High-level unresolved results comprise 30 Deck Anchorage formulas and four cantilever stress-diagram formulas tied to an external drawing. Submersible unresolved results are 23 Deck Anchorage formulas. The anchorage sheets are hidden in both originals; the reports retain them for review. Reconstructed load-summary links preserve the archived case and do not establish valid skew load analysis.
+- The 14-test unit suite passed, including estimate reconciliation, abutment diagnostics, title-array preservation and load-summary recovery. Both CLI reports generated successfully. The local HTTP test verified BEDACH high-level submission and estimate download alongside the existing SOM and project reload workflow. Representative PDF pages for both variants were rendered and inspected. These include the index, abutment findings, reinforcement and SBC exhibits, estimates and measurement tables.
+
+| BEDACH variant | Recomputed abstract excluding listed charges (INR) | General abstract including charges (INR) | Line reconciliation |
+| --- | ---: | ---: | --- |
+| High-level | 109,201,445.98 | 126,482,575.00 | All 35 archived amounts match within INR 0.01. |
+| Submersible | 100,003,890.16 | 115,829,505.00 | All 34 priced amounts match within INR 0.01. The RCC railing line has zero quantity and a blank source amount. |
+
+Both amounts include the archived workbook's measurements and historic Rajasthan PWD BSR Road 2022 rates. Both technical reports say INR 987.60 lakh, which differs from their cost abstracts and grand totals. The general-abstract checks add the source charges and verify the archived totals. The audit records the discrepancy and preserves the rates without updating the price basis.
+
+The return-footing input in both variants gives longitudinal eccentricity of 2.1620 m with a stated length of 1.00 m. The high-level cantilever abutment uses the same eccentricity with a stated length of 11.20 m, outside its middle third. Related sheets retain SIRVAL titles, reduced levels or loads. Confirm the design case, load axis, strip basis and geometry before relying on the archived footing pressure or reinforcement. The supplied BEDACH SBC exhibits remain archived site evidence.
+
 ## Acceptance checklist
 
 | Gate | Evidence and remaining work |
 | --- | --- |
-| 1. Workbook and report fidelity | Verified the six original SHA-256 hashes. Recalculated XLSX copies preserve every package member outside the sheet XML byte-for-byte, including original drawings, charts, styles and print settings. The landscape PDFs use the 18-section index and available workbook assets, and the SOM copy includes two reconstructed longitudinal profiles and five archived slab plates. Exact Excel pagination, full style parity and the missing investigation and drawing annexures remain unverified. |
-| 2. Computation | Inventory covers 2,943 XML formula nodes. SOM and both SIRVAL workbooks have per-cell comparisons. Named translations cover selected hydraulics and the SOM abutment bearing check. External precedents, text reviews, numeric differences and the rest of the formula-to-function migration remain open. |
+| 1. Workbook and report fidelity | Verified all eight source hashes. Recalculated XLSX copies preserve drawings, charts and styles byte-for-byte. Only worksheet XML and the documented invalid print definitions in the submersible BEDACH copy are edited. PDF uses the 18-section index, with a linked BEDACH estimate section. Exact Excel pagination, full style parity and missing source annexures remain unverified. |
+| 2. Computation | Inventory covers 4,021 XML formula nodes, including BEDACH. Named translations cover selected hydraulics and abutment checks. External precedents, text reviews and the rest of the formula-to-function migration remain open. |
 | 3. Inputs and persistence | Typed SOM overrides for HFL, legacy SBC and rock embedment. Verified JSON import/export and SQLite run reload. Span, width and skew drive the separate preliminary geometry path. Bridge-wide mapping of span, width, materials, survey and loading remains open. |
 | 4. Engineering modules | Available stages and gaps are listed below. Contemporary standards, structural skew effects, all foundation cases and seismic validation remain open. |
 | 5. Design modes | Workbook replay verifies selected legacy inputs. Semi-automatic proposal and optimisation gates require complete load, geometry and compliance checks and cost inputs. |
-| 6. Deliverables | Review PDF, preserved XLSX, CSV audit, JSON, DXF and SVG are generated. SIRVAL includes the archived estimate and rates. A project-specific detailed BOQ, rate analysis, BBS and signed detail drawings remain open. |
+| 6. Deliverables | Review PDF, preserved XLSX, CSV audit, JSON, DXF and SVG are generated. SIRVAL and BEDACH include archived estimate details and rates. BEDACH additionally reconciles its priced line items and totals. A dynamic project-specific BOQ, rate analysis, BBS and signed detail drawings remain open. |
 | 7. Release verification | Clean wheel-only install, unit regressions, offline CLI generation, local HTTP flow, Windows launcher startup, source hashes, XLSX package and PDF checks completed. Native Excel print parity, complete case verification and qualified review remain open. |
 
 ## Tests and runs

@@ -9,8 +9,8 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 from pypdf import PdfReader
 
-from integration import ESTIMATE, ROOT, SIRVAL, SOM
-from workbook import sheet_parts
+from integration import BEDACH_SOURCES, ESTIMATE, ROOT, SIRVAL, SOM
+from workbook import WORKBOOK_PART, compatible_print_metadata, sheet_parts
 
 
 def verify_source_hashes():
@@ -25,7 +25,10 @@ def verify_workbook(source, revised):
         assert set(original.namelist()) == set(result.namelist())
         sheets = {part for _, part in sheet_parts(original)}
         for member in set(original.namelist()) - sheets:
-            assert original.read(member) == result.read(member), member
+            expected = original.read(member)
+            if member == WORKBOOK_PART:
+                expected, _ = compatible_print_metadata(expected)
+            assert expected == result.read(member), member
     return load_workbook(revised, data_only=True)
 
 
@@ -76,6 +79,27 @@ def verify(output):
                ["SIRVAL design provenance", "11.2 m c/c", "10.80 m c/c", "Archived estimate and rates"])
     print(f"sirval: {result['report_pages']} PDF pages, {result['comparison']}, "
           f"estimate {result['estimate']['comparison']}")
+    for case, source in BEDACH_SOURCES.items():
+        folder = output / case
+        result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
+        book = verify_workbook(source, folder / "recalculated.xlsx")
+        estimate = result["estimate_review"]
+        assert estimate["abstract_matches"]
+        assert estimate["line_status"]["UNRESOLVED"] == 0
+        assert estimate["general_abstract_grand_total_inr"] == estimate["general_abstract_grand_total_recomputed_inr"]
+        assert book["Tech Report"]["D3"].value.startswith("DESIGN OF")
+        assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
+        if case == "bedach-high":
+            assert result["replayed_array"]["destination"] == "Tech Report!D3:K3"
+            assert load_workbook(folder / "recalculated.xlsx")["Tech Report"].array_formulae == {"D3": "D3:K3"}
+        else:
+            assert len(result["reconstructed_formula_cells"]) == 60
+            assert len(result["invalid_print_names_removed"]) == 11
+        verify_pdf(folder / "design-report.pdf", result["report_pages"],
+                   ["Cantilever abutments and return walls", "Estimate reconciliation",
+                    "Archived foundation evidence", "Bridge measurements"])
+        print(f"{case}: {result['report_pages']} PDF pages, {result['comparison']}, "
+              f"estimate {estimate['line_status']}")
 
 
 if __name__ == "__main__":

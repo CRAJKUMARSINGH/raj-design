@@ -1,0 +1,96 @@
+"""Cross-check archived BEDACH estimate and footing worksheets."""
+
+import csv
+from math import fsum, isclose, isfinite
+
+
+ESTIMATE_SHEETS = ("Tech Report", "General Abs. ", "Abstract", "Bridge measurements")
+ABUTMENT_FOOTINGS = {
+    "CAN-ABUTMENT FOOTING DESIGN": ("D5", "D8", "D9", "E18"),
+    "CAN-RETURN FOOTING DESIGN": ("D6", "D9", "D10", "E19"),
+}
+
+
+def numeric(value):
+    return type(value) in (int, float) and isfinite(value)
+
+
+def review_estimate(book, csv_path):
+    abstract = book["Abstract"]
+    summary = book["General Abs. "]
+    total_row = next(c.row for c in abstract["F"]
+                     if isinstance(c.value, str) and c.value.strip().startswith("Total"))
+    items = []
+    number = detail = ""
+    for row in range(5, total_row):
+        item, particulars, quantity, rate, unit, amount = (
+            abstract[f"{col}{row}"].value for col in "ABCEFG")
+        if item is not None:
+            number = str(item).strip()
+            detail = " ".join(str(particulars or "").split())
+        if amount is None:
+            continue
+        calculated = quantity * rate if numeric(quantity) and numeric(rate) else None
+        if calculated == 0 and quantity == 0 and isinstance(amount, str) and not amount.strip():
+            status = "ZERO QUANTITY"
+        elif calculated is not None and numeric(amount):
+            status = "MATCH" if isclose(calculated, amount, rel_tol=0, abs_tol=.01) else "DIFFERS"
+        else:
+            status = "UNRESOLVED"
+        items.append((number, detail, f"Abstract!G{row}", quantity, unit, rate, amount, calculated, status))
+    with csv_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("item", "particulars", "source_cell", "quantity", "unit", "archived_rate_inr",
+                         "archived_amount_inr", "recomputed_amount_inr", "status"))
+        writer.writerows(items)
+    full_replay = bool(items) and all(x[-2] is not None for x in items)
+    recomputed = fsum(x[-2] for x in items) if full_replay else None
+    archived = abstract[f"G{total_row}"].value
+    required = {address: summary[address].value for address in ("G11", "G13", "G15", "G17", "G19", "G21", "G23")}
+    grand = None
+    if all(numeric(value) for value in required.values()):
+        subtotal = fsum(required[address] for address in ("G11", "G13", "G15", "G17"))
+        grand = subtotal + required["G21"]
+    return {
+        "basis": book["Tech Report"]["D41"].value,
+        "technical_report_cost_statement": book["Tech Report"]["D38"].value,
+        "estimate_lines": len(items),
+        "line_status": {status: sum(item[-1] == status for item in items)
+                        for status in ("MATCH", "ZERO QUANTITY", "DIFFERS", "UNRESOLVED")},
+        "abstract_cell": f"Abstract!G{total_row}",
+        "abstract_archived_inr": archived,
+        "abstract_recomputed_inr": recomputed,
+        "abstract_matches": recomputed is not None and numeric(archived)
+        and isclose(recomputed, archived, rel_tol=0, abs_tol=.01),
+        "general_abstract_bridge_work_inr": summary["G9"].value,
+        "general_abstract_grand_total_inr": required["G23"],
+        "general_abstract_grand_total_recomputed_inr": grand,
+    }
+
+
+def review_footings(book):
+    reviews = []
+    for name, (length, vertical, moment, pressure) in ABUTMENT_FOOTINGS.items():
+        if name not in book:
+            continue
+        sheet = book[name]
+        span, force, bending = (sheet[cell].value for cell in (length, vertical, moment))
+        if all(numeric(value) for value in (span, force, bending)) and min(span, force) > 0:
+            eccentricity = abs(bending / force)
+            if eccentricity >= span / 2:
+                status = "Resultant at or beyond footing edge"
+            elif eccentricity > span / 6:
+                status = "Outside middle third"
+            else:
+                status = "Within middle third along checked axis"
+        else:
+            eccentricity = None
+            status = "Unavailable"
+        reviews.append({
+            "sheet": name, "length_cell": length, "vertical_cell": vertical, "moment_cell": moment,
+            "archived_pressure_cell": pressure, "archived_pressure_kpa": sheet[pressure].value,
+            "length_m": span, "vertical_kn": force, "moment_knm": bending,
+            "eccentricity_m": eccentricity, "status": status,
+            "heading": sheet["A2"].value if isinstance(sheet["A2"].value, str) else None,
+        })
+    return reviews

@@ -13,12 +13,12 @@ from uuid import uuid4
 
 from drawings import export
 from integration import ROOT, audit
-from project import BINDINGS, GeometryProject, LegacyProject
+from project import BINDINGS, CASE_LABELS, GeometryProject, LegacyProject
 
 
 RUNS = ROOT / "output" / "projects"
 SAMPLE_RUNS = ROOT / "output" / "verified"
-SAMPLE_CASES = {"som", "som-hfl", "sirval"}
+SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL"}
 ARTIFACTS = {
     "project.json": "Project JSON",
     "plan.svg": "Plan SVG",
@@ -30,7 +30,7 @@ ARTIFACTS = {
     "legacy.pdf": "Calculation audit PDF",
     "legacy.csv": "Calculation audit CSV",
     "estimate.xlsx": "Archived estimate XLSX",
-    "estimate.csv": "Estimate formula audit CSV",
+    "estimate.csv": "Estimate audit CSV",
     "audit.json": "Provenance and results JSON",
 }
 GEOMETRY_LABELS = {
@@ -99,6 +99,26 @@ def table(values, labels):
     return "<table>" + "".join(cells) + "</table>"
 
 
+def bedach_results(results):
+    estimate = results.get("estimate_review")
+    if estimate is None:
+        return ""
+    amounts = {}
+    for label, key in (
+        ("Cost abstract, quantity × rate", "abstract_recomputed_inr"),
+        ("General abstract with archived charges", "general_abstract_grand_total_inr"),
+    ):
+        value = estimate[key]
+        amounts[label] = f"INR {value:,.2f}" if isinstance(value, (int, float)) else "Unavailable"
+    screens = {entry["sheet"]: entry["status"] for entry in results["abutment_review"]}
+    return (
+        f'<section><h2>BEDACH abutment review</h2>{table(screens, {})}'
+        '<p>The check uses the archived longitudinal length, load and moment.</p></section>'
+        f'<section><h2>BEDACH estimate</h2>{table(amounts, {})}'
+        f'<p>{escape(estimate["basis"].strip())} Archived rate basis.</p></section>'
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
@@ -119,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.download(folder, artifact[0])
                     kind, inputs, results = row
                     return self.page(kind, json.loads(inputs), json.loads(results), folder, path)
-            if collection == "samples" and key in SAMPLE_CASES and artifact:
+            if collection == "samples" and key in SAMPLE_LABELS and artifact:
                 return self.download(SAMPLE_RUNS / key, artifact[0])
         self.send_error(404)
 
@@ -185,16 +205,19 @@ class Handler(BaseHTTPRequestHandler):
                                   for name, label in GEOMETRY_LABELS.items())
         legacy = inputs if kind == "legacy" else {}
         case = legacy.get("case", "som")
+        case_options = "".join(
+            f'<option value="{key}" {"selected" if key == case else ""}>{label}</option>'
+            for key, label in CASE_LABELS.items())
         legacy_fields = "".join(number_input(name, label, legacy.get(name, ""))
                                 for name, label in LEGACY_LABELS.items())
         result_html = ""
         if results is not None:
             values = results if kind == "geometry" else results["comparison"]
             result_html = (f'<section><h2>Saved run</h2>{table(values, RESULT_LABELS)}'
-                           f'<ul>{links(folder, route)}</ul></section>')
+                           f'<ul>{links(folder, route)}</ul></section>{bedach_results(results)}')
         sample_links = "".join(
             f"<h3>{label}</h3><ul>{links(SAMPLE_RUNS / key, '/samples/' + key)}</ul>"
-            for key, label in (("som", "SOM baseline"), ("som-hfl", "SOM modified HFL"), ("sirval", "SIRVAL"))
+            for key, label in SAMPLE_LABELS.items()
             if (SAMPLE_RUNS / key / "audit.json").is_file()
         )
         with closing(database()) as db:
@@ -207,7 +230,7 @@ class Handler(BaseHTTPRequestHandler):
             if run_kind == "geometry":
                 label = f"Geometry | {project_inputs['n']:g} spans, {project_inputs['skew']:g}° skew"
             else:
-                label = f"{project_inputs['case'].upper()} workbook"
+                label = CASE_LABELS[project_inputs["case"]]
                 if "hfl" in project_inputs:
                     label += f" | HFL {project_inputs['hfl']:g} m"
             history_links.append(f'<li><a href="/runs/{run_id}">{escape(label)}</a></li>')
@@ -230,11 +253,10 @@ li{{margin:4px 0}}
 <header><h1>RAJ-DESIGN</h1><p>Offline bridge design review and workbook replay</p></header>
 <main>{result_html}
 <section><h2>Legacy workbook verification</h2>
-<p>SOM accepts the three mapped overrides below. Blank fields use source values. SIRVAL uses source values.
+<p>SOM accepts the three mapped overrides below. Blank fields use source values. SIRVAL and BEDACH use source values.
 All results require engineering review before construction.</p>
 <form action="/legacy" method="post"><div class="grid">
-<label>Bridge project<select name="case"><option value="som" {'selected' if case == 'som' else ''}>SOM submersible</option>
-<option value="sirval" {'selected' if case == 'sirval' else ''}>SIRVAL high-level</option></select></label>
+<label>Bridge project<select name="case">{case_options}</select></label>
 {legacy_fields}</div><button>Run workbook verification</button></form></section>
 <section><h2>Preliminary geometry</h2><p>Geometry inputs drive schematic drawings and deck concrete quantity.
 The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.</p>
