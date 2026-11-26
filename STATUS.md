@@ -19,8 +19,9 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 ### Work advanced in this update
 
 - Restored the work-title formulas in `Deck Anchorage!A2` for SIRVAL and BEDACH high-level. Both titles come from the same workbook's independently corroborated pier heading. The source audit records the broken original expression and the replayed formula. The anchorage load inputs still require source evidence.
+- Deck anchorage reports withhold the two fixed acceptance statements when their upstream values are unresolved. When values are available, the publication checks the original inequalities against the active calculation. The source workbooks retain the archived wording.
 - Each case exports a ranked `dependency-priority.csv`. The SOM register traces 40 formulas to `AQUEDUCT ACROSS SOM RIVER 181205.xls` and 11 to `design of Pier Footing ayad bridge.xls`. The SIRVAL and BEDACH high-level lists show 12 formulas affected by `Deck Anchorage!F9` in each case. Counts are distinct within each source and can overlap between sources.
-- The four baseline cases now contain 136 unresolved cells. There are 45 direct external references, 12 source formulas containing errors, and 79 downstream formulas. All 27 unit tests and seven legacy integrations passed.
+- The four baseline cases now contain 136 unresolved cells. There are 45 direct external references, 12 source formulas containing errors, and 79 downstream formulas. All 28 unit tests, seven legacy integrations and the browser download workflow passed.
 
 ### Earlier hydraulic, bearing and geometry work
 

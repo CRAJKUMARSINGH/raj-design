@@ -99,6 +99,15 @@ def header(pdf, section, title):
 
 def text_value(cell):
     value = cell.value
+    if cell.parent.title == "Deck Anchorage" and isinstance(value, str) and "hence" in value.casefold():
+        checks = {"H16": ("H15", lambda result: result < 0), "H37": ("H36", lambda result: result > 2)}
+        if cell.coordinate in checks:
+            address, passes = checks[cell.coordinate]
+            result = cell.parent[address].value
+            if not numeric(result):
+                return "Check withheld"
+            if not passes(result):
+                return "Archived threshold failed"
     if cell.data_type == "e":
         return "UNRESOLVED"
     if type(value) in (int, float):

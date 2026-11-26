@@ -127,7 +127,7 @@ def verify(output):
     verify_workbook(ESTIMATE, folder / "estimate.xlsx")
     verify_pdf(folder / "design-report.pdf", result["report_pages"],
                ["SIRVAL design provenance", "11.2 m c/c", "10.80 m c/c", "Archived estimate and rates",
-                "Schematic plan and elevation", "8 spans at 11.2 m c/c"])
+                "Schematic plan and elevation", "8 spans at 11.2 m c/c", "Check withheld"])
     print(f"sirval: {result['report_pages']} PDF pages, {result['comparison']}, "
           f"estimate {result['estimate']['comparison']}")
     folder = output / "som-hydraulic-inputs"
@@ -168,7 +168,8 @@ def verify(output):
             spans = 12
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    ["Cantilever abutments and return walls", "Estimate reconciliation",
-                    "Archived foundation evidence", "Bridge measurements", "Model peak", "Withheld"])
+                    "Archived foundation evidence", "Bridge measurements", "Model peak", "Withheld",
+                    "Check withheld"])
         cover = PdfReader(folder / "design-report.pdf").pages[0].extract_text()
         assert f"Spans in preamble\n{spans}\n" in cover
         print(f"{case}: {result['report_pages']} PDF pages, {result['comparison']}, "

@@ -6,12 +6,21 @@ import unittest
 
 from bedach import review_footings
 from foundation import review_som_bearing, uniaxial_contact
+from template_report import text_value
 from integration import BEDACH_SOURCES, SOM
 from unresolved import linked_filenames, source_dependency, write_unresolved
 from workbook import load_source_workbook
 
 
 class FoundationTests(unittest.TestCase):
+    def test_anchorage_publication_withholds_unresolved_verdict(self):
+        sheet = load_source_workbook(SOM, data_only=True)["Deck Anchorage"]
+        self.assertEqual(text_value(sheet["H16"]), sheet["H16"].value)
+        sheet["H15"] = "#REF!"
+        self.assertEqual(text_value(sheet["H16"]), "Check withheld")
+        sheet["H36"] = 2
+        self.assertEqual(text_value(sheet["H37"]), "Archived threshold failed")
+
     def test_som_bearing_follows_active_capacity_and_exposes_peak_adjustment(self):
         book = load_source_workbook(SOM, data_only=True)
         cases = review_som_bearing(book)
