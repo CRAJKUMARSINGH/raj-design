@@ -1,10 +1,11 @@
 """Regression checks for the BEDACH extension and its archived sources."""
 
+import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from bedach import review_estimate, review_footings
+from bedach import review_estimate, review_footings, review_measurements
 from integration import BEDACH_SOURCES, SIRVAL
 from openpyxl import load_workbook
 from repair import bedach_load_summary_repairs, bedach_title_array
@@ -34,6 +35,19 @@ class BedachTests(unittest.TestCase):
         self.assertEqual(abutment["status"], "Outside middle third")
         self.assertAlmostEqual(return_wall["eccentricity_m"], 2.16202197)
         self.assertEqual(return_wall["status"], "Resultant at or beyond footing edge")
+
+    def test_dimensioned_bedach_volume_check(self):
+        workbook = load_source_workbook(BEDACH_SOURCES["bedach-high"], data_only=True)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "measurements.csv"
+            review = review_measurements(workbook, path)
+            with path.open(encoding="utf-8-sig", newline="") as stream:
+                rows = {item["source_cell"]: item for item in csv.DictReader(stream)}
+            excavation = rows["Bridge measurements!H12"]
+            self.assertEqual(excavation["status"], "MATCH")
+            self.assertAlmostEqual(float(excavation["rectangular_product_m3"]), 697.5422838641477)
+            self.assertEqual(rows["Bridge measurements!H14"]["status"], "SOURCE ONLY")
+            self.assertEqual(review["lines"], sum(review["status"].values()))
 
     def test_reconstructed_local_links(self):
         changes = bedach_load_summary_repairs(

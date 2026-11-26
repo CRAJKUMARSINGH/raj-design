@@ -58,12 +58,17 @@ def check_routes(client):
     report = PdfReader(BytesIO(content))
     assert status == 200 and "101.000 m" in report.pages[1].extract_text()
 
-    status, route, _ = request("POST", "/legacy", {"case": "bedach-high"})
-    assert status == 303
-    status, _, content = request("GET", f"{route}/estimate.csv")
-    assert status == 200 and b"Abstract!G9" in content and b"recomputed_amount_inr" in content
-    status, _, content = request("GET", f"{route}/audit.json")
-    assert status == 200 and json.loads(content)["estimate_review"]["abstract_matches"]
+    for case in ("bedach-high", "bedach-submersible"):
+        status, route, _ = request("POST", "/legacy", {"case": case})
+        assert status == 303
+        status, _, content = request("GET", route)
+        assert status == 200 and b"BEDACH estimate" in content and b"BEDACH abutment review" in content
+        status, _, content = request("GET", f"{route}/estimate.csv")
+        assert status == 200 and b"Abstract!G9" in content and b"recomputed_amount_inr" in content
+        status, _, content = request("GET", f"{route}/measurements.csv")
+        assert status == 200 and b"rectangular_product_m3" in content
+        status, _, content = request("GET", f"{route}/audit.json")
+        assert status == 200 and json.loads(content)["estimate_review"]["abstract_matches"]
 
     status, _, _ = request("POST", "/legacy", {"case": "sirval", "hfl": "95"})
     assert status == 400

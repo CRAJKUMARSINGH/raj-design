@@ -11,9 +11,10 @@ from openpyxl import load_workbook
 
 from drawings import export
 from engine import excel_roundup
-from hydraulics import compare_som_hydraulics, som_river_section
+from hydraulics import compare_som_afflux, compare_som_hydraulics, som_afflux, som_river_section
 from integration import SOM
 from project import LegacyProject
+from reinforcement import compare_som_caps, legacy_cap_flexure
 from repair import plan_repairs
 from workbook import sheet_parts, write_workbook
 
@@ -52,6 +53,25 @@ class WorkbookTests(unittest.TestCase):
         self.assertAlmostEqual(changed["area_m2"]["named"], 554.8)
         self.assertAlmostEqual(changed["discharge_m3_s"]["named"], 1105.1247811)
         self.assertAlmostEqual(changed["mean_scour_m"]["named"], 6.67)
+
+    def test_som_afflux_and_obstructed_opening(self):
+        original = load_workbook(SOM, data_only=True)
+        check = compare_som_afflux(original)
+        self.assertAlmostEqual(check["afflux_m"]["named"], .23)
+        for comparison in check.values():
+            self.assertAlmostEqual(comparison["named"], comparison["workbook"], places=7)
+        with self.assertRaisesRegex(ValueError, "no positive flow area"):
+            som_afflux(50, 20, (10, 10), 1.2, 60, 101.0)
+
+    def test_cap_flexure_and_insufficient_trial_depth(self):
+        book = load_workbook(SOM, data_only=True)
+        for name, check in compare_som_caps(book).items():
+            with self.subTest(sheet=name):
+                for result in check["comparisons"].values():
+                    self.assertAlmostEqual(result["named"], result["workbook"], places=7)
+        trial = legacy_cap_flexure(110.2, 1000, 10, 200, 150, 50, 25)
+        self.assertFalse(trial["trial_depth_reaches_legacy_requirement"])
+        self.assertEqual(trial["required_depth_mm"], trial["legacy_adopted_depth_mm"])
 
     def test_project_input_validation(self):
         self.assertEqual(LegacyProject.parse({"hfl": 101.0}).overrides, {"HYDRAULICS!F4": 101.0})

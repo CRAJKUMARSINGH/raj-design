@@ -7,10 +7,11 @@ from time import perf_counter
 
 from openpyxl import load_workbook
 
-from bedach import review_estimate, review_footings
+from bedach import review_estimate, review_footings, review_measurements
 from engine import calculate, sheet_values
-from hydraulics import compare_som_hydraulics
+from hydraulics import compare_som_afflux, compare_som_hydraulics
 from project import LegacyProject
+from reinforcement import compare_som_caps
 from repair import bedach_load_summary_repairs, bedach_title_array, plan_repairs
 from report import build
 from template_report import render
@@ -64,10 +65,14 @@ def audit(out, project):
             metadata = run_workbook(SOM, stage, project.overrides, som=True)
             workbook = stage / "recalculated.xlsx"
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf")
-            try:
-                metadata["hydraulic_comparison"] = compare_som_hydraulics(load_workbook(workbook, data_only=True))
-            except (ValueError, TypeError) as error:
-                metadata["hydraulic_comparison_unavailable"] = str(error)
+            calculated = load_workbook(workbook, data_only=True)
+            for key, review in (("hydraulic_comparison", compare_som_hydraulics),
+                                ("afflux_comparison", compare_som_afflux),
+                                ("cap_flexure_comparison", compare_som_caps)):
+                try:
+                    metadata[key] = review(calculated)
+                except (ValueError, TypeError) as error:
+                    metadata[f"{key}_unavailable"] = str(error)
         elif project.case == "sirval":
             metadata = run_workbook(SIRVAL, stage, {})
             metadata["estimate"] = run_workbook(ESTIMATE, stage, {}, stem="estimate")
@@ -87,6 +92,7 @@ def audit(out, project):
             archived = load_source_workbook(source, data_only=True)
             metadata["abutment_review"] = review_footings(archived)
             metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
+            metadata["measurement_review"] = review_measurements(archived, stage / "measurements.csv")
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case=project.case, review=metadata)
         metadata["project"] = project.to_dict()

@@ -1,7 +1,7 @@
 """Cross-check archived BEDACH estimate and footing worksheets."""
 
 import csv
-from math import fsum, isclose, isfinite
+from math import fsum, isclose, isfinite, prod
 
 
 ESTIMATE_SHEETS = ("Tech Report", "General Abs. ", "Abstract", "Bridge measurements")
@@ -94,3 +94,34 @@ def review_footings(book):
             "heading": sheet["A2"].value if isinstance(sheet["A2"].value, str) else None,
         })
     return reviews
+
+
+def review_measurements(book, csv_path):
+    """Check explicitly dimensioned cubic-metre lines in the source ledger."""
+    sheet = book["Bridge measurements"]
+    results = []
+    for row in range(6, sheet.max_row + 1):
+        element, count, length, width, depth, volume, unit = (
+            sheet[f"{column}{row}"].value for column in "CDEFGHI")
+        if not (isinstance(unit, str) and unit.strip().casefold() == "cum" and numeric(volume)):
+            continue
+        factors = (count, length, width, depth)
+        if all(numeric(value) and value >= 0 for value in factors):
+            computed = prod(factors)
+            status = "MATCH" if isclose(computed, volume, abs_tol=.01, rel_tol=0) else "REVIEW"
+        else:
+            computed = None
+            status = "SOURCE ONLY"
+        results.append((f"{sheet.title}!H{row}", element, *factors, volume, computed, status))
+    with csv_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("source_cell", "element", "count", "length_m", "width_m", "depth_m",
+                         "archived_volume_m3", "rectangular_product_m3", "status"))
+        writer.writerows(results)
+    return {
+        "lines": len(results),
+        "status": {status: sum(row[-1] == status for row in results)
+                   for status in ("MATCH", "REVIEW", "SOURCE ONLY")},
+        "basis": "Rectangular product D × E × F × G for numeric cubic-metre lines. "
+                 "Source-only lines include totals and geometry expressed in text.",
+    }

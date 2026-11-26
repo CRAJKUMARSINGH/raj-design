@@ -369,12 +369,16 @@ def bedach_review_summary(pdf, number, review):
              display_number(estimate["general_abstract_grand_total_recomputed_inr"]), "General Abs. G11–G23"),
         ]
         match = estimate["line_status"]["MATCH"]
+        dimensions = review.get("measurement_review", {}).get("status")
         notes = (
             f"{match} of {estimate['estimate_lines']} lines match within INR 0.01. "
             f"{estimate['line_status']['ZERO QUANTITY']} have zero quantity and a blank source amount.",
             f"Archived technical report (D38) reads “{estimate['technical_report_cost_statement']}”",
             "The technical report statement differs from the estimate totals. Confirm the governing estimate and rate edition.",
         )
+        if dimensions:
+            notes += (f"Rectangular volume checks: {dimensions['MATCH']} match, "
+                      f"{dimensions['REVIEW']} need review. See measurements.csv.",)
     key = f"section-{number}"
     pdf.bookmarkPage(key)
     pdf.addOutlineEntry(f"{number}. {heading}", key)

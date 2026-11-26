@@ -67,6 +67,32 @@ def som_scour(section, approach_velocity, net_waterway_m, silt_factor):
             "mean_scour_m": decimal_round(1.34 * (intensity ** 2 / silt_factor) ** (1 / 3), away=True)}
 
 
+def som_afflux(river_area_m2, gross_bridge_area_m2, obstruction_areas_m2,
+               approach_velocity_m_s, discharge_m3_s, hfl_m):
+    """SOM afflux calculation C75, C77, B78, F79 and C82."""
+    areas = tuple(obstruction_areas_m2)
+    values = (river_area_m2, gross_bridge_area_m2, approach_velocity_m_s, discharge_m3_s, hfl_m, *areas)
+    if not all(isfinite(value) for value in values):
+        raise ValueError("Afflux inputs must be finite.")
+    if min(river_area_m2, gross_bridge_area_m2) <= 0:
+        raise ValueError("Afflux requires positive river and gross bridge flow areas.")
+    if min(approach_velocity_m_s, discharge_m3_s, *areas) < 0:
+        raise ValueError("Velocity, discharge and obstruction areas must be nonnegative.")
+    obstruction = fsum(areas)
+    net = gross_bridge_area_m2 - obstruction
+    if net <= 0:
+        raise ValueError("Obstructions leave no positive flow area.")
+    head = decimal_round(((approach_velocity_m_s ** 2 / 17.85) + .0152)
+                         * ((river_area_m2 / net) ** 2 - 1), away=True)
+    return {
+        "obstruction_area_m2": obstruction,
+        "net_bridge_area_m2": net,
+        "afflux_m": head,
+        "flood_level_with_afflux_m": hfl_m + head,
+        "obstructed_velocity_m_s": decimal_round(discharge_m3_s / net, away=True),
+    }
+
+
 def compare_som_hydraulics(book):
     """Cross-check named functions against fresh workbook outputs from the current run."""
     sheets = book["HYDRAULICS"], book["Bed Slope"], book["afflux calculation"]
@@ -92,3 +118,19 @@ def compare_som_hydraulics(book):
         field: {"cell": f"{sheet.title}!{cell}", "named": named[field], "workbook": sheet[cell].value}
         for field, (sheet, cell) in workbook_cells.items()
     }
+
+
+def compare_som_afflux(book):
+    """Check the afflux equation using its source-based opening dimensions."""
+    sheet = book["afflux calculation"]
+    result = som_afflux(
+        sheet["C46"].value, sheet["G45"].value,
+        [sheet[cell].value for cell in ("C55", "C65", "C72")],
+        sheet["C13"].value, sheet["C14"].value, sheet["B57"].value,
+    )
+    cells = {
+        "obstruction_area_m2": "C75", "net_bridge_area_m2": "C77", "afflux_m": "B78",
+        "flood_level_with_afflux_m": "F79", "obstructed_velocity_m_s": "C82",
+    }
+    return {key: {"cell": f"{sheet.title}!{cell}", "named": result[key], "workbook": sheet[cell].value}
+            for key, cell in cells.items()}

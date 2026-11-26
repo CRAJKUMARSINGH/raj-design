@@ -66,6 +66,11 @@ def verify(output):
         assert book["ABUTMENT FOOTING DESIGN"]["E56"].value == "#N/A"
         assert all(math.isclose(x["named"], x["workbook"], rel_tol=1e-9)
                    for x in result["hydraulic_comparison"].values())
+        assert all(math.isclose(x["named"], x["workbook"], rel_tol=1e-9)
+                   for x in result["afflux_comparison"].values())
+        for cap in result["cap_flexure_comparison"].values():
+            assert all(math.isclose(x["named"], x["workbook"], rel_tol=1e-9)
+                       for x in cap["comparisons"].values())
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    [f"{hfl:.3f} m", f"{scour:.3f} m", "Archived standard slab drawing",
                     "Bed Slope", "River longitudinal section", "UNRESOLVED"])
@@ -87,17 +92,23 @@ def verify(output):
         assert estimate["abstract_matches"]
         assert estimate["line_status"]["UNRESOLVED"] == 0
         assert estimate["general_abstract_grand_total_inr"] == estimate["general_abstract_grand_total_recomputed_inr"]
+        assert result["measurement_review"]["status"]["MATCH"] > 0
+        assert (folder / "measurements.csv").is_file()
         assert book["Tech Report"]["D3"].value.startswith("DESIGN OF")
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
         if case == "bedach-high":
             assert result["replayed_array"]["destination"] == "Tech Report!D3:K3"
             assert load_workbook(folder / "recalculated.xlsx")["Tech Report"].array_formulae == {"D3": "D3:K3"}
+            spans = 18
         else:
             assert len(result["reconstructed_formula_cells"]) == 60
             assert len(result["invalid_print_names_removed"]) == 11
+            spans = 12
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    ["Cantilever abutments and return walls", "Estimate reconciliation",
                     "Archived foundation evidence", "Bridge measurements"])
+        cover = PdfReader(folder / "design-report.pdf").pages[0].extract_text()
+        assert f"Spans in preamble\n{spans}\n" in cover
         print(f"{case}: {result['report_pages']} PDF pages, {result['comparison']}, "
               f"estimate {estimate['line_status']}")
 

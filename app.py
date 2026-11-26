@@ -31,6 +31,7 @@ ARTIFACTS = {
     "legacy.csv": "Calculation audit CSV",
     "estimate.xlsx": "Archived estimate XLSX",
     "estimate.csv": "Estimate audit CSV",
+    "measurements.csv": "Measurement audit CSV",
     "audit.json": "Provenance and results JSON",
 }
 GEOMETRY_LABELS = {
