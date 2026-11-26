@@ -23,9 +23,13 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 
 ## Review a case
 
-**Legacy workbook verification** offers SOM submersible, SIRVAL high-level, BEDACH high-level skew and BEDACH submersible skew. Blank numeric fields retain source values. SOM supports HFL (m), SBC in the workbook's t/m² convention, and rock embedment (m). The original workbook converts the SBC by a factor of 10 for the linked kN/m² checks. SIRVAL and BEDACH use archived source inputs. SIRVAL documents both span-dimension records.
+**Legacy workbook verification** offers SOM submersible, SIRVAL high-level, BEDACH high-level skew and BEDACH submersible skew. Blank numeric fields retain source values. SOM supports HFL (m), Manning roughness, legacy scour silt factor, SBC in the workbook's t/m² convention, and rock embedment (m). The original workbook converts the SBC by a factor of 10 for the linked kN/m² checks. SIRVAL and BEDACH use archived source inputs.
 
-Download **Unresolved source references CSV** for the worksheet cells requiring attention. Direct external references include the workbook filename recorded in the source package. The calculation audit gives the associated formula and evaluation status.
+Download **Unresolved source references CSV** for unresolved cells and their traceable precedents. The register identifies external workbook filenames, literal Excel errors in input cells, and downstream references through explicit cells and ranges. The calculation audit shows the original and replayed formulas and the evaluation status.
+
+**SOM foundation bearing** displays the current calculated peak pressure and active SBC. The PDF and audit JSON also show the worksheet peak, the model minimum and the source cells. The model screens full contact for ten pier cases and the span-loaded abutment. Uplift withholds the capacity verdict.
+
+**SOM and SIRVAL arrangement drawings** use the workbook span and deck dimensions in the PDF, metre-coordinate DXF and SVG. SOM HFL changes propagate to the elevation. SIRVAL uses the stability workbook's 11.20 m c/c spacing, with the 10.80 m c/c record from the design notes shown alongside it. These schematics show the deck and support axes for review.
 
 **BEDACH review** opens the source-specific abutment, cantilever and return-wall worksheets and their available stress diagrams and reinforcement details. The report includes the technical report, cost abstract, general abstract and bridge measurements. The estimate audit computes each available amount from the archived quantity and rate. Section 8 gives the archived footing pressure alongside a separate longitudinal eccentricity screen. Section 19 shows the cost reconciliation and the archived rate basis. The measurement audit checks rectangular volume rows against the archived quantities.
 
@@ -43,6 +47,7 @@ Download **Unresolved source references CSV** for the worksheet cells requiring 
 .venv\Scripts\python.exe integration.py output/verified/som samples/SOM-audit.json
 .venv\Scripts\python.exe integration.py output/verified/som-hfl samples/SOM-changed.json
 .venv\Scripts\python.exe integration.py output/verified/som-foundation samples/SOM-foundation.json
+.venv\Scripts\python.exe integration.py output/verified/som-hydraulic-inputs samples/SOM-hydraulic-inputs.json
 .venv\Scripts\python.exe integration.py output/verified/sirval samples/SIRVAL-audit.json
 .venv\Scripts\python.exe integration.py output/verified/bedach-high samples/BEDACH-high.json
 .venv\Scripts\python.exe integration.py output/verified/bedach-submersible samples/BEDACH-submersible.json

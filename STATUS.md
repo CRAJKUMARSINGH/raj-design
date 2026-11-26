@@ -4,13 +4,13 @@ Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
-**42.9% of tracked work items complete (15 of 35), with 20 due.** The latest footing and dependency work advanced two open items. Both still need source confirmation and remain open under the same scoring rules. Each work item has equal weight and counts once its stated scope has evidence. **Release acceptance is 0 of 7 complete gates** because every gate still has open mandatory items.
+**15 of 35 tracked work items are complete.** Release acceptance remains **0 of 7 complete gates**. The matrix counts a work item only when the whole stated scope has verification evidence.
 
 | Gate | Done / due | Completed items | Open items |
 | --- | ---: | --- | --- |
 | 1. Output fidelity | 3 / 5 | Source hash verification; asset-preserving XLSX replay; indexed worksheet-derived reports | Excel print parity; full verified annexures |
 | 2. Computational fidelity | 2 / 5 | Raw formula/layout inventory; workbook comparison audits | Unresolved dependencies; remaining engineering conflicts; independent formula-to-function migration |
-| 3. Central inputs | 2 / 4 | JSON and SQLite project storage; verified SOM HFL, SBC and embedment propagation | Bridge-wide project model and bindings; required structural sensitivity matrix |
+| 3. Central inputs | 2 / 4 | JSON and SQLite project storage; verified SOM HFL, roughness, silt factor, SBC and embedment propagation | Bridge-wide project model and bindings; required structural sensitivity matrix |
 | 4. Engineering modules | 2 / 6 | Independent SOM hydraulic checks; selected source-checked foundation and cap arithmetic | Validated loads and combinations; structural skew, seismic and foundation cases; complete reinforcement and anchorage checks; contemporary IRC profile |
 | 5. Design modes | 0 / 3 | — | Complete trial verification; semi-automatic proposals; constrained optimisation |
 | 6. Deliverables | 4 / 7 | Review PDFs; XLSX, JSON and DXF/SVG exports at documented scope; archived price/quantity audits; measured BOQ and BBS export from supplied inputs | Design-linked detailed quantities and rate analysis; model-driven bar geometry and detailing; complete drawing set |
@@ -18,9 +18,17 @@ Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ### Work advanced in this update
 
+- SOM recalculates Manning roughness from `HYDRAULICS!C32` and scour silt factor from `afflux calculation!G27` using new optional JSON and browser inputs. With roughness 0.036 and silt factor 1.7, discharge is 824.936 m³/s and mean scour is 5.270 m, compared with 899.930 m³/s and 5.820 m in the source-input replay. Independent formulas matched the modified workbook for the hydraulic and afflux comparisons. These are sensitivity inputs, with the original project values retained by default.
+- SOM now publishes a full-contact pressure screen using recalculated loads for ten pier cases and the span-loaded abutment. Baseline pier peak is 149.30 kN/m² versus 137.30 kN/m² in D279. D225 and D279 each deduct 12 kN/m² from the computed peak and therefore need engineering confirmation before use in downstream footing design. The abutment screen gives 159.92 kN/m² before the source's rounding, compared with 160.06 kN/m² in F100. PDF and browser show the active SBC and withhold a capacity verdict if the full-contact calculation shows uplift. The linear pressure idealisation is also described in FHWA GEC No. 6 §6.6. [FHWA shallow foundation design guidance](https://www.fhwa.dot.gov/engineering/geotech/pubs/010943.pdf)
+- SOM and SIRVAL now export metre-coordinate plan and elevation schematics and include them in PDF section 11. The SOM plan shows twelve 8.8 m c/c spans and its elevation follows HFL. The SIRVAL plan uses eight 11.20 m c/c spans on the stability workbook basis. The report preserves the 10.80 m c/c record from the design notes. Drawings depict the deck slab and support axes. The original signed arrangement, founded geometry and structural detail remain open.
+- Formula trace now follows explicit A1 references and ranges and identifies literal source error cells. All 138 unresolved formulas in the four baseline stability cases have a trace to a direct external reference or a source error. The counts are 45 direct external references, 14 formula expressions containing errors, and 79 downstream formulas. BEDACH submersible's 23 unresolved anchorage formulas trace to `Deck Anchorage!D7`, `F9`, `E20` and `F26`, which contain literal `#REF!` values in the source. No cached answers were used to replace these results.
+- Windows x64 Python 3.12.14 passed 26 unit/regression tests, seven legacy runs, the HTTP workflow and the `launch.bat` homepage check. A new virtual environment installed from the pinned wheelhouse using `--no-index` and passed `pip check`. Artifact checks verified source hashes, A4 PDF content, workbook package assets, legacy drawing units and HFL coordinates. Poppler rendered the four new or changed representative pages, which were visually checked for fit and legibility. Poppler emitted a Symbol display-font warning during rasterisation. Exact native Excel print parity remains open.
+
+### Earlier footing and trace work
+
 - The BEDACH footing review now checks uniaxial compression-only contact, including the full-contact limit, triangular partial contact, and the footing edge. With the listed force and dimensions, the high-level abutment check gives a 15.38 kPa model peak versus the source's 187.68 kPa. Confirm the total-force or strip-load basis before relying on the archived pressure. Both return-wall checks withhold pressure because the resultant is beyond the stated footprint. The calculation model follows the rigid-footing idealisation in §6.6. [FHWA shallow foundation design guidance](https://www.fhwa.dot.gov/engineering/geotech/pubs/010943.pdf)
 - Each run now exports `unresolved.csv` with the affected cell, the type of failure, and the workbook filename and reference for direct external links. The SOM source links identify `AQUEDUCT ACROSS SOM RIVER 181205.xls` for the TROUGH references and `design of Pier Footing ayad bridge.xls` for the stress diagrams. BEDACH high-level references `CANTILEVER AbutMENT Drawing` in `Stability Analysis HIGH LEVEL BRIDGE - SIRVAL.xls`. The source filenames come from the embedded link relationships.
-- Across the four baseline stability cases, the register traces 45 of the 138 unresolved cells to direct external references, 14 to errors written directly into source formulas, and 79 to precedents or evaluator failures requiring further tracing. The supplied SIRVAL XLSX has an abutment drawing sheet but lacks the cantilever drawing sheet used by the BEDACH link.
+- The supplied SIRVAL XLSX has an abutment drawing sheet and lacks the cantilever drawing sheet used by the BEDACH link.
 - The available SOM printout describes the anchorage objective and points to a separate detail on physical page 25. The cited detail is still absent from the supplied sources, leaving the effective bar area and loaded width open.
 - All 25 unit tests and six workbook integration cases passed. The footing tests cover the contact boundary, force and moment equilibrium, withholding a pressure at the footing edge, and refraining from the uniaxial check when there is a transverse moment.
 
@@ -74,7 +82,7 @@ The publication records also identify IRC:SP:13-2022 and show amendments affecti
 | --- | --- |
 | 1. Workbook and report fidelity | Verified all eight source hashes. Recalculated XLSX copies preserve drawings, charts and styles byte-for-byte. Only worksheet XML and the documented invalid print definitions in the submersible BEDACH copy are edited. PDF uses the 18-section index, with a linked BEDACH estimate section. Exact Excel pagination, full style parity and missing source annexures remain unverified. |
 | 2. Computation | Inventory covers 4,021 XML formula nodes, including BEDACH. Named translations cover selected hydraulics and abutment checks. External precedents, text reviews and the rest of the formula-to-function migration remain open. |
-| 3. Inputs and persistence | Typed SOM overrides for HFL, legacy SBC and rock embedment. Verified JSON import/export and SQLite run reload. Span, width and skew drive the separate preliminary geometry path. Bridge-wide mapping of span, width, materials, survey and loading remains open. |
+| 3. Inputs and persistence | Typed SOM overrides for HFL, Manning roughness, legacy scour silt factor, SBC and rock embedment. Verified JSON import/export and SQLite run reload. Span, width and skew drive the separate preliminary geometry path. Bridge-wide mapping of span, width, materials, survey and loading remains open. |
 | 4. Engineering modules | Available stages and gaps are listed below. Contemporary standards, structural skew effects, all foundation cases and seismic validation remain open. |
 | 5. Design modes | Workbook replay verifies selected legacy inputs. Semi-automatic proposal and optimisation gates require complete load, geometry and compliance checks and cost inputs. |
 | 6. Deliverables | Review PDF, preserved XLSX, CSV audit, JSON, DXF and SVG are generated. SIRVAL and BEDACH include archived estimate details and rates. BEDACH additionally reconciles its priced line items and totals. The measured takeoff exports a BOQ and BBS from supplied data. Design-linked quantities, rate analysis, automated bar detailing and signed detail drawings remain open. |
@@ -88,14 +96,16 @@ The original four-test suite reproduced the footing pressure failure. Original i
 | --- | ---: | ---: | ---: | ---: | ---: |
 | V0.9 SOM baseline | 2,185 | 8 | 33 | 65 | 81 |
 | V0.9 SOM modified HFL | 1,592 | 601 | 33 | 65 | 81 |
-| Review SOM baseline | 2,207 | 0 | 33 | 51 | 93 |
-| Review SOM modified HFL | 1,611 | 596 | 33 | 51 | 93 |
-| Review SOM foundation perturbation | 1,536 | 667 | 37 | 51 | 93 |
-| Review SIRVAL stability | 534 | 0 | 8 | 30 | 114 including estimate |
+| Review SOM baseline | 2,207 | 0 | 33 | 51 | 95 |
+| Review SOM modified HFL | 1,611 | 596 | 33 | 51 | 95 |
+| Review SOM foundation perturbation | 1,536 | 667 | 37 | 51 | 95 |
+| Review SOM roughness and silt perturbation | 1,760 | 447 | 33 | 51 | 95 |
+| Review SIRVAL stability | 534 | 0 | 8 | 30 | 115 including estimate |
 | Review SIRVAL estimate | 72 | 0 | 0 | 0 | Included with SIRVAL |
 
 - Ten unit/regression tests pass. The unrounded 1 m strip pressure is 159.922568 kN/m². Reproducing workbook E82, G85, F100 and F101 gives 3.65 m resultant, 0.38 m eccentricity, 160.06 kN/m² and 89.40 kN/m². The general full-contact model now withholds an SBC verdict when a corner lifts.
 - The three SOM workbook/audit stages took approximately 12 seconds each during concurrent clean-environment runs. End-to-end commands took approximately 18 seconds each. The SIRVAL stability and estimate stages took 8.1 and 1.8 seconds, with an end-to-end time of approximately 15 seconds.
+- In the latest concurrent generation, each SOM stability workbook/audit stage took 15.7–15.9 seconds. The SIRVAL stability stage took 10.3 seconds. BEDACH high-level and submersible workbook/audit stages took 16.7 and 14.0 seconds.
 - `launch.bat` started the server on Windows. The local HTTP test submitted geometry and SOM forms, reloaded a saved run, imported its JSON, downloaded PDF/JSON and checked error responses. The loopback request ran with permission because sandbox networking blocked it. The CLI sample computations ran with network access restricted.
 - The clean Python 3.12 environment was created with `include-system-site-packages = false` and installed with `pip --no-index`. `pip check` reported no broken requirements. The Python 3.11 path has its own SciPy pin and remains untested.
 - PDF QA extracted source and output text, checked current key figures and page geometry, and rendered representative index, calculation, chart, worksheet diagram and plate pages. Excel 15 printed the original SOM workbook read-only in 71 pages. A representative rendered comparison against this print confirmed the worksheet content but showed layout and pagination differences. The supplied compiled printout has 76 physical pages.
@@ -103,6 +113,7 @@ The original four-test suite reproduced the footing pressure failure. Original i
 | Sensitivity evidence | Source and result |
 | --- | --- |
 | HFL 100.60 → 101.00 m | HYDRAULICS F4. Area C29 490.30 → 554.80 m². Manning discharge C35 899.929934 → 1105.124781 m³/s. Mean scour in afflux calculation B33 5.82 → 6.67 m. |
+| Manning roughness 0.033 → 0.036 and silt factor 1.5 → 1.7 | HYDRAULICS C32 and afflux calculation G27. Manning discharge C35 899.929934 → 824.935773 m³/s. Mean scour B33 5.82 → 5.27 m. |
 | SBC 20 → 25 t/m² | STABILITY CHECK FOR PIER E17. Linked STABILITY CHECK ABUTMENT E138 changes from 200 to 250 kN/m² in the workbook convention. |
 | Embedment 1.50 → 1.70 m | STABILITY CHECK FOR PIER E19. Footing level E20 91.97 → 91.77 m. |
 | Skew 25° | SIRVAL-note trial geometry gives 8.5881 m normal clear span and 9.2684 m support length. Validated metre DXF entities and HFL line layer. |
@@ -141,6 +152,7 @@ Physical page numbers refer to the supplied 76-page SOM printout. Titles corresp
 | SIRVAL span dimensions | The design notes give 10.80 m c/c and 9.60 m clear/right effective span. The stability sheet E5/E6 uses 10.00 m effective and 11.20 m c/c. The notes also name 10 m standard drawings. Confirm the as-designed dimensions against the original signed arrangement. |
 | SOM discharge and foundation | HYDRAULICS C35 uses unrounded Manning velocity. Afflux C14 uses C13 rounded up to 1.84 m/s and gives 902.15 m³/s. Both branches are reproduced. Preamble page 33 mentions gravel at 4.5 m and rock anchorage at 1.5 m. Obtain original field investigation and approved foundation assumptions. |
 | Anchorage section area | The archived sheet prints `(0.785 × 32² / 4) × 190 / 1000` and gives 38.19 kN per bar. A circular 32 mm section has area πd²/4. Verify the intended coefficient, load path and code basis from the original detail before changing the formula. |
+| SOM pier peak-pressure deductions | `STABILITY CHECK FOR PIER!D225` and `D279` subtract 12 kN/m² from the peak implied by the worksheet force and biaxial moments. `FOOTING DESIGN!E17` uses D279. Confirm the reason for the adjustment and approved footing input before validating the redistribution calculation. |
 | Shear conclusions | Footing page 58 and abutment footing page 11 pair “< Actual Shear Stress” text with computed stresses below the stated 0.23 N/mm² limit. Confirm the intended checks and detail requirements, then replace fixed conclusions with computed statements. |
 | External dependencies | Seek the original TROUGH, STRESS DIAGRAM, load-summary precedent files and SIRVAL links. Audit formulas with these sources present and confirm the three provisional SOM references. |
 | Estimate and reinforcement | Confirm quantity dimensions, number of repeated elements, bar bends/lengths, applicable rate schedule, measurement rules and drawing references before completing BBS and rate analysis. The original SIRVAL estimate rates remain historical. |
@@ -158,5 +170,5 @@ Physical page numbers refer to the supplied 76-page SOM printout. Titles corresp
 | M12 Abutment stability, M13 Footing/reinforcement, M14 Cap and dirt wall | Worksheet replay plus independent trial and legacy abutment bearing. Footing external links and detailed steel checks remain open. |
 | M15 Deck anchorage | Worksheet replay. Bar area and detailing evidence require reconciliation. |
 | M16 Quantities and estimation | Nominal slab takeoff, archived SIRVAL/BEDACH estimates, BEDACH measurement checks and measured BOQ/BBS exports. Design-linked takeoff, rate analysis and automatic cut lengths remain open. |
-| M17 Parametric drawings | Metre-coordinate schematic plan and elevation in DXF/SVG. Complete parametric structural details remain open. |
+| M17 Parametric drawings | Metre-coordinate schematic plan and elevation in DXF/SVG. SOM and SIRVAL schematics use source workbook geometry and are included in PDF section 11. Complete parametric structural details remain open. |
 | M18 Reporting | SOM and SIRVAL worksheet publications, indexed annexures and separate formula audits. Exact Excel parity and separately sourced verified annexures remain open. |
