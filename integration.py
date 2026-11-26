@@ -33,9 +33,10 @@ BEDACH_SOURCES = {
 }
 
 
-def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconstructed=(), array_values=None):
+def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconstructed=(),
+                 array_values=None, restore_deck_heading=False):
     start = perf_counter()
-    changes = [*plan_repairs(source, som=som), *reconstructed]
+    changes = [*plan_repairs(source, som=som, restore_deck_heading=restore_deck_heading), *reconstructed]
     with TemporaryDirectory() as temp:
         candidate = Path(temp) / source.name
         write_workbook(source, candidate, overrides, repairs=changes)
@@ -52,7 +53,9 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
     print_metadata = write_workbook(source, output / filename, overrides, computed=fresh, repairs=changes,
                                     array_values=array_values)
     ledger_name = "unresolved.csv" if stem == "legacy" else f"{stem}-unresolved.csv"
-    unresolved = write_unresolved(source, output / f"{stem}.csv", output / ledger_name)
+    priority = output / "dependency-priority.csv" if stem == "legacy" else None
+    unresolved = write_unresolved(source, output / f"{stem}.csv", output / ledger_name,
+                                  priority_csv=priority)
     return {
         "source": source.name,
         "overrides": overrides,
@@ -88,7 +91,7 @@ def audit(out, project):
                 except (ValueError, TypeError) as error:
                     metadata[f"{key}_unavailable"] = str(error)
         elif project.case == "sirval":
-            metadata = run_workbook(SIRVAL, stage, {})
+            metadata = run_workbook(SIRVAL, stage, {}, restore_deck_heading=True)
             metadata["estimate"] = run_workbook(ESTIMATE, stage, {}, stem="estimate")
             calculated = load_workbook(stage / "recalculated.xlsx", data_only=True)
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
@@ -101,7 +104,8 @@ def audit(out, project):
             reconstructed = () if high_level else bedach_load_summary_repairs(
                 source, BEDACH_SOURCES["bedach-high"], SIRVAL)
             title_array = bedach_title_array(source) if high_level else None
-            metadata = run_workbook(source, stage, {}, reconstructed=reconstructed, array_values=title_array)
+            metadata = run_workbook(source, stage, {}, reconstructed=reconstructed, array_values=title_array,
+                                    restore_deck_heading=high_level)
             if title_array:
                 metadata["replayed_array"] = {
                     "destination": "Tech Report!D3:K3", "source": "afflux calculation!A4:H4"

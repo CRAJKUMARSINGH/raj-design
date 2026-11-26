@@ -1,6 +1,7 @@
 """Map unresolved workbook audit rows to the supplied package's link metadata."""
 
 import csv
+from collections import defaultdict
 import json
 from pathlib import PureWindowsPath
 import re
@@ -98,7 +99,7 @@ def source_error_values(source):
                     yield (sheet, cell.get("r")), cell.findtext("{*}v")
 
 
-def write_unresolved(source, audit_csv, output_csv):
+def write_unresolved(source, audit_csv, output_csv, *, priority_csv=None):
     filenames = linked_filenames(source)
     with audit_csv.open(encoding="utf-8-sig", newline="") as stream:
         formulas = {(row["sheet"], row["cell"]): row["replayed_formula"] or row["formula"]
@@ -114,6 +115,8 @@ def write_unresolved(source, audit_csv, output_csv):
              for cell, formula in formulas.items()}
     graph.update({cell: [] for cell in literal_errors})
     counts = {}
+    affected = defaultdict(set)
+    source_cells = defaultdict(set)
     with output_csv.open("w", encoding="utf-8-sig", newline="") as target_rows:
         writer = csv.writer(target_rows)
         writer.writerow(("sheet", "cell", "category", "linked_workbook", "linked_reference",
@@ -130,4 +133,18 @@ def write_unresolved(source, audit_csv, output_csv):
                        for root in roots]
             writer.writerow((*cell, category, filename, refs, json.dumps(graph[cell]), json.dumps(details)))
             counts[category] = counts.get(category, 0) + 1
+            for root in {cell, *roots}:
+                cause, workbook, _ = direct[root]
+                if cause == "Precedent or evaluator":
+                    continue
+                ref = f"{root[0]}!{root[1]}"
+                key = cause, workbook or ref
+                affected[key].add(cell)
+                source_cells[key].add(ref)
+    if priority_csv:
+        with priority_csv.open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("category", "source", "affected_formula_count", "source_cells"))
+            for key in sorted(affected, key=lambda item: (-len(affected[item]), item)):
+                writer.writerow((*key, len(affected[key]), " | ".join(sorted(source_cells[key]))))
     return counts

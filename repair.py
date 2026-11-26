@@ -9,7 +9,7 @@ from lxml import etree as ET
 from workbook import load_source_workbook, sheet_parts, write_workbook
 
 
-def plan_repairs(source, som=False):
+def plan_repairs(source, som=False, *, restore_deck_heading=False):
     changes = []
     workbook_names = "xl/workbook.xml"
     with ZipFile(source) as package:
@@ -36,6 +36,10 @@ def plan_repairs(source, som=False):
                             lambda match: reference, parts[position], flags=re.I,
                         )
                 updated = "".join(parts)
+                if (restore_deck_heading and sheet == "Deck Anchorage"
+                        and address == "A2" and old == "#REF!"):
+                    # Both source books repeat the work title in the pier heading.
+                    updated = "'STABILITY CHECK FOR PIER'!A2"
                 if som and sheet == "Pier Cap":
                     # Historical substitutions from repairs.json, pending engineering review.
                     updated = updated.replace("'[6]STABILITY CHECK FOR PIER'!",

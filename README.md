@@ -27,6 +27,8 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 
 Download **Unresolved source references CSV** for unresolved cells and their traceable precedents. The register identifies external workbook filenames, literal Excel errors in input cells, and downstream references through explicit cells and ranges. The calculation audit shows the original and replayed formulas and the evaluation status.
 
+Use **Dependency recovery priority CSV** to see which source workbook or input cell affects the largest number of unresolved formulas. A formula can appear in several source counts when it has multiple broken inputs.
+
 **SOM foundation bearing** displays the current calculated peak pressure and active SBC. The PDF and audit JSON also show the worksheet peak, the model minimum and the source cells. The model screens full contact for ten pier cases and the span-loaded abutment. Uplift withholds the capacity verdict.
 
 **SOM and SIRVAL arrangement drawings** use the workbook span and deck dimensions in the PDF, metre-coordinate DXF and SVG. SOM HFL changes propagate to the elevation. SIRVAL uses the stability workbook's 11.20 m c/c spacing, with the 10.80 m c/c record from the design notes shown alongside it. These schematics show the deck and support axes for review.

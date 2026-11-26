@@ -1,10 +1,10 @@
 # RAJ-DESIGN review build
 
-Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
+Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
 ## V1.0 progress
 
-**15 of 35 tracked work items are complete.** Release acceptance remains **0 of 7 complete gates**. The matrix counts a work item only when the whole stated scope has verification evidence.
+**42.9% done (15 of 35) and 57.1% due (20 of 35).** Release acceptance remains **0 of 7 complete gates**. Each work item has equal weight and counts when the whole stated scope has verification evidence. Restoring two worksheet headings and ranking the remaining blockers advanced the computation work. Its acceptance items remain open.
 
 | Gate | Done / due | Completed items | Open items |
 | --- | ---: | --- | --- |
@@ -18,10 +18,16 @@ Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ### Work advanced in this update
 
+- Restored the work-title formulas in `Deck Anchorage!A2` for SIRVAL and BEDACH high-level. Both titles come from the same workbook's independently corroborated pier heading. The source audit records the broken original expression and the replayed formula. The anchorage load inputs still require source evidence.
+- Each case exports a ranked `dependency-priority.csv`. The SOM register traces 40 formulas to `AQUEDUCT ACROSS SOM RIVER 181205.xls` and 11 to `design of Pier Footing ayad bridge.xls`. The SIRVAL and BEDACH high-level lists show 12 formulas affected by `Deck Anchorage!F9` in each case. Counts are distinct within each source and can overlap between sources.
+- The four baseline cases now contain 136 unresolved cells. There are 45 direct external references, 12 source formulas containing errors, and 79 downstream formulas. All 27 unit tests and seven legacy integrations passed.
+
+### Earlier hydraulic, bearing and geometry work
+
 - SOM recalculates Manning roughness from `HYDRAULICS!C32` and scour silt factor from `afflux calculation!G27` using new optional JSON and browser inputs. With roughness 0.036 and silt factor 1.7, discharge is 824.936 m³/s and mean scour is 5.270 m, compared with 899.930 m³/s and 5.820 m in the source-input replay. Independent formulas matched the modified workbook for the hydraulic and afflux comparisons. These are sensitivity inputs, with the original project values retained by default.
 - SOM now publishes a full-contact pressure screen using recalculated loads for ten pier cases and the span-loaded abutment. Baseline pier peak is 149.30 kN/m² versus 137.30 kN/m² in D279. D225 and D279 each deduct 12 kN/m² from the computed peak and therefore need engineering confirmation before use in downstream footing design. The abutment screen gives 159.92 kN/m² before the source's rounding, compared with 160.06 kN/m² in F100. PDF and browser show the active SBC and withhold a capacity verdict if the full-contact calculation shows uplift. The linear pressure idealisation is also described in FHWA GEC No. 6 §6.6. [FHWA shallow foundation design guidance](https://www.fhwa.dot.gov/engineering/geotech/pubs/010943.pdf)
 - SOM and SIRVAL now export metre-coordinate plan and elevation schematics and include them in PDF section 11. The SOM plan shows twelve 8.8 m c/c spans and its elevation follows HFL. The SIRVAL plan uses eight 11.20 m c/c spans on the stability workbook basis. The report preserves the 10.80 m c/c record from the design notes. Drawings depict the deck slab and support axes. The original signed arrangement, founded geometry and structural detail remain open.
-- Formula trace now follows explicit A1 references and ranges and identifies literal source error cells. All 138 unresolved formulas in the four baseline stability cases have a trace to a direct external reference or a source error. The counts are 45 direct external references, 14 formula expressions containing errors, and 79 downstream formulas. BEDACH submersible's 23 unresolved anchorage formulas trace to `Deck Anchorage!D7`, `F9`, `E20` and `F26`, which contain literal `#REF!` values in the source. No cached answers were used to replace these results.
+- Formula trace follows explicit A1 references and ranges and identifies literal source error cells. BEDACH submersible's 23 unresolved anchorage formulas trace to `Deck Anchorage!D7`, `F9`, `E20` and `F26`, which contain literal `#REF!` values in the source.
 - Windows x64 Python 3.12.14 passed 26 unit/regression tests, seven legacy runs, the HTTP workflow and the `launch.bat` homepage check. A new virtual environment installed from the pinned wheelhouse using `--no-index` and passed `pip check`. Artifact checks verified source hashes, A4 PDF content, workbook package assets, legacy drawing units and HFL coordinates. Poppler rendered the four new or changed representative pages, which were visually checked for fit and legibility. Poppler emitted a Symbol display-font warning during rasterisation. Exact native Excel print parity remains open.
 
 ### Earlier footing and trace work
@@ -36,7 +42,7 @@ Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 accept
 
 - The offline app and CLI now generate measured BOQ and bar bending schedules from supplied dimensions, cut lengths, unit masses, drawing references and optional rates. The sample uses synthetic data and verifies 6 m³, 8.88 kg and INR 1,044.00. Drawings and approved project inputs remain the source of actual quantities. All 21 unit tests passed. The local browser test verified calculation, saved-run reload, BOQ download and takeoff JSON import.
 - The SOM anchorage audit independently reproduces the archived 38.19 kN-per-bar arithmetic and identifies the differing gross circular area (804.25 mm² compared with 200.96 mm² in the archived expression). It traces the uplift-area multiplier to the number of spans. Capacity and uplift checks remain open until the original detail, load path and effective loaded width are confirmed.
-- The latest source audit leaves 138 unresolved cells across the four baseline stability cases (SOM 51, SIRVAL 30, BEDACH high-level 34, BEDACH submersible 23). The return-wall load axis and dimensions and the three flagged BEDACH measurement rows also remain unconfirmed.
+- The return-wall load axis and dimensions and the three flagged BEDACH measurement rows remain unconfirmed.
 
 ## BEDACH extension
 
@@ -44,13 +50,13 @@ Both CODE-JUNCTION workbooks are available as offline cases in the browser and C
 
 | BEDACH variant | Raw formula nodes | Audited matches | Review | Unresolved | PDF pages |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| High-level | 825 | 779 | 8 | 34 | 145 |
+| High-level | 825 | 779 | 9 | 33 | 145 |
 | Submersible | 253 | 225 | 1 | 23 | 141 |
 
 - Four formula records within merged `loadsumm ` ranges in each variant are retained in the raw inventory. The high-level workbook contains 40 shared members and one native array, `Tech Report!D3:K3`. The latter was freshly evaluated from `afflux calculation!A4:H4` and retained as an array in the exported copy. The combined five-workbook inventory contains 4,021 formula nodes.
 - Of the 560 same-sheet, same-cell formula positions shared by high-level BEDACH and SIRVAL stability, all 560 have identical formula text when compared case-insensitively. High-level BEDACH and SOM share 727 positions, 706 with identical text. Submersible BEDACH and SOM share 221 positions, 145 with identical text. Agreement supports code reuse and formula provenance. Several BEDACH sheets contain fixed archived engineering outputs.
 - Submersible `loadsumm ` contained 60 `=#N/A` formulas with archived result caches. The replacements were identical in high-level BEDACH and SIRVAL and use only local `LLOAD` cells. Replaying those links on the supplied submersible `LLOAD` inputs reproduced all 60 source results. The audit records original and reconstructed expressions. Eleven invalid print-only names were removed from generated submersible copies so the workbook parser could open them.
-- High-level unresolved results comprise 30 Deck Anchorage formulas and four cantilever stress-diagram formulas tied to an external drawing. Submersible unresolved results are 23 Deck Anchorage formulas. The anchorage sheets are hidden in both originals; the reports retain them for review. Reconstructed load-summary links preserve the archived case and do not establish valid skew load analysis.
+- High-level unresolved results comprise 29 Deck Anchorage formulas and four cantilever stress-diagram formulas tied to an external drawing. Submersible unresolved results are 23 Deck Anchorage formulas. The anchorage sheets are hidden in both originals; the reports retain them for review. Structural skew validation remains open.
 - The 17-test unit suite passed, including estimate reconciliation, abutment diagnostics, title-array preservation, load-summary recovery, and the independent afflux, cap and measurement checks. Both CLI reports generated successfully. Representative PDF pages for both variants were rendered and inspected. These include the index, abutment findings, reinforcement and SBC exhibits, estimates and measurement tables.
 - The Windows loopback test posted both BEDACH variants through the browser endpoints, reopened their saved runs, and downloaded the estimate and measurement audits. The sandbox denied loopback access for the first attempt. The authorised loopback rerun passed.
 
@@ -100,7 +106,7 @@ The original four-test suite reproduced the footing pressure failure. Original i
 | Review SOM modified HFL | 1,611 | 596 | 33 | 51 | 95 |
 | Review SOM foundation perturbation | 1,536 | 667 | 37 | 51 | 95 |
 | Review SOM roughness and silt perturbation | 1,760 | 447 | 33 | 51 | 95 |
-| Review SIRVAL stability | 534 | 0 | 8 | 30 | 115 including estimate |
+| Review SIRVAL stability | 534 | 0 | 9 | 29 | 115 including estimate |
 | Review SIRVAL estimate | 72 | 0 | 0 | 0 | Included with SIRVAL |
 
 - Ten unit/regression tests pass. The unrounded 1 m strip pressure is 159.922568 kN/m². Reproducing workbook E82, G85, F100 and F101 gives 3.65 m resultant, 0.38 m eccentricity, 160.06 kN/m² and 89.40 kN/m². The general full-contact model now withholds an SBC verdict when a corner lifts.

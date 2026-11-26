@@ -75,6 +75,8 @@ def check_routes(client):
     assert payload["project"]["manning_n"] == .036
     status, _, content = request("GET", f"{route}/unresolved.csv")
     assert status == 200 and b"AQUEDUCT ACROSS SOM RIVER 181205.xls" in content
+    status, _, content = request("GET", f"{route}/dependency-priority.csv")
+    assert status == 200 and b"affected_formula_count" in content
     status, _, content = request("GET", f"{route}/design-report.pdf")
     report = PdfReader(BytesIO(content))
     assert status == 200 and "101.000 m" in report.pages[1].extract_text()

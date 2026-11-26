@@ -80,3 +80,21 @@ class FoundationTests(unittest.TestCase):
             self.assertEqual(json.loads(rows[-1]["unresolved_precedents"]), [["Other", "A1"]])
             self.assertEqual(json.loads(rows[-1]["terminal_precedents"])[0]["linked_workbook"],
                              expected)
+
+    def test_dependency_priority_counts_shared_descendants_once(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "audit.csv"
+            target = Path(folder) / "unresolved.csv"
+            priority = Path(folder) / "dependency-priority.csv"
+            source.write_text("sheet,cell,status,formula,replayed_formula\n"
+                              "Table,F5,UNRESOLVED,=[1]TROUGH!A21,\n"
+                              "Table,F6,UNRESOLVED,=[1]TROUGH!A22,\n"
+                              "Table,F7,UNRESOLVED,=F5+F6,\n"
+                              "Table,F8,UNRESOLVED,=#REF!,\n", encoding="utf-8")
+            write_unresolved(SOM, source, target, priority_csv=priority)
+            with priority.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(rows[0]["source"], "AQUEDUCT ACROSS SOM RIVER 181205.xls")
+            self.assertEqual(rows[0]["affected_formula_count"], "3")
+            self.assertEqual(rows[0]["source_cells"], "Table!F5 | Table!F6")
+            self.assertEqual(rows[1]["affected_formula_count"], "1")

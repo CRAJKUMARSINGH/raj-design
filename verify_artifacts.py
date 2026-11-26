@@ -49,6 +49,10 @@ def verify_unresolved(folder, result):
         row_count = sum(1 for _ in csv.DictReader(stream))
     assert row_count == result["comparison"].get("UNRESOLVED", 0)
     assert row_count == sum(result["unresolved_categories"].values())
+    with (folder / "dependency-priority.csv").open(encoding="utf-8-sig", newline="") as stream:
+        counts = [int(row["affected_formula_count"]) for row in csv.DictReader(stream)]
+    assert counts == sorted(counts, reverse=True)
+    assert all(0 < count <= row_count for count in counts)
 
 
 def verify_legacy_drawings(folder, result, spans, span_cc, hfl):
@@ -117,7 +121,9 @@ def verify(output):
     verify_unresolved(folder, result)
     verify_legacy_drawings(folder, result, 8, 11.2, 87.75)
     assert result["drawing_geometry"]["design_notes_span_cc_m"] == 10.8
-    verify_workbook(SIRVAL, folder / "recalculated.xlsx")
+    book = verify_workbook(SIRVAL, folder / "recalculated.xlsx")
+    assert book["Deck Anchorage"]["A2"].value == book["STABILITY CHECK FOR PIER"]["A2"].value
+    assert book["Deck Anchorage"]["D7"].value == "#N/A"
     verify_workbook(ESTIMATE, folder / "estimate.xlsx")
     verify_pdf(folder / "design-report.pdf", result["report_pages"],
                ["SIRVAL design provenance", "11.2 m c/c", "10.80 m c/c", "Archived estimate and rates",
@@ -151,6 +157,8 @@ def verify(output):
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
         assert result["abutment_review"][-1]["uniaxial_contact"]["q_max_kpa"] is None
         if case == "bedach-high":
+            assert book["Deck Anchorage"]["A2"].value == book["STABILITY CHECK FOR PIER"]["A2"].value
+            assert book["Deck Anchorage"]["D7"].value == "#N/A"
             assert result["replayed_array"]["destination"] == "Tech Report!D3:K3"
             assert load_workbook(folder / "recalculated.xlsx")["Tech Report"].array_formulae == {"D3": "D3:K3"}
             spans = 18
