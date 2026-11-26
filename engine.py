@@ -2,8 +2,30 @@
 import argparse,json,math
 from pathlib import Path
 import formulas
+from formulas.functions import get_functions
+from formulas.functions.math import wrap_ufunc, xround
 from formulas.tokens.operand import XlError
 from openpyxl import load_workbook
+
+
+def excel_boundary_ceil(scaled):
+    """Treat two binary steps above a positive integer as boundary noise.
+
+    Excel 15 rounds the observed SOM scaled boundary cases down to that
+    integer. Preserve away-from-zero rounding for larger residuals.
+    """
+    lower = math.floor(scaled)
+    if lower > 0 and scaled - lower <= 2 * math.ulp(scaled):
+        return lower
+    return math.ceil(scaled)
+
+
+def excel_roundup(value, places):
+    return xround(value, places, func=excel_boundary_ceil)
+
+
+get_functions()["ROUNDUP"] = wrap_ufunc(excel_roundup)
+
 
 def calculate(path,overrides,*,typed=False):
  w=load_workbook(path); model=formulas.ExcelModel().loads(str(path)).finish(); inputs={}
