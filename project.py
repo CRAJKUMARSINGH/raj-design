@@ -73,6 +73,10 @@ class GeometryProject:
     rate: float = 0
 
     def __post_init__(self):
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if type(value) not in (float, int) or not math.isfinite(value):
+                raise ValueError(f"{field.name} requires a finite number.")
         self.results()
 
     def results(self):

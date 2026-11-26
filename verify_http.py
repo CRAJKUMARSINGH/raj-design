@@ -1,0 +1,69 @@
+"""Exercise browser form endpoints and downloads over the loopback interface."""
+
+import http.client
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from unittest.mock import patch
+from urllib.parse import urlencode
+
+from pypdf import PdfReader
+from io import BytesIO
+
+import app
+
+
+def verify():
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        with patch.object(app, "ROOT", root), patch.object(app, "RUNS", root / "projects"):
+            with app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+                thread = Thread(target=server.serve_forever)
+                thread.start()
+                try:
+                    client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=120)
+                    check_routes(client)
+                finally:
+                    client.close()
+                    server.shutdown()
+                    thread.join()
+
+
+def check_routes(client):
+    def request(method, path, fields=None):
+        client.request(method, path, urlencode(fields) if fields else None,
+                       {"Content-Type": "application/x-www-form-urlencoded"} if fields else {})
+        response = client.getresponse()
+        return response.status, response.getheader("Location"), response.read()
+
+    status, _, content = request("GET", "/")
+    assert status == 200 and b"SIRVAL high-level" in content
+
+    geometry = json.loads(Path("samples/skew25/project.json").read_text())
+    status, route, _ = request("POST", "/geometry", geometry)
+    assert status == 303
+    status, _, content = request("GET", route)
+    assert status == 200 and b"elevation.dxf" in content and b"8.5881" in content
+    status, _, content = request("GET", f"{route}/project.json")
+    assert status == 200 and json.loads(content)["skew"] == 25
+    status, _, content = request("POST", "/import", {"kind": "geometry", "project_json": content})
+    assert status == 200 and b'name="skew" value="25.0"' in content
+
+    status, route, _ = request("POST", "/legacy", {"case": "som", "hfl": "101"})
+    assert status == 303
+    status, _, content = request("GET", f"{route}/audit.json")
+    assert status == 200 and json.loads(content)["project"]["hfl"] == 101
+    status, _, content = request("GET", f"{route}/design-report.pdf")
+    report = PdfReader(BytesIO(content))
+    assert status == 200 and "101.000 m" in report.pages[1].extract_text()
+
+    status, _, _ = request("POST", "/legacy", {"case": "sirval", "hfl": "95"})
+    assert status == 400
+    status, _, _ = request("GET", "/runs/invalid/design-report.pdf")
+    assert status == 404
+    print("Verified offline form submission, SQLite reload, PDF/JSON download and validation.")
+
+
+if __name__ == "__main__":
+    verify()
