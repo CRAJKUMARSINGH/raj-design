@@ -1,0 +1,50 @@
+import csv
+from decimal import Decimal
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from anchorage import review_som_anchorage
+from integration import SOM
+from takeoff import calculate, export_takeoff
+from workbook import load_source_workbook
+
+
+class TakeoffTests(unittest.TestCase):
+    def setUp(self):
+        self.sample = json.loads(Path("samples/takeoff-example.json").read_text(encoding="utf-8"))
+
+    def test_example_totals_and_csv_exports(self):
+        calculation = calculate(self.sample)
+        self.assertEqual(Decimal(calculation[0]["Total"]), Decimal("1044.00"))
+        self.assertEqual(Decimal(calculation[0]["Bar mass (kg)"]), Decimal("8.880"))
+        with TemporaryDirectory() as folder:
+            export_takeoff(folder, calculation)
+            with (Path(folder) / "bar-schedule.csv").open(encoding="utf-8-sig", newline="") as stream:
+                row = next(csv.DictReader(stream))
+            self.assertEqual(Decimal(row["total_length_m"]), Decimal(10))
+
+    def test_partial_pricing_and_explicit_zero_rate(self):
+        self.sample["bars"][0].pop("rate_per_kg")
+        self.sample["volumes"][0]["rate_per_m3"] = 0
+        summary, _, _ = calculate(self.sample)
+        self.assertIsNone(summary["Total"])
+        self.assertEqual(summary["Priced subtotal"], "0.00")
+        self.assertEqual(summary["Unpriced lines"], 1)
+
+    def test_reject_bad_counts_and_duplicate_marks(self):
+        self.sample["bars"][0]["count"] = True
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            calculate(self.sample)
+        self.sample["bars"][0]["count"] = 4
+        self.sample["bars"].append({**self.sample["bars"][0], "mark": "b1"})
+        with self.assertRaisesRegex(ValueError, "unique"):
+            calculate(self.sample)
+
+    def test_anchorage_legacy_arithmetic_and_gross_area(self):
+        result = review_som_anchorage(load_source_workbook(SOM, data_only=True))
+        for item in result["comparisons"].values():
+            self.assertAlmostEqual(item["named"], item["workbook"])
+        self.assertAlmostEqual(result["gross_circular_area_mm2"], 804.247719, places=5)
+        self.assertEqual(result["uplift_area_factor"]["source_meaning"], "Number of spans")

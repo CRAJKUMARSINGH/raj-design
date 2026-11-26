@@ -1,0 +1,29 @@
+{
+  "project": "Synthetic takeoff example",
+  "currency": "INR",
+  "rate_basis": "Illustrative test rates",
+  "volumes": [
+    {
+      "item": "V1",
+      "description": "Rectangular concrete block",
+      "reference": "Example dimensions",
+      "count": 2,
+      "length_m": 3,
+      "width_m": 2,
+      "depth_m": 0.5,
+      "rate_per_m3": 100
+    }
+  ],
+  "bars": [
+    {
+      "member": "Example member",
+      "mark": "B1",
+      "reference": "Example drawing ref",
+      "count": 4,
+      "diameter_mm": 12,
+      "cut_length_mm": 2500,
+      "unit_mass_kg_m": 0.888,
+      "rate_per_kg": 50
+    }
+  ]
+}

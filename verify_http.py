@@ -50,6 +50,18 @@ def check_routes(client):
     status, _, content = request("POST", "/import", {"kind": "geometry", "project_json": content})
     assert status == 200 and b'name="skew" value="25.0"' in content
 
+    takeoff = Path("samples/takeoff-example.json").read_text(encoding="utf-8")
+    status, route, _ = request("POST", "/takeoff", {"project_json": takeoff})
+    assert status == 303
+    status, _, content = request("GET", route)
+    assert status == 200 and b"1044.00" in content and b"bar-schedule.csv" in content
+    status, _, content = request("GET", f"{route}/boq.csv")
+    assert status == 200 and b"444.00" in content and b"INR" in content
+    status, _, content = request("GET", f"{route}/project.json")
+    assert status == 200 and json.loads(content) == json.loads(takeoff)
+    status, _, content = request("POST", "/import", {"kind": "takeoff", "project_json": takeoff})
+    assert status == 200 and b"Synthetic takeoff example" in content
+
     status, route, _ = request("POST", "/legacy", {"case": "som", "hfl": "101"})
     assert status == 303
     status, _, content = request("GET", f"{route}/audit.json")

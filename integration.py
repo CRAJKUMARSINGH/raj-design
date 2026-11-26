@@ -7,6 +7,7 @@ from time import perf_counter
 
 from openpyxl import load_workbook
 
+from anchorage import review_som_anchorage
 from bedach import review_estimate, review_footings, review_measurements
 from engine import calculate, sheet_values
 from hydraulics import compare_som_afflux, compare_som_hydraulics
@@ -68,7 +69,8 @@ def audit(out, project):
             calculated = load_workbook(workbook, data_only=True)
             for key, review in (("hydraulic_comparison", compare_som_hydraulics),
                                 ("afflux_comparison", compare_som_afflux),
-                                ("cap_flexure_comparison", compare_som_caps)):
+                                ("cap_flexure_comparison", compare_som_caps),
+                                ("anchorage_review", review_som_anchorage)):
                 try:
                     metadata[key] = review(calculated)
                 except (ValueError, TypeError) as error:

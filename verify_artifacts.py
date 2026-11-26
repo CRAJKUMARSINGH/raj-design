@@ -71,6 +71,9 @@ def verify(output):
         for cap in result["cap_flexure_comparison"].values():
             assert all(math.isclose(x["named"], x["workbook"], rel_tol=1e-9)
                        for x in cap["comparisons"].values())
+        for item in result["anchorage_review"]["comparisons"].values():
+            assert math.isclose(item["named"], item["workbook"], rel_tol=1e-9)
+        assert result["anchorage_review"]["status"] == "engineering_review_required"
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    [f"{hfl:.3f} m", f"{scour:.3f} m", "Archived standard slab drawing",
                     "Bed Slope", "River longitudinal section", "UNRESOLVED"])
@@ -111,6 +114,10 @@ def verify(output):
         assert f"Spans in preamble\n{spans}\n" in cover
         print(f"{case}: {result['report_pages']} PDF pages, {result['comparison']}, "
               f"estimate {estimate['line_status']}")
+    demo = output / "takeoff-demo"
+    summary = json.loads((demo / "takeoff-summary.json").read_text(encoding="utf-8"))
+    assert summary["Total"] == "1044.00" and summary["Unpriced lines"] == 0
+    assert (demo / "boq.csv").is_file() and (demo / "bar-schedule.csv").is_file()
 
 
 if __name__ == "__main__":

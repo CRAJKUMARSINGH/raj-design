@@ -2,6 +2,26 @@
 
 Verified on Windows x64, 26 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
+## V1.0 progress
+
+**42.9% of tracked work items complete (15 of 35).** The previous build scored 14 of 35 (40.0%) under the same checklist. Each item has equal weight and is counted only when its stated scope has evidence. The percentage measures checklist completion. **Release acceptance is 0 of 7 complete gates** because every gate still has open mandatory items.
+
+| Gate | Done / due | Completed items | Open items |
+| --- | ---: | --- | --- |
+| 1. Output fidelity | 3 / 5 | Source hash verification; asset-preserving XLSX replay; indexed worksheet-derived reports | Excel print parity; full verified annexures |
+| 2. Computational fidelity | 2 / 5 | Raw formula/layout inventory; workbook comparison audits | Unresolved dependencies; remaining engineering conflicts; independent formula-to-function migration |
+| 3. Central inputs | 2 / 4 | JSON and SQLite project storage; verified SOM HFL, SBC and embedment propagation | Bridge-wide project model and bindings; required structural sensitivity matrix |
+| 4. Engineering modules | 2 / 6 | Independent SOM hydraulic checks; selected source-checked foundation and cap arithmetic | Validated loads and combinations; structural skew, seismic and foundation cases; complete reinforcement and anchorage checks; contemporary IRC profile |
+| 5. Design modes | 0 / 3 | — | Complete trial verification; semi-automatic proposals; constrained optimisation |
+| 6. Deliverables | 4 / 7 | Review PDFs; XLSX, JSON and DXF/SVG exports at documented scope; archived price/quantity audits; measured BOQ and BBS export from supplied inputs | Design-linked detailed quantities and rate analysis; model-driven bar geometry and detailing; complete drawing set |
+| 7. Release verification | 2 / 5 | Pinned offline Windows installation and launch; automated review workflow and sample verification | Complete release test matrix; end-to-end validated design cases; independent qualified review |
+
+### Work advanced in this update
+
+- The offline app and CLI now generate measured BOQ and bar bending schedules from supplied dimensions, cut lengths, unit masses, drawing references and optional rates. The sample uses synthetic data and verifies 6 m³, 8.88 kg and INR 1,044.00. Drawings and approved project inputs remain the source of actual quantities. All 21 unit tests passed. The local browser test verified calculation, saved-run reload, BOQ download and takeoff JSON import.
+- The SOM anchorage audit independently reproduces the archived 38.19 kN-per-bar arithmetic and identifies the differing gross circular area (804.25 mm² compared with 200.96 mm² in the archived expression). It traces the uplift-area multiplier to the number of spans. Capacity and uplift checks remain open until the original detail, load path and effective loaded width are confirmed.
+- The latest source audit leaves 138 unresolved cells across the four baseline stability cases (SOM 51, SIRVAL 30, BEDACH high-level 34, BEDACH submersible 23). The return-wall load axis and dimensions and the three flagged BEDACH measurement rows also remain unconfirmed.
+
 ## BEDACH extension
 
 Both CODE-JUNCTION workbooks are available as offline cases in the browser and CLI. The original source hashes are in the manifest. Sections 8 and 17 include the cantilever abutment and return-wall footing, stress diagram and reinforcement sheets available in each variant. Section 10 includes two original SBC exhibits per case. Section 19 includes the archived technical report, general abstract, cost abstract and detailed bridge measurements, with a separate estimate reconciliation.
@@ -49,7 +69,7 @@ The publication records also identify IRC:SP:13-2022 and show amendments affecti
 | 3. Inputs and persistence | Typed SOM overrides for HFL, legacy SBC and rock embedment. Verified JSON import/export and SQLite run reload. Span, width and skew drive the separate preliminary geometry path. Bridge-wide mapping of span, width, materials, survey and loading remains open. |
 | 4. Engineering modules | Available stages and gaps are listed below. Contemporary standards, structural skew effects, all foundation cases and seismic validation remain open. |
 | 5. Design modes | Workbook replay verifies selected legacy inputs. Semi-automatic proposal and optimisation gates require complete load, geometry and compliance checks and cost inputs. |
-| 6. Deliverables | Review PDF, preserved XLSX, CSV audit, JSON, DXF and SVG are generated. SIRVAL and BEDACH include archived estimate details and rates. BEDACH additionally reconciles its priced line items and totals. A dynamic project-specific BOQ, rate analysis, BBS and signed detail drawings remain open. |
+| 6. Deliverables | Review PDF, preserved XLSX, CSV audit, JSON, DXF and SVG are generated. SIRVAL and BEDACH include archived estimate details and rates. BEDACH additionally reconciles its priced line items and totals. The measured takeoff exports a BOQ and BBS from supplied data. Design-linked quantities, rate analysis, automated bar detailing and signed detail drawings remain open. |
 | 7. Release verification | Clean wheel-only install, unit regressions, offline CLI generation, local HTTP flow, Windows launcher startup, source hashes, XLSX package and PDF checks completed. Native Excel print parity, complete case verification and qualified review remain open. |
 
 ## Tests and runs
@@ -129,6 +149,6 @@ Physical page numbers refer to the supplied 76-page SOM printout. Titles corresp
 | M08 Pier stability, M09 Pier reinforcement, M10 Footing pressure, M11 Pier cap | Workbook calculations and drawings reproduced to the extent available. Missing dependencies, pressure redistribution and independent checks remain open. |
 | M12 Abutment stability, M13 Footing/reinforcement, M14 Cap and dirt wall | Worksheet replay plus independent trial and legacy abutment bearing. Footing external links and detailed steel checks remain open. |
 | M15 Deck anchorage | Worksheet replay. Bar area and detailing evidence require reconciliation. |
-| M16 Quantities and estimation | Separate nominal slab concrete takeoff and archived SIRVAL estimate. Detailed quantity propagation, rate analysis, BOQ and BBS remain open. |
+| M16 Quantities and estimation | Nominal slab takeoff, archived SIRVAL/BEDACH estimates, BEDACH measurement checks and measured BOQ/BBS exports. Design-linked takeoff, rate analysis and automatic cut lengths remain open. |
 | M17 Parametric drawings | Metre-coordinate schematic plan and elevation in DXF/SVG. Complete parametric structural details remain open. |
 | M18 Reporting | SOM and SIRVAL worksheet publications, indexed annexures and separate formula audits. Exact Excel parity and separately sourced verified annexures remain open. |

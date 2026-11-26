@@ -14,11 +14,12 @@ from uuid import uuid4
 from drawings import export
 from integration import ROOT, audit
 from project import BINDINGS, CASE_LABELS, GeometryProject, LegacyProject
+from takeoff import calculate as calculate_takeoff, export_takeoff
 
 
 RUNS = ROOT / "output" / "projects"
 SAMPLE_RUNS = ROOT / "output" / "verified"
-SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL"}
+SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL", "takeoff-demo": "BOQ and BBS example"}
 ARTIFACTS = {
     "project.json": "Project JSON",
     "plan.svg": "Plan SVG",
@@ -32,6 +33,9 @@ ARTIFACTS = {
     "estimate.xlsx": "Archived estimate XLSX",
     "estimate.csv": "Estimate audit CSV",
     "measurements.csv": "Measurement audit CSV",
+    "boq.csv": "Measured BOQ CSV",
+    "bar-schedule.csv": "Bar bending schedule CSV",
+    "takeoff-summary.json": "Takeoff summary JSON",
     "audit.json": "Provenance and results JSON",
 }
 GEOMETRY_LABELS = {
@@ -145,11 +149,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if self.path not in ("/geometry", "/legacy", "/import"):
+        if self.path not in ("/geometry", "/legacy", "/takeoff", "/import"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 16_384:
+            limit = 2 * 1024 * 1024 if self.path in ("/takeoff", "/import") else 16_384
+            if not 0 < length <= limit:
                 raise ValueError("Invalid project form size.")
             data = parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True)
             kind = self.path[1:]
@@ -160,8 +165,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.page(kind, LegacyProject.parse(payload).to_dict())
                 if kind == "geometry":
                     return self.page(kind, asdict(GeometryProject(**payload)))
+                if kind == "takeoff":
+                    calculate_takeoff(payload)
+                    return self.page(kind, payload)
                 raise ValueError("Select a valid project type.")
-            if kind == "geometry":
+            if kind == "takeoff":
+                inputs = json.loads(data["project_json"][0])
+                takeoff = calculate_takeoff(inputs)
+            elif kind == "geometry":
                 inputs = {name: float(data[name][0]) for name in GEOMETRY_LABELS}
                 project = GeometryProject(**inputs)
                 inputs = asdict(project)
@@ -172,13 +183,15 @@ class Handler(BaseHTTPRequestHandler):
                     **{name: float(data[name][0]) for name in BINDINGS if data.get(name, [""])[0]},
                 })
                 inputs = project.to_dict()
-        except (UnicodeError, ValueError, KeyError, TypeError, OverflowError) as error:
+        except (UnicodeError, ValueError, KeyError, TypeError, ArithmeticError) as error:
             return self.send_error(400, explain=str(error))
         run_id = uuid4().hex
         folder = RUNS / run_id
         try:
             if kind == "geometry":
                 export(inputs, folder)
+            elif kind == "takeoff":
+                results = export_takeoff(folder, takeoff)
             else:
                 results = audit(folder, project)
             save_run(kind, inputs, results, folder, run_id)
@@ -213,13 +226,13 @@ class Handler(BaseHTTPRequestHandler):
                                 for name, label in LEGACY_LABELS.items())
         result_html = ""
         if results is not None:
-            values = results if kind == "geometry" else results["comparison"]
+            values = results["comparison"] if kind == "legacy" else results
             result_html = (f'<section><h2>Saved run</h2>{table(values, RESULT_LABELS)}'
                            f'<ul>{links(folder, route)}</ul></section>{bedach_results(results)}')
         sample_links = "".join(
             f"<h3>{label}</h3><ul>{links(SAMPLE_RUNS / key, '/samples/' + key)}</ul>"
             for key, label in SAMPLE_LABELS.items()
-            if (SAMPLE_RUNS / key / "audit.json").is_file()
+            if (SAMPLE_RUNS / key / ("takeoff-summary.json" if key == "takeoff-demo" else "audit.json")).is_file()
         )
         with closing(database()) as db:
             history = db.execute(
@@ -230,11 +243,14 @@ class Handler(BaseHTTPRequestHandler):
             project_inputs = json.loads(data)
             if run_kind == "geometry":
                 label = f"Geometry | {project_inputs['n']:g} spans, {project_inputs['skew']:g}° skew"
+            elif run_kind == "takeoff":
+                label = f"Takeoff | {project_inputs['project']}"
             else:
                 label = CASE_LABELS[project_inputs["case"]]
                 if "hfl" in project_inputs:
                     label += f" | HFL {project_inputs['hfl']:g} m"
             history_links.append(f'<li><a href="/runs/{run_id}">{escape(label)}</a></li>')
+        takeoff_text = escape(json.dumps(inputs, indent=2)) if kind == "takeoff" else ""
         body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAJ-DESIGN</title>
@@ -263,10 +279,15 @@ All results require engineering review before construction.</p>
 The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.</p>
 <form action="/geometry" method="post"><div class="grid">{geometry_fields}</div>
 <button>Calculate and save geometry</button></form></section>
+<section><h2>Measured BOQ and bar bending schedule</h2>
+<p>Use measured dimensions, drawing references, supplied cut lengths, unit masses and optional rates.</p>
+<form action="/takeoff" method="post"><label>Takeoff project JSON
+<textarea name="project_json" rows="6" required>{takeoff_text}</textarea></label>
+<p><button>Calculate and save takeoff</button></p></form></section>
 <section><h2>Open a project</h2>
 <form action="/import" method="post"><div class="grid">
 <label>Project type<select name="kind"><option value="legacy">Legacy workbook</option>
-<option value="geometry">Preliminary geometry</option></select></label>
+<option value="geometry">Preliminary geometry</option><option value="takeoff">Measured takeoff</option></select></label>
 <label>Paste project JSON<textarea name="project_json" rows="3" required></textarea></label>
 </div><button>Load inputs</button></form>
 {f'<h3>Recent runs</h3><ul>{"".join(history_links)}</ul>' if history_links else ''}</section>

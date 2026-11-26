@@ -27,6 +27,8 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 
 **BEDACH review** opens the source-specific abutment, cantilever and return-wall worksheets and their available stress diagrams and reinforcement details. The report includes the technical report, cost abstract, general abstract and bridge measurements. The estimate audit computes each available amount from the archived quantity and rate. Section 8 gives the archived footing pressure alongside a separate longitudinal eccentricity screen. Section 19 shows the cost reconciliation and the archived rate basis. The measurement audit checks rectangular volume rows against the archived quantities.
 
+**Measured BOQ and bar bending schedule** accepts project JSON through the browser. The [synthetic example](samples/takeoff-example.json) shows the input format. Enter rectangular dimensions in metres, bar diameter and cut length in millimetres, and unit bar mass in kg/m. Use the approved cut length including any bend or hook allowances. Each line needs a measurement or drawing reference. Optional rates are per m³ or kg in the stated currency. Any priced line requires a rate basis. A complete total is shown once all lines are priced. Use the project's verified drawings and rates for actual quantities.
+
 **Preliminary geometry** calculates nominal openings, deck area and slab concrete from the displayed inputs. Plan and elevation files use metre coordinates. The defaults use the SIRVAL notes, with a trial 0.75 m slab thickness. Leave the rate at zero for an unpriced quantity or enter a rate in your chosen currency per m³. Skew in this form changes geometric projections only.
 
 **Open a project** lets you reload a recent SQLite run or paste JSON downloaded from a saved run. Each run keeps its own exports in `output/projects/<run-id>/`. Copy that directory and `projects.sqlite` together to retain the saved runs and downloads.
@@ -42,6 +44,7 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 .venv\Scripts\python.exe integration.py output/verified/sirval samples/SIRVAL-audit.json
 .venv\Scripts\python.exe integration.py output/verified/bedach-high samples/BEDACH-high.json
 .venv\Scripts\python.exe integration.py output/verified/bedach-submersible samples/BEDACH-submersible.json
+.venv\Scripts\python.exe takeoff.py samples/takeoff-example.json output/verified/takeoff-demo
 .venv\Scripts\python.exe verify_artifacts.py
 .venv\Scripts\python.exe verify_http.py
 ```
