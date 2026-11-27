@@ -143,9 +143,10 @@ class TestBridgeProject(unittest.TestCase):
 
     def test_deck_below_hfl_fails(self):
         from project import BridgeProject
-        p = BridgeProject(hfl_m=90.0, deck_level_m=89.0)
-        errors = p.validate()
-        self.assertTrue(any("deck_level_m" in e for e in errors))
+        p = BridgeProject(bridge_type="high_level", hfl_m=90.0, deck_level_m=89.0)
+        self.assertTrue(any("deck_level_m" in e for e in p.validate()))
+        p.bridge_type = "submersible"
+        self.assertEqual(p.validate(), [])
 
     def test_to_legacy_overrides(self):
         from project import BridgeProject
@@ -153,6 +154,18 @@ class TestBridgeProject(unittest.TestCase):
         overrides = p.to_legacy_overrides()
         self.assertIn("HYDRAULICS!F4", overrides)
         self.assertAlmostEqual(overrides["HYDRAULICS!F4"], 87.75)
+        self.assertEqual(overrides["STABILITY CHECK FOR PIER!E17"], 20)
+        p.rock_embedment_m = 0
+        self.assertEqual(p.to_legacy_overrides()["STABILITY CHECK FOR PIER!E19"], 0)
+        p.rock_embedment_m = None
+        self.assertNotIn("STABILITY CHECK FOR PIER!E19", p.to_legacy_overrides())
+
+    def test_validation_rejects_nonfinite_values_and_alignment_mismatch(self):
+        from project import BridgeProject
+        project = BridgeProject(n_spans=True, roughness_n=float("nan"))
+        self.assertEqual(len(project.validate()), 2)
+        project = BridgeProject(alignment="square", skew_deg=20)
+        self.assertTrue(any("selected alignment" in error for error in project.validate()))
 
     def test_save_load_roundtrip(self):
         import tempfile, os
@@ -186,7 +199,7 @@ class TestBridgeProject(unittest.TestCase):
 class TestSensitivity(unittest.TestCase):
     """Item 23 — sensitivity matrix."""
 
-    def test_sensitivity_hfl_changes_scour(self):
+    def test_sensitivity_hfl_changes_clearance_at_fixed_discharge(self):
         from project import BridgeProject
         from sensitivity import sensitivity_matrix
         p = BridgeProject(
@@ -200,6 +213,17 @@ class TestSensitivity(unittest.TestCase):
         self.assertEqual(len(result["results"]), 3)
         for r in result["results"]:
             self.assertEqual(r["status"], "ok")
+            self.assertEqual(r["discharge_status"], "held_fixed")
+        self.assertEqual(len({r["mean_scour_m"] for r in result["results"]}), 1)
+        self.assertEqual([r["deck_above_hfl_m"] for r in result["results"]], [3.0, 2.25, 1.5])
+
+    def test_unbound_sensitivity_is_withheld(self):
+        from project import BridgeProject
+        from sensitivity import sensitivity_matrix
+        for key, values in (("roughness_n", [.033, .04]), ("sbc_kpa", [100, 200]),
+                            ("rock_embedment_m", [0, 1])):
+            result = sensitivity_matrix(BridgeProject(), key, values)
+            self.assertEqual([row["status"] for row in result["results"]], ["withheld", "withheld"])
 
     def test_sensitivity_unsupported_parameter(self):
         from project import BridgeProject

@@ -2,6 +2,9 @@
 
 from dataclasses import asdict, dataclass, fields
 import math
+from sys import float_info
+from types import NoneType
+from typing import get_args
 from design import geometry, quantities
 
 
@@ -94,6 +97,22 @@ class GeometryProject:
         return {**g, **quantities(g, self.thickness, self.rate)}
 
 
+INTAKE_TRIAL_FIELDS = ("n", "span", "pier", "thickness", "deck")
+
+
+def geometry_from_intake(intake, trial):
+    """Use registered levels and deck width with explicit trial dimensions."""
+    source = intake["project"]
+    if source["alignment"] is None:
+        raise ValueError("Confirm alignment in the intake workbook before generating a schematic.")
+    if source["alignment"] == "Skew" and source["skew_deg"] is None:
+        raise ValueError("Enter the skew angle in the intake workbook before generating a schematic.")
+    if trial["deck"] <= source["hfl_m"] and source["bridge_type"] == "High-level":
+        raise ValueError("For a high-level schematic, use a trial deck level above the intake HFL.")
+    return GeometryProject(**trial, width=source["deck_width_m"], hfl=source["hfl_m"],
+                           skew=source["skew_deg"] if source["alignment"] == "Skew" else 0)
+
+
 # ---------------------------------------------------------------------------
 # Bridge-wide project model (Item 22)
 # ---------------------------------------------------------------------------
@@ -109,7 +128,7 @@ class BridgeProject:
     Bridge-wide project model covering survey, geometry, foundation, materials and loads.
 
     All fields are optional; defaults come from SOM workbook values where available.
-    Call validate() after construction to check consistency.
+    Call validate() after construction to check the input data.
     Not certified for construction use.
     """
 
@@ -132,7 +151,7 @@ class BridgeProject:
     alignment: str = "square"             # "square" | "skew"
     skew_deg: float = 0.0                 # degrees
     n_spans: int = 12                     # SOM workbook default
-    span_cc_m: float = 10.8              # m c/c — SOM workbook
+    span_cc_m: float = 10.8              # m c/c — preliminary trial default
     deck_width_m: float = 8.4            # m — SOM workbook
     pier_width_m: float = 1.2            # m — SOM workbook
     deck_level_m: float | None = None    # metres RL
@@ -143,7 +162,7 @@ class BridgeProject:
     sbc_kpa: float | None = None         # kPa (safe bearing capacity)
     foundation_type: str = "rock"        # "rock" | "soil"
     founding_level_m: float | None = None
-    rock_embedment_m: float = 0.0
+    rock_embedment_m: float | None = None
     soil_angle_deg: float = 30.0         # Assumed — requires engineering confirmation
 
     # Materials
@@ -162,9 +181,25 @@ class BridgeProject:
         """
         Check geometric and physical consistency.
 
-        Returns a list of error messages; an empty list means all checks passed.
+        Returns input errors. Structural verification is a separate step.
         """
         errors = []
+        for field in fields(self):
+            value = getattr(self, field.name)
+            types = get_args(field.type) or (field.type,)
+            if field.type is int:
+                valid = type(value) is int
+            elif field.type is str:
+                valid = isinstance(value, str)
+            else:
+                valid = (value is None and NoneType in types) or (
+                    type(value) in (int, float) and abs(value) <= float_info.max)
+            if not valid:
+                errors.append(f"{field.name} has an invalid type or non-finite value.")
+        if errors:
+            return errors
+        if self.schema_version != 1:
+            errors.append("Unsupported bridge project schema version.")
         if self.n_spans < 1:
             errors.append("n_spans must be at least 1.")
         if self.span_cc_m <= 0:
@@ -177,7 +212,7 @@ class BridgeProject:
             errors.append("deck_width_m must be positive.")
         if self.deck_thickness_m <= 0:
             errors.append("deck_thickness_m must be positive.")
-        if self.hfl_m is not None and self.deck_level_m is not None:
+        if self.bridge_type == "high_level" and self.hfl_m is not None and self.deck_level_m is not None:
             if self.deck_level_m <= self.hfl_m:
                 errors.append(
                     f"deck_level_m ({self.deck_level_m}) must be above hfl_m ({self.hfl_m})."
@@ -193,8 +228,17 @@ class BridgeProject:
             errors.append("alignment must be 'square' or 'skew'.")
         if abs(self.skew_deg) >= 60:
             errors.append("skew_deg must be less than 60°.")
+        elif ((self.alignment == "square" and self.skew_deg != 0) or
+              (self.alignment == "skew" and self.skew_deg == 0)):
+            errors.append("skew_deg must agree with the selected alignment.")
         if self.sbc_kpa is not None and self.sbc_kpa <= 0:
             errors.append("sbc_kpa must be positive.")
+        for key in ("discharge_m3s", "roughness_n", "silt_factor", "bed_slope_1_in_n"):
+            value = getattr(self, key)
+            if value is not None and value <= 0:
+                errors.append(f"{key} must be positive.")
+        if self.rock_embedment_m is not None and self.rock_embedment_m < 0:
+            errors.append("rock_embedment_m must be nonnegative.")
         if self.foundation_type not in ("rock", "soil"):
             errors.append("foundation_type must be 'rock' or 'soil'.")
         if self.unit_weight_concrete_kn_m3 <= 0:
@@ -207,6 +251,11 @@ class BridgeProject:
 
     def to_legacy_overrides(self) -> dict:
         """Map available fields to LegacyProject override cell addresses."""
+        errors = self.validate()
+        if errors:
+            raise ValueError(" ".join(errors))
+        if self.bridge_type != "submersible" or self.alignment != "square":
+            raise ValueError("The SOM legacy override bindings apply to the square submersible case.")
         overrides = {}
         if self.hfl_m is not None:
             overrides[BINDINGS["hfl"]] = self.hfl_m
@@ -215,9 +264,9 @@ class BridgeProject:
         if self.silt_factor is not None:
             overrides[BINDINGS["silt_factor"]] = self.silt_factor
         if self.sbc_kpa is not None:
-            # Legacy workbook uses t/m²: 1 kPa = 0.10197 t/m²
-            overrides[BINDINGS["sbc_t_m2"]] = self.sbc_kpa * 0.10197
-        if self.rock_embedment_m:
+            # The SOM worksheet converts E17 to kPa using G17 = E17 * 10.
+            overrides[BINDINGS["sbc_t_m2"]] = self.sbc_kpa / 10
+        if self.rock_embedment_m is not None:
             overrides[BINDINGS["rock_embedment"]] = self.rock_embedment_m
         return overrides
 
@@ -232,7 +281,7 @@ class BridgeProject:
     def save(self, path: str | _Path) -> None:
         """Save project as JSON."""
         _Path(path).write_text(
-            _json.dumps(self.to_dict(), indent=2, ensure_ascii=False),
+            _json.dumps(self.to_dict(), indent=2, ensure_ascii=False, allow_nan=False),
             encoding="utf-8",
         )
 

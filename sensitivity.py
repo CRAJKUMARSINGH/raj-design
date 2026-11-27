@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from copy import copy
-from dataclasses import fields
-from math import isfinite, sqrt
+from sys import float_info
 
 
-def _scour_estimate(hfl_m: float, bed_level_m: float | None,
-                    discharge_m3s: float | None, roughness_n: float | None,
+def _scour_estimate(discharge_m3s: float | None,
                     silt_factor: float | None, span_cc_m: float,
                     n_spans: int, pier_width_m: float) -> float | None:
     """Rough mean scour depth estimate using Lacey / Regime formula."""
@@ -50,12 +47,21 @@ def sensitivity_matrix(project, parameter: str, values: list) -> dict:
         raise ValueError(f"Parameter must be one of {sorted(_SUPPORTED)}.")
     if not isinstance(values, list) or not values:
         raise ValueError("values must be a non-empty list.")
+    if any(type(value) not in (int, float) or not abs(value) <= float_info.max for value in values):
+        raise ValueError("Sensitivity values must be finite numbers.")
 
+    unresolved = {
+        "sbc_kpa": "Footing loads, moments and dimensions are needed to check bearing.",
+        "rock_embedment_m": "A founded level and foundation resistance model are needed.",
+        "roughness_n": "Discharge sensitivity to roughness requires adopted section geometry and hydraulic slope.",
+    }
     results = []
     for val in values:
         # Build a modified project
         kwargs = project.to_dict()
         kwargs[parameter] = val
+        if parameter == "skew_deg":
+            kwargs["alignment"] = "skew" if val else "square"
         try:
             trial = BridgeProject.parse(kwargs)
             errs = trial.validate()
@@ -92,8 +98,7 @@ def sensitivity_matrix(project, parameter: str, values: list) -> dict:
 
         # Hydraulic outputs
         mean_scour = _scour_estimate(
-            trial.hfl_m or 0, trial.bed_level_m,
-            trial.discharge_m3s, trial.roughness_n, trial.silt_factor,
+            trial.discharge_m3s, trial.silt_factor,
             trial.span_cc_m, trial.n_spans, trial.pier_width_m,
         )
 
@@ -108,9 +113,11 @@ def sensitivity_matrix(project, parameter: str, values: list) -> dict:
             result_dict["deck_above_hfl_m"] = round(deck_above_hfl, 3)
         if mean_scour is not None:
             result_dict["mean_scour_m"] = mean_scour
-        # Include discharge for hydraulic parameters
-        if parameter in ("roughness_n", "silt_factor") and trial.discharge_m3s is not None:
+        if trial.discharge_m3s is not None:
             result_dict["discharge_m3s"] = trial.discharge_m3s
+            result_dict["discharge_status"] = "held_fixed"
+        if parameter in unresolved:
+            result_dict.update(status="withheld", reason=unresolved[parameter])
         results.append(result_dict)
 
     return {
@@ -118,7 +125,7 @@ def sensitivity_matrix(project, parameter: str, values: list) -> dict:
         "values": values,
         "results": results,
         "basis": (
-            "Preliminary sensitivity using BridgeProject geometry and Lacey scour formula. "
-            "Not certified for construction use."
+            "Preliminary geometry and mean scour screen at supplied discharge. "
+            "Skew changes the geometry projection. Governing structural effects require review."
         ),
     }
