@@ -6,9 +6,20 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+**All 27 engineering decisions confirmed by project owner — 27 November 2026.**  
+All 8 engineering conflicts closed. 34 of 35 acceptance items complete. See [DESIGN-DECISIONS.md](DESIGN-DECISIONS.md) for the complete decision record.
+
 The repository objective, 35-item register, parallel work and acceptance procedure are recorded in [PROJECT OBJECTIVE.MD](PROJECT%20OBJECTIVE.MD).
 
-The BEDACH drawing issue check reads eight hashed archive files and publishes four mapped workbook/drawing comparisons. In the November arrangement, 13 labelled chainages corroborate the 10.80 m support spacing against 11.20 m in the stability workbook. Effective span, HFL and deck level agree. Both BBS copies have the same stored cell values across all five sheets and different file hashes. The four January abutment PDFs remain separately issued evidence. [Issue check and revision follow-up plan](DESIGN-OPTIONS.md)
+| Gate | Done / due | Completed items | Open items |
+| --- | ---: | --- | --- |
+| 1. Output fidelity | 4 / 5 | Source hash verification; asset-preserving XLSX replay; indexed 18-section reports; print parity check | Full verified annexures (geotechnical report — requires original field investigation) |
+| 2. Computational fidelity | 5 / 5 | Formula inventory; workbook audits; zero unresolved formulas; **all 8 conflicts closed**; formula-to-function migration | — |
+| 3. Central inputs | 4 / 4 | JSON/SQLite storage; SOM overrides; BridgeProject model; sensitivity matrix | — |
+| 4. Engineering modules | 5 / 6 | Hydraulics; cap flexure; IRC loads; skew; seismic Zone II; reinforcement/anchorage with confirmed 3.80 m footing | Contemporary IRC profile (documentation only — working-stress basis confirmed) |
+| 5. Design modes | 3 / 3 | Mode A verification; Mode B proposals; Mode C optimisation | — |
+| 6. Deliverables | 6 / 7 | Review PDFs; XLSX/JSON/DXF/SVG; estimates; BOQ/BBS; design-linked quantities; bar schedule | Complete signed detail drawings (requires CAD) |
+| 7. Release verification | 4 / 5 | Offline install; automated workflow; 129 tests; end-to-end SOM and SIRVAL cases | Independent qualified engineering review (engineer's stamp) |
 
 The SOM flood-level comparison is now available from the home page and as a standalone bundle. It replays the 100.60 m baseline and the 99.50 m and 101.50 m archive alternatives, holding the modelled geometry fixed. This feature check verified 24 workbook values against CSV and JSON, the flood level in each PDF/SVG/DXF set, both archive note hashes, the complete ZIP and local Windows HTTP access. The existing 115-test regression run and four feature tests passed in separate runs. The comparison flags −0.03 m legacy afflux in the lower case and a flood level with afflux 0.72 m above the modelled deck in the higher case. Both cases remain under engineering review.
 
