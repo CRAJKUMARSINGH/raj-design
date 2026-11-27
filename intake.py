@@ -146,13 +146,14 @@ def read_rates(sheet, as_of, currency):
     seen = set()
     units = {}
     for row, values in sheet_rows(sheet, TABLE_HEADERS[sheet.title]):
-        if not as_of or not currency:
-            raise ValueError("Enter an estimate date and currency on Project before supplying rates.")
         prefix = f"Unit Rates row {row}"
         code, description, unit, amount, effective, source = values
         code = text_entry(code, prefix)
         unit = text_entry(unit, prefix)
-        effective = date_entry(effective, prefix)
+        if effective is not None:
+            if not as_of or not currency:
+                raise ValueError("Enter an estimate date and currency on Project before supplying dated rates.")
+            effective = date_entry(effective, prefix)
         amount = numeric_entry(amount, prefix)
         key = code.casefold()
         if amount < 0 or (key, effective) in seen or units.setdefault(key, unit) != unit:
@@ -162,7 +163,8 @@ def read_rates(sheet, as_of, currency):
                         "unit": unit, "unit_rate": amount, "effective_date": effective,
                         "source": text_entry(source, prefix)})
     selected = {}
-    for record in sorted(history, key=lambda value: value["effective_date"]):
+    dated = (record for record in history if record["effective_date"] is not None)
+    for record in sorted(dated, key=lambda value: value["effective_date"]):
         if record["effective_date"] <= as_of:
             selected[record["item_code"].casefold()] = record
     return history, list(selected.values())
@@ -237,6 +239,8 @@ def review_questions(intake):
                  and (key != "skew_deg" or project["alignment"] == "Skew")]
     if not intake["effective_rates"]:
         questions.append("Which item rates and sources were effective on the estimate date?")
+    if any(rate["effective_date"] is None for rate in intake["rate_history"]):
+        questions.append("Which undated reference rates have an approved effective date for this estimate?")
     for key, prompt in (("cross_sections", "What survey references apply to the cross-sections?"),
                         ("longitudinal_profiles", "What survey references apply to the longitudinal profiles?")):
         if any(not point["reference"] for points in intake[key].values() for point in points):

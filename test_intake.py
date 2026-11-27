@@ -3,6 +3,7 @@ from io import BytesIO
 import unittest
 
 from openpyxl import load_workbook
+from bedach_seed import bedach_seed_bytes
 
 from intake import apply_intake_rates, read_intake, review_questions, template_bytes
 from takeoff import calculate
@@ -31,6 +32,47 @@ def packed(book):
 
 
 class IntakeTests(unittest.TestCase):
+    def test_bedach_seed_preserves_variant_rates_and_undated_status(self):
+        for case, prefix, concrete, steel, deck in (
+            ("bedach-high", "BED-HL", 4508, 88.817, 444.53),
+            ("bedach-submersible", "BED-SUB", 3863, 85, 442.63),
+        ):
+            with self.subTest(case=case):
+                book = load_workbook(BytesIO(bedach_seed_bytes(case)))
+                project = book["Project"]
+                self.assertEqual(project["B4"].value, 442.5)
+                self.assertEqual(project["B7"].value, 8.4)
+                self.assertEqual(project["B12"].value, deck)
+                self.assertIn("11.20 m worksheet / 10.80 m notes", project["B16"].value)
+                self.assertIsNone(project["B11"].value)
+                rates = {row[0].value: row for row in book["Unit Rates"].iter_rows(min_row=2)}
+                self.assertEqual(len(rates), 35)
+                self.assertEqual(rates[f"{prefix}-024"][3].value, concrete)
+                self.assertEqual(rates[f"{prefix}-041"][2].value, "kg")
+                self.assertAlmostEqual(rates[f"{prefix}-041"][3].value, steel)
+                self.assertIsNone(rates[f"{prefix}-024"][4].value)
+                self.assertIn("Abstract!E24/F24", rates[f"{prefix}-024"][5].value)
+                for sheet in ("Cross-sections", "L-section"):
+                    book[sheet].append(("Test", 0, 437, "Test survey"))
+                    book[sheet].append(("Test", 1, 436, "Test survey"))
+                project["B5"] = "Test datum"
+                project["B6"] = "Test abutment"
+                data = read_intake(packed(book))
+                self.assertEqual(len(data["rate_history"]), 35)
+                self.assertEqual(data["effective_rates"], [])
+                rates[f"{prefix}-024"][4].value = "2026-11-27"
+                project["B8"] = "2026-11-27"
+                data = read_intake(packed(book))
+                self.assertEqual(data["effective_rates"][0]["unit_rate"], concrete)
+                measured = {
+                    "project": data["project"]["name"], "currency": "INR",
+                    "volumes": [{"item": "V01", "description": "Concrete", "reference": "Trial",
+                                 "count": 1, "length_m": 2, "width_m": 1, "depth_m": 1,
+                                 "rate_item": f"{prefix}-024"}],
+                }
+                summary, _, _ = calculate(apply_intake_rates(measured, data))
+                self.assertEqual(summary["Total"], f"{2 * concrete:.2f}")
+
     def test_date_selection_questions_and_measured_takeoff(self):
         data = read_intake(packed(filled_template()))
         self.assertEqual(data["project"]["bridge_type"], "High-level")
