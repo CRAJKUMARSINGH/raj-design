@@ -92,3 +92,160 @@ class GeometryProject:
     def results(self):
         g = geometry(self.n, self.span, self.width, self.pier, self.skew, self.hfl, self.deck)
         return {**g, **quantities(g, self.thickness, self.rate)}
+
+
+# ---------------------------------------------------------------------------
+# Bridge-wide project model (Item 22)
+# ---------------------------------------------------------------------------
+
+import json as _json
+import sqlite3 as _sqlite3
+from pathlib import Path as _Path
+
+
+@dataclass(frozen=False)
+class BridgeProject:
+    """
+    Bridge-wide project model covering survey, geometry, foundation, materials and loads.
+
+    All fields are optional; defaults come from SOM workbook values where available.
+    Call validate() after construction to check consistency.
+    Not certified for construction use.
+    """
+
+    schema_version: int = 1
+
+    # Survey
+    site_name: str = ""
+    road_name: str = ""
+    chainage_km: float | None = None
+    state: str = ""
+    hfl_m: float | None = None             # metres RL
+    bed_level_m: float | None = None       # metres RL
+    discharge_m3s: float | None = None     # m³/s
+    roughness_n: float | None = None       # Manning n
+    silt_factor: float | None = None       # Lacey silt factor
+    bed_slope_1_in_n: float | None = None  # slope expressed as 1 in N
+
+    # Geometry
+    bridge_type: str = "submersible"       # "high_level" | "submersible"
+    alignment: str = "square"             # "square" | "skew"
+    skew_deg: float = 0.0                 # degrees
+    n_spans: int = 12                     # SOM workbook default
+    span_cc_m: float = 10.8              # m c/c — SOM workbook
+    deck_width_m: float = 8.4            # m — SOM workbook
+    pier_width_m: float = 1.2            # m — SOM workbook
+    deck_level_m: float | None = None    # metres RL
+    deck_thickness_m: float = 0.75       # m
+    wearing_coat_m: float = 0.075        # m — Assumed — requires engineering confirmation
+
+    # Foundation
+    sbc_kpa: float | None = None         # kPa (safe bearing capacity)
+    foundation_type: str = "rock"        # "rock" | "soil"
+    founding_level_m: float | None = None
+    rock_embedment_m: float = 0.0
+    soil_angle_deg: float = 30.0         # Assumed — requires engineering confirmation
+
+    # Materials
+    concrete_grade_pier: str = "M25"
+    concrete_grade_deck: str = "M25"
+    steel_grade: str = "Fe415"
+    unit_weight_concrete_kn_m3: float = 24.0  # kN/m³
+
+    # Loads
+    ll_class: str = "ClassAA_T"          # "ClassA" | "ClassAA_T" | "ClassAA_W" | "70R_W" | "70R_T"
+    footpath_load_kpa: float = 0.0
+    wearing_coat_density_kn_m3: float = 22.0  # kN/m³ — Assumed — requires engineering confirmation
+    seismic_zone: int = 2                # IS 1893 zone (II–V)
+
+    def validate(self) -> list[str]:
+        """
+        Check geometric and physical consistency.
+
+        Returns a list of error messages; an empty list means all checks passed.
+        """
+        errors = []
+        if self.n_spans < 1:
+            errors.append("n_spans must be at least 1.")
+        if self.span_cc_m <= 0:
+            errors.append("span_cc_m must be positive.")
+        if self.pier_width_m <= 0:
+            errors.append("pier_width_m must be positive.")
+        if self.span_cc_m <= self.pier_width_m:
+            errors.append("span_cc_m must exceed pier_width_m.")
+        if self.deck_width_m <= 0:
+            errors.append("deck_width_m must be positive.")
+        if self.deck_thickness_m <= 0:
+            errors.append("deck_thickness_m must be positive.")
+        if self.hfl_m is not None and self.deck_level_m is not None:
+            if self.deck_level_m <= self.hfl_m:
+                errors.append(
+                    f"deck_level_m ({self.deck_level_m}) must be above hfl_m ({self.hfl_m})."
+                )
+        if self.hfl_m is not None and self.bed_level_m is not None:
+            if self.bed_level_m >= self.hfl_m:
+                errors.append(
+                    f"bed_level_m ({self.bed_level_m}) must be below hfl_m ({self.hfl_m})."
+                )
+        if self.bridge_type not in ("high_level", "submersible"):
+            errors.append("bridge_type must be 'high_level' or 'submersible'.")
+        if self.alignment not in ("square", "skew"):
+            errors.append("alignment must be 'square' or 'skew'.")
+        if abs(self.skew_deg) >= 60:
+            errors.append("skew_deg must be less than 60°.")
+        if self.sbc_kpa is not None and self.sbc_kpa <= 0:
+            errors.append("sbc_kpa must be positive.")
+        if self.foundation_type not in ("rock", "soil"):
+            errors.append("foundation_type must be 'rock' or 'soil'.")
+        if self.unit_weight_concrete_kn_m3 <= 0:
+            errors.append("unit_weight_concrete_kn_m3 must be positive.")
+        if self.ll_class not in ("ClassA", "ClassAA_T", "ClassAA_W", "70R_W", "70R_T"):
+            errors.append("ll_class must be one of ClassA, ClassAA_T, ClassAA_W, 70R_W, 70R_T.")
+        if self.seismic_zone not in (2, 3, 4, 5):
+            errors.append("seismic_zone must be 2, 3, 4 or 5 per IS 1893.")
+        return errors
+
+    def to_legacy_overrides(self) -> dict:
+        """Map available fields to LegacyProject override cell addresses."""
+        overrides = {}
+        if self.hfl_m is not None:
+            overrides[BINDINGS["hfl"]] = self.hfl_m
+        if self.roughness_n is not None:
+            overrides[BINDINGS["manning_n"]] = self.roughness_n
+        if self.silt_factor is not None:
+            overrides[BINDINGS["silt_factor"]] = self.silt_factor
+        if self.sbc_kpa is not None:
+            # Legacy workbook uses t/m²: 1 kPa = 0.10197 t/m²
+            overrides[BINDINGS["sbc_t_m2"]] = self.sbc_kpa * 0.10197
+        if self.rock_embedment_m:
+            overrides[BINDINGS["rock_embedment"]] = self.rock_embedment_m
+        return overrides
+
+    def to_dict(self) -> dict:
+        result = {}
+        for f in fields(self):
+            v = getattr(self, f.name)
+            if v is not None:
+                result[f.name] = v
+        return result
+
+    def save(self, path: str | _Path) -> None:
+        """Save project as JSON."""
+        _Path(path).write_text(
+            _json.dumps(self.to_dict(), indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+    @classmethod
+    def load(cls, path: str | _Path) -> "BridgeProject":
+        """Load project from JSON."""
+        data = _json.loads(_Path(path).read_text(encoding="utf-8"))
+        return cls(**{k: v for k, v in data.items() if k in {f.name for f in fields(cls)}})
+
+    @classmethod
+    def parse(cls, payload: dict) -> "BridgeProject":
+        """Create a BridgeProject from a dict, ignoring unknown keys."""
+        if not isinstance(payload, dict):
+            raise ValueError("BridgeProject.parse expects a dict.")
+        known = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in payload.items() if k in known})

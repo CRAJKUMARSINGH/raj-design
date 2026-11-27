@@ -241,3 +241,130 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     print(export_takeoff(args.output, calculate(json.loads(args.project.read_text(encoding="utf-8-sig")))))
+
+
+
+# ---------------------------------------------------------------------------
+# Item 31 — Design-linked quantities from BridgeProject
+# ---------------------------------------------------------------------------
+
+def design_linked_quantities(project, rates: dict = None) -> dict:
+    """
+    Build a preliminary substructure BOQ from BridgeProject dimensions.
+
+    Each line includes description, quantity_m3, basis, and status.
+    Rate amounts are optional (None if rates not supplied).
+    Not certified for construction use.
+    """
+    from project import BridgeProject  # noqa: PLC0415
+    lines = []
+
+    n = project.n_spans
+    s = project.span_cc_m
+    w = project.deck_width_m
+    t = project.deck_thickness_m
+    wc = project.wearing_coat_m
+    pw = project.pier_width_m
+
+    # 1. Deck concrete (gross, centre-to-centre dimensions)
+    deck_vol = n * s * w * t
+    lines.append({
+        "description": "Deck slab concrete (M25, gross c/c dimensions)",
+        "quantity_m3": round(deck_vol, 3),
+        "basis": f"{n} spans × {s} m × {w} m × {t} m. Gross c/c. No deductions.",
+        "status": "design_linked",
+    })
+
+    # 2. Wearing coat
+    wc_vol = n * s * max(w - 0.3, w * 0.9) * wc
+    lines.append({
+        "description": "Wearing coat (bituminous / cement concrete)",
+        "quantity_m3": round(wc_vol, 3),
+        "basis": f"{n} spans × {s} m × {max(w-0.3, w*0.9):.2f} m × {wc} m. 0.3 m deducted for kerbs. Assumed.",
+        "status": "design_linked",
+    })
+
+    # 3. Pier concrete (preliminary estimate)
+    n_piers = max(n - 1, 0)
+    if n_piers > 0:
+        if project.deck_level_m is not None and project.founding_level_m is not None:
+            pier_h = abs(project.deck_level_m - project.founding_level_m)
+        else:
+            pier_h = 9.81  # Assumed — requires engineering confirmation
+        pier_breadth = w * 0.14  # Assumed — requires engineering confirmation
+        pier_vol = n_piers * pw * pier_breadth * pier_h
+        lines.append({
+            "description": "Pier concrete (preliminary estimate, M25)",
+            "quantity_m3": round(pier_vol, 3),
+            "basis": (
+                f"{n_piers} piers × {pw} m × {pier_breadth:.2f} m (assumed breadth = deck_width × 0.14) "
+                f"× {pier_h:.2f} m. Preliminary estimate. Assumed — requires engineering confirmation."
+            ),
+            "status": "preliminary_estimate",
+        })
+    else:
+        pier_vol = 0.0
+
+    # 4. Pier caps (preliminary)
+    if n_piers > 0:
+        cap_w = pw + 0.6   # Assumed — requires engineering confirmation
+        cap_d = w          # cap spans full deck width — Assumed
+        cap_h = 0.6        # Assumed — requires engineering confirmation
+        cap_vol = n_piers * cap_w * cap_d * cap_h
+        lines.append({
+            "description": "Pier cap concrete (preliminary estimate)",
+            "quantity_m3": round(cap_vol, 3),
+            "basis": (
+                f"{n_piers} caps × {cap_w:.2f} m × {cap_d:.2f} m × {cap_h} m. "
+                "Assumed dimensions. Requires structural design."
+            ),
+            "status": "preliminary_estimate",
+        })
+    else:
+        cap_vol = 0.0
+
+    # 5. Abutments (2 × preliminary estimate = 15% of pier volume as default with note)
+    abut_vol = max(pier_vol * 0.15, 1.0) * 2  # Assumed — requires engineering confirmation
+    lines.append({
+        "description": "Abutment concrete (preliminary estimate, 2 abutments)",
+        "quantity_m3": round(abut_vol, 3),
+        "basis": (
+            "2 abutments × 15% of pier volume (default preliminary estimate). "
+            "Replace with structural design quantities. Assumed — requires engineering confirmation."
+        ),
+        "status": "preliminary_estimate",
+    })
+
+    # Rate amounts
+    total_m3 = sum(ln["quantity_m3"] for ln in lines)
+    total_cost: float | None = None
+    if rates:
+        cost_sum = 0.0
+        all_priced = True
+        for ln in lines:
+            rate_key = ln["description"][:40]
+            matched = None
+            for key in rates:
+                if key[:40] in rate_key or rate_key in key[:40]:
+                    matched = rates[key]
+                    break
+            if matched is not None:
+                ln["rate_inr_m3"] = matched
+                ln["amount_inr"] = round(ln["quantity_m3"] * matched, 2)
+                cost_sum += ln["amount_inr"]
+            else:
+                all_priced = False
+        if all_priced:
+            total_cost = round(cost_sum, 2)
+
+    return {
+        "lines": lines,
+        "total_m3_concrete": round(total_m3, 3),
+        "total_cost_inr": total_cost,
+        "basis": (
+            "Design-linked quantities from BridgeProject inputs. "
+            "Piers, caps and abutments are preliminary estimates. "
+            "Not certified for construction use."
+        ),
+        "status": "design_linked_with_preliminary_estimates",
+    }

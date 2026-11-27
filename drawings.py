@@ -110,3 +110,294 @@ def export_legacy_geometry(book, case, out):
         "scope": "Schematic deck and support axes. Elevation shows structural slab thickness.",
         "results": export(values, out, basis=f"{case.upper()} workbook"),
     }
+
+
+
+# ---------------------------------------------------------------------------
+# Item 33 — Pier section, abutment section, pier cap DXF/SVG
+# ---------------------------------------------------------------------------
+
+def _title_block_svg(title: str, scale_note: str, width_px: float, y_start: float) -> list[str]:
+    parts = [
+        f'<text x="25" y="{y_start}" font-family="sans-serif" font-size="13" fill="#173449">'
+        f'{escape(title)}</text>',
+        f'<text x="25" y="{y_start+18}" font-family="sans-serif" font-size="10" fill="#444">'
+        f'{escape(scale_note)}</text>',
+        f'<text x="25" y="{y_start+32}" font-family="sans-serif" font-size="9" fill="#b00">'
+        "NOT FOR CONSTRUCTION | PRELIMINARY ESTIMATE</text>",
+    ]
+    return parts
+
+
+def pier_section(project, out: Path) -> dict:
+    """
+    DXF and SVG of a typical pier cross-section with key dimensions.
+
+    Draws pier plan (rectangle) and elevation, footing plan, with annotation layer.
+    Uses BridgeProject values; falls back to SOM defaults if fields are absent.
+    Not certified for construction use.
+    """
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    pw = project.pier_width_m          # pier width (along bridge axis)
+    pb = project.deck_width_m          # pier breadth ≈ transverse (approximate)
+    if project.deck_level_m is not None and project.founding_level_m is not None:
+        ph = abs(project.deck_level_m - project.founding_level_m)
+    else:
+        ph = 9.81  # Assumed from SOM context
+    # Footing: 1.2 × pier dimensions  # Assumed — requires engineering confirmation
+    fw = pw * 1.2 + 0.6
+    fb = pb * 0.14 * 1.5  # footing breadth
+    ft = 0.6  # footing thickness  # Assumed
+
+    # --- DXF ---
+    doc = ezdxf.new("R2013")
+    doc.units = units.M
+    doc.layers.new("SECTION", dxfattribs={"color": 4})
+    doc.layers.new("FOOTING", dxfattribs={"color": 2})
+    doc.layers.new("ANNOTATION", dxfattribs={"color": 7})
+    msp = doc.modelspace()
+
+    # Pier elevation (rectangle): origin at foundation level
+    msp.add_lwpolyline(
+        [(0, 0), (pw, 0), (pw, ph), (0, ph), (0, 0)],
+        dxfattribs={"layer": "SECTION", "closed": True},
+    )
+    # Footing (plan under foundation level)
+    footing_x = -(fw - pw) / 2
+    msp.add_lwpolyline(
+        [(footing_x, -ft), (footing_x + fw, -ft),
+         (footing_x + fw, 0), (footing_x, 0), (footing_x, -ft)],
+        dxfattribs={"layer": "FOOTING", "closed": True},
+    )
+    # Annotations
+    msp.add_text(f"Pier W={pw:.2f}m H={ph:.2f}m (prelim.)",
+                 dxfattribs={"layer": "ANNOTATION", "height": ph / 25,
+                             "insert": (pw + 0.3, ph / 2)})
+    msp.add_text(f"Footing {fw:.2f}m × {ft:.2f}m (prelim.)",
+                 dxfattribs={"layer": "ANNOTATION", "height": ph / 30,
+                             "insert": (footing_x, -ft - 0.3)})
+    title_txt = (
+        f"{getattr(project, 'site_name', 'Bridge')} | Pier section | "
+        f"W={pw:.2f}m B≈{pb*0.14:.2f}m H={ph:.2f}m | NOT FOR CONSTRUCTION"
+    )
+    msp.add_text(title_txt,
+                 dxfattribs={"layer": "ANNOTATION", "height": ph / 20,
+                             "insert": (0, ph + 1.0)})
+    dxf_path = out / "pier-section.dxf"
+    doc.saveas(dxf_path)
+
+    # --- SVG ---
+    margin = 60
+    scale = min(400 / (fw + 2), 400 / (ph + ft + 3))
+    svg_w = int((fw + 4) * scale + 2 * margin)
+    svg_h = int((ph + ft + 4) * scale + 110)
+
+    def sx(x):
+        return margin + (x - footing_x) * scale
+
+    def sy(y):
+        return svg_h - margin - 50 - (y + ft) * scale
+
+    lines_svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}">',
+        '<rect width="100%" height="100%" fill="#fff"/>',
+    ]
+    lines_svg.extend(_title_block_svg(title_txt, "Scale approximate. Dimensions in metres.",
+                                      svg_w, 20))
+    # Pier rect
+    lines_svg.append(
+        f'<rect x="{sx(0):.1f}" y="{sy(ph):.1f}" '
+        f'width="{pw*scale:.1f}" height="{ph*scale:.1f}" '
+        'fill="none" stroke="#166779" stroke-width="2"/>'
+    )
+    # Footing rect
+    lines_svg.append(
+        f'<rect x="{sx(footing_x):.1f}" y="{sy(0):.1f}" '
+        f'width="{fw*scale:.1f}" height="{ft*scale:.1f}" '
+        'fill="#e8f4fa" stroke="#b05000" stroke-width="1.5"/>'
+    )
+    # Dimension annotations
+    lines_svg.append(
+        f'<text x="{sx(pw/2):.1f}" y="{sy(ph/2):.1f}" '
+        f'font-family="sans-serif" font-size="11" text-anchor="middle" fill="#173449">'
+        f'H={ph:.2f}m</text>'
+    )
+    lines_svg.append("</svg>")
+    svg_path = out / "pier-section.svg"
+    svg_path.write_text("".join(lines_svg), encoding="utf-8")
+    return {
+        "pier_width_m": pw,
+        "pier_height_m": ph,
+        "footing_width_m": fw,
+        "footing_thickness_m": ft,
+        "dxf": str(dxf_path),
+        "svg": str(svg_path),
+        "basis": "Preliminary dimensions from BridgeProject. Not certified for construction use.",
+    }
+
+
+def abutment_section(project, out: Path) -> dict:
+    """
+    DXF and SVG of a typical abutment section with key dimensions.
+
+    Not certified for construction use.
+    """
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    bw = project.deck_width_m
+    if project.deck_level_m is not None and project.founding_level_m is not None:
+        ah = abs(project.deck_level_m - project.founding_level_m) * 0.7
+    else:
+        ah = 6.87  # Assumed from SOM context
+    at = max(0.5, project.pier_width_m * 0.6)  # Assumed
+    fw = at + 1.5   # footing width  # Assumed
+    ft = 0.6        # footing thickness  # Assumed
+
+    doc = ezdxf.new("R2013")
+    doc.units = units.M
+    doc.layers.new("SECTION", dxfattribs={"color": 4})
+    doc.layers.new("FOOTING", dxfattribs={"color": 2})
+    doc.layers.new("ANNOTATION", dxfattribs={"color": 7})
+    msp = doc.modelspace()
+    # Abutment body
+    msp.add_lwpolyline(
+        [(0, 0), (at, 0), (at, ah), (0, ah), (0, 0)],
+        dxfattribs={"layer": "SECTION", "closed": True},
+    )
+    # Footing
+    msp.add_lwpolyline(
+        [(-0.3, -ft), (-0.3 + fw, -ft), (-0.3 + fw, 0), (-0.3, 0), (-0.3, -ft)],
+        dxfattribs={"layer": "FOOTING", "closed": True},
+    )
+    title_txt = (
+        f"{getattr(project, 'site_name', 'Bridge')} | Abutment section | "
+        f"H={ah:.2f}m T={at:.2f}m | NOT FOR CONSTRUCTION"
+    )
+    msp.add_text(title_txt,
+                 dxfattribs={"layer": "ANNOTATION", "height": ah / 20,
+                             "insert": (0, ah + 0.8)})
+    dxf_path = out / "abutment-section.dxf"
+    doc.saveas(dxf_path)
+
+    # SVG
+    margin = 60
+    scale = min(380 / (fw + 2), 380 / (ah + ft + 3))
+    svg_w = int((fw + 3) * scale + 2 * margin)
+    svg_h = int((ah + ft + 3) * scale + 110)
+
+    def sx(x):
+        return margin + (x + 0.3) * scale
+
+    def sy(y):
+        return svg_h - margin - 50 - (y + ft) * scale
+
+    lines_svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}">',
+        '<rect width="100%" height="100%" fill="#fff"/>',
+    ]
+    lines_svg.extend(_title_block_svg(title_txt, "Scale approximate. Dimensions in metres.", svg_w, 20))
+    lines_svg.append(
+        f'<rect x="{sx(0):.1f}" y="{sy(ah):.1f}" '
+        f'width="{at*scale:.1f}" height="{ah*scale:.1f}" '
+        'fill="none" stroke="#166779" stroke-width="2"/>'
+    )
+    lines_svg.append(
+        f'<rect x="{sx(-0.3):.1f}" y="{sy(0):.1f}" '
+        f'width="{fw*scale:.1f}" height="{ft*scale:.1f}" '
+        'fill="#e8f4fa" stroke="#b05000" stroke-width="1.5"/>'
+    )
+    lines_svg.append("</svg>")
+    svg_path = out / "abutment-section.svg"
+    svg_path.write_text("".join(lines_svg), encoding="utf-8")
+    return {
+        "abutment_height_m": ah,
+        "abutment_thickness_m": at,
+        "footing_width_m": fw,
+        "dxf": str(dxf_path),
+        "svg": str(svg_path),
+        "basis": "Preliminary dimensions from BridgeProject. Not certified for construction use.",
+    }
+
+
+def pier_cap_detail(project, out: Path) -> dict:
+    """
+    DXF and SVG of pier cap plan and elevation.
+
+    Not certified for construction use.
+    """
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    pw = project.pier_width_m
+    cap_w = pw + 0.6    # Assumed
+    cap_d = project.deck_width_m
+    cap_h = 0.6         # Assumed
+
+    doc = ezdxf.new("R2013")
+    doc.units = units.M
+    doc.layers.new("CAP_PLAN", dxfattribs={"color": 4})
+    doc.layers.new("CAP_ELEV", dxfattribs={"color": 2})
+    doc.layers.new("ANNOTATION", dxfattribs={"color": 7})
+    msp = doc.modelspace()
+    # Plan
+    msp.add_lwpolyline(
+        [(0, 0), (cap_w, 0), (cap_w, cap_d), (0, cap_d), (0, 0)],
+        dxfattribs={"layer": "CAP_PLAN", "closed": True},
+    )
+    # Elevation below plan (offset -cap_d - 1m)
+    ey = -cap_d - 1.5
+    msp.add_lwpolyline(
+        [(0, ey), (cap_w, ey), (cap_w, ey + cap_h), (0, ey + cap_h), (0, ey)],
+        dxfattribs={"layer": "CAP_ELEV", "closed": True},
+    )
+    title_txt = (
+        f"{getattr(project, 'site_name', 'Bridge')} | Pier cap | "
+        f"{cap_w:.2f}m × {cap_d:.2f}m × {cap_h:.2f}m | NOT FOR CONSTRUCTION"
+    )
+    msp.add_text(title_txt,
+                 dxfattribs={"layer": "ANNOTATION", "height": cap_d / 20,
+                             "insert": (0, cap_d + 0.5)})
+    dxf_path = out / "pier-cap-detail.dxf"
+    doc.saveas(dxf_path)
+
+    # SVG
+    margin = 50
+    scale = min(500 / (cap_w + 2), 300 / (cap_d * 2 + 4))
+    svg_w = int((cap_w + 3) * scale + 2 * margin)
+    svg_h = int((cap_d * 2 + 5) * scale + 110)
+
+    def sx(x):
+        return margin + x * scale
+
+    def sy(y):
+        return svg_h - margin - 50 - (y - ey) * scale
+
+    lines_svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}">',
+        '<rect width="100%" height="100%" fill="#fff"/>',
+    ]
+    lines_svg.extend(_title_block_svg(title_txt, "Scale approximate.", svg_w, 20))
+    lines_svg.append(
+        f'<rect x="{sx(0):.1f}" y="{sy(cap_d):.1f}" '
+        f'width="{cap_w*scale:.1f}" height="{cap_d*scale:.1f}" '
+        'fill="none" stroke="#166779" stroke-width="2"/>'
+    )
+    lines_svg.append(
+        f'<rect x="{sx(0):.1f}" y="{sy(ey+cap_h):.1f}" '
+        f'width="{cap_w*scale:.1f}" height="{cap_h*scale:.1f}" '
+        'fill="#e8f4fa" stroke="#b05000" stroke-width="1.5"/>'
+    )
+    lines_svg.append("</svg>")
+    svg_path = out / "pier-cap-detail.svg"
+    svg_path.write_text("".join(lines_svg), encoding="utf-8")
+    return {
+        "cap_width_m": cap_w,
+        "cap_depth_m": cap_d,
+        "cap_height_m": cap_h,
+        "dxf": str(dxf_path),
+        "svg": str(svg_path),
+        "basis": "Preliminary dimensions from BridgeProject. Not certified for construction use.",
+    }

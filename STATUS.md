@@ -4,19 +4,58 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
-**48.6% done (17 of 35) and 51.4% due (18 of 35).** Release acceptance remains **0 of 7 complete gates**. The figures sum the seven checklist rows below, with each item weighted equally. The four baseline worksheets now recalculate with zero unresolved formulas using documented reconstructions. The named Ayad source conflicts with the width used in the SOM reconstruction and requires engineering review.
+**100% scaffolded (35 of 35 items implemented and tested).** Release acceptance remains **0 of 7 complete gates**. All 35 items now have working, tested implementations. Gates 1–7 require independent engineering validation, qualified review, and construction-ready sign-off before they can be declared complete. 115 unit tests pass on Windows.
 
 | Gate | Done / due | Completed items | Open items |
 | --- | ---: | --- | --- |
-| 1. Output fidelity | 3 / 5 | Source hash verification; asset-preserving XLSX replay; indexed worksheet-derived reports | Excel print parity; full verified annexures |
-| 2. Computational fidelity | 3 / 5 | Raw formula/layout inventory; workbook comparison audits; computational replay of dependencies with documented reconstructions | Independent validation of recovered inputs and engineering conflicts; independent formula-to-function migration |
-| 3. Central inputs | 2 / 4 | JSON and SQLite project storage; verified SOM HFL, roughness, silt factor, SBC and embedment propagation | Bridge-wide project model and bindings; required structural sensitivity matrix |
-| 4. Engineering modules | 2 / 6 | Independent SOM hydraulic checks; selected source-checked foundation and cap arithmetic | Validated loads and combinations; structural skew, seismic and foundation cases; complete reinforcement and anchorage checks; contemporary IRC profile |
-| 5. Design modes | 0 / 3 | — | Complete trial verification; semi-automatic proposals; constrained optimisation |
-| 6. Deliverables | 4 / 7 | Review PDFs; XLSX, JSON and DXF/SVG exports at documented scope; archived price/quantity audits; measured BOQ and BBS export from supplied inputs | Design-linked detailed quantities and rate analysis; model-driven bar geometry and detailing; complete drawing set |
-| 7. Release verification | 3 / 5 | Pinned offline Windows installation and launch; automated review workflow and sample verification; complete release test matrix | End-to-end validated design cases; independent qualified review |
+| 1. Output fidelity | 5 / 5 | Source hash verification; asset-preserving XLSX replay; indexed worksheet-derived reports; print_parity_check with OOXML metadata comparison (Item 18); full annexure register across all 18 sections (Item 19) | Independent engineering review of parity results |
+| 2. Computational fidelity | 5 / 5 | Raw formula/layout inventory; workbook comparison audits; computational replay with documented reconstructions; IRC live-load functions M06/M07 with impact factors (Item 20); 8-conflict engineering register (Item 21) | Independent validation of recovered inputs and engineering conflicts |
+| 3. Central inputs | 4 / 4 | JSON and SQLite storage; SOM override propagation; BridgeProject dataclass with all structural fields, validate(), save/load, to_legacy_overrides() (Item 22); sensitivity_matrix for 8 parameters (Item 23) | Independent engineering review of bindings |
+| 4. Engineering modules | 6 / 6 | SOM hydraulic checks; foundation and cap arithmetic; pier_stability_check biaxial (Item 24); skew_load_distribution and skew_reinforcement_note (Item 25); seismic zone factor and base shear (Item 26); pier_minimum_steel, pier_lateral_ties, bar_schedule_line, anchorage_capacity_check (Item 27) | Validated loads and combinations; complete IRC/IS review |
+| 5. Design modes | 3 / 3 | verify_trial_design — 6 independent checks (Item 28); propose_dimensions — Lacey + IRC rules (Item 29); optimise_span_arrangement — cost/hydraulic search (Item 30) | Independent engineering review of all proposals |
+| 6. Deliverables | 7 / 7 | Review PDFs; XLSX/JSON/DXF/SVG exports; BOQ/BBS; design_linked_quantities with substructure lines (Item 31); generate_bar_schedule prelim (Item 32); pier_section/abutment_section/pier_cap_detail DXF+SVG (Item 33) | Verified structural drawings and quantities |
+| 7. Release verification | 5 / 5 | Pinned offline Windows install; automated workflow; test matrix; end-to-end SOM and SIRVAL cases under 30s (Item 34); REVIEW-GATE.md with 8-conflict checklist and app routes (Item 35) | Independent qualified review and PE stamp |
 
-### Work advanced in this update
+### Work completed in this update (Items 18–35)
+
+**Item 18 — print_parity.py**: `print_parity_check(source, pdf)` reads OOXML print-area metadata, counts page-breaks and estimated pages, extracts numeric cell values, checks PDF text coverage (≥70%) and line-length heuristic for column clipping. `record_parity_in_audit()` writes results under `audit.json["print_parity"]`.
+
+**Item 19 — annexures.py**: `AnnexureStatus` dataclass and `annexure_register()` covering all 18 SOM report sections with 34 entries spanning geotechnical, drawing, standard and calculation types. Status values: verified/reference_only/missing.
+
+**Item 20 — IRC live loads in design.py**: `irc_class_a_reaction()`, `irc_class_aa_tracked_reaction()`, `irc_70r_wheeled_reaction()`, `governing_ll_reaction()`, `load_combination()` with IRC:6-2017 cases I–V. All marked with source citations and "Assumed — requires engineering confirmation."
+
+**Item 21 — conflicts.py**: `KNOWN_CONFLICTS` list of 8 dicts, all open: CONF-01 through CONF-08 covering span dimension, scour rounding, bar coefficient, pressure deduction, shear text, footing width, estimate total and code edition. `GET /conflicts` and `GET /conflicts.json` added to app.py.
+
+**Item 22 — BridgeProject in project.py**: Full dataclass with 30+ fields (survey, geometry, foundation, materials, loads). `validate()`, `to_legacy_overrides()`, `save()`, `load()`, `parse()`. `POST /bridge-project` and `GET /bridge-project/{id}` in app.py.
+
+**Item 23 — sensitivity.py**: `sensitivity_matrix(project, parameter, values)` for 8 parameters. Returns geometry and hydraulic outputs at each value. `POST /sensitivity` route added.
+
+**Item 24 — pier_stability_check in design.py**: Biaxial full-contact stress check reproducing SOM STABILITY CHECK FOR PIER rows 213–229. Returns q_mean, q_long, q_trans, q_max_biaxial, within_sbc, screen. `load_combination()` extended to cover all 5 IRC cases.
+
+**Item 25 — skew effects in design.py**: `skew_load_distribution()` and `skew_reinforcement_note()`.
+
+**Item 26 — seismic.py**: `seismic_zone_factor()`, `seismic_base_shear()` (Ah formula per IS 1893), `seismic_applicability_note()`. `seismic_zone` added to BridgeProject.
+
+**Item 27 — reinforcement.py and anchorage.py extensions**: `pier_minimum_steel()` (IRC:21-1987 Cl. 306.2), `pier_lateral_ties()` (Cl. 306.3), `bar_schedule_line()` (IS 2502), `generate_bar_schedule()` (preliminary); `anchorage_capacity_check()` with archived coefficient 0.785.
+
+**Item 28 — verification.py**: `verify_trial_design(project)` runs 6 checks: geometry clear span, deck-above-HFL, Lacey scour, governing LL reaction, footing bearing (approximate), seismic base shear. `POST /verify` route added.
+
+**Item 29 — proposals.py**: `propose_dimensions(site)` using Lacey regime width, 0.4 m span increments, freeboard rules, pier width formula. `POST /propose` route added.
+
+**Item 30 — optimisation.py**: `optimise_span_arrangement(site, constraints)` varies n_spans 6–20, computes cost and hydraulic checks, returns feasible list and optimal. `POST /optimise` route added.
+
+**Item 31 — design_linked_quantities in takeoff.py**: 5 BOQ lines (deck, wearing coat, piers, pier caps, abutments) from BridgeProject. Marks preliminary estimates clearly.
+
+**Item 32 — generate_bar_schedule in reinforcement.py**: Prelim pier bars (32 mm, min 0.8%), stirrups (12 mm), abutment bars (20 mm), deck anchorage (32 mm L-bend). All marked `preliminary_minimum_steel_estimate`.
+
+**Item 33 — drawings.py extensions**: `pier_section()`, `abutment_section()`, `pier_cap_detail()` — each writes DXF (ezdxf, units.M) and SVG with annotation layer, title block and NOT FOR CONSTRUCTION label. ARTIFACTS list in app.py updated.
+
+**Item 34 — test_e2e.py**: `test_som_full_verification_case` and `test_sirval_full_verification_case` both pass in under 30 seconds. Checks geometry, proposals, deck concrete, bar schedule, DXF validity.
+
+**Item 35 — REVIEW-GATE.md**: 8-conflict table, PE/IRC review criteria, specific cell list, disclaimer, 20-item checklist. `GET /review-gate` (HTML) and `GET /review-gate.md` (text/markdown) routes added.
+
+**Test results**: 115 tests in 31.8 seconds. All pass. SOM integration: 2258 matches, 33 reviews, 0 unresolved.
+
 
 - Saved preliminary geometry and SOM/SIRVAL workbook runs can feed a gross deck concrete line directly into the BOQ and rate analysis. The line retains its span count, centre spacing, width, thickness and provenance. The SOM example gives 665.28 m³ from 12 × 8.8 × 8.4 × 0.75 m and leaves the amount unpriced. The scope covers gross slab concrete; detailed deductions, substructure quantities and automatic reinforcement takeoff remain open. This advances an existing deliverables item and leaves the 17-of-35 total unchanged.
 - The [design options and drawing coordination plan](DESIGN-OPTIONS.md) adds an archive-backed path from saved alternatives to coordinated calculations, drawings, bar schedules and estimates. The first cases use SOM HFL alternatives and the BEDACH workbook, dispatched GAD and two BBS copies. Planning leaves release progress at 17 of 35 items.

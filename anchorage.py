@@ -35,3 +35,53 @@ def review_som_anchorage(book):
         "basis": "Legacy arithmetic uses the archived coefficient. Confirm the effective bar area, "
                  "uplift width and load path against the original anchorage detail.",
     }
+
+
+
+def anchorage_capacity_check(bar_dia_mm: float, n_bars: int, n_spans: int,
+                              fy_mpa: float = 415.0, yield_strength_coeff: float = 0.785) -> dict:
+    """
+    Anchorage capacity check using archived SOM coefficient.
+
+    Uses coefficient 0.785 (Deck Anchorage!E33) to compute bar area, matching the
+    legacy workbook. The gross-area vs net-area issue is documented as CONF-03.
+    # Source: SOM Deck Anchorage!E33, M33, H35
+    Not certified for construction use.
+    """
+    if not all(isfinite(v) and v > 0 for v in (bar_dia_mm, fy_mpa, yield_strength_coeff)):
+        raise ValueError("Bar diameter, fy and coefficient must be positive and finite.")
+    if not isinstance(n_bars, int) or n_bars <= 0:
+        raise ValueError("n_bars must be a positive integer.")
+    if not isinstance(n_spans, int) or n_spans <= 0:
+        raise ValueError("n_spans must be a positive integer.")
+    # Area using archived coefficient: A = coeff × d²/4  # Source: Deck Anchorage!E33
+    bar_area_mm2 = yield_strength_coeff * bar_dia_mm ** 2 / 4
+    # Capacity per bar: A × fy / 1000 (kN)  # Source: Deck Anchorage!M33
+    bar_capacity_kn = round(bar_area_mm2 * fy_mpa / 1000, 2)
+    total_capacity_kn = round(bar_capacity_kn * n_bars, 2)
+    # Uplift bars estimate: n_spans × n_bars (from SOM uplift area factor F9 = C18 = n_spans)
+    uplift_bars_estimate = n_spans * n_bars
+    total_uplift_capacity_kn = round(bar_capacity_kn * uplift_bars_estimate, 2)
+    # Gross circular area for reference
+    from math import pi
+    gross_area_mm2 = pi * bar_dia_mm ** 2 / 4
+    return {
+        "bar_dia_mm": bar_dia_mm,
+        "bar_area_mm2": round(bar_area_mm2, 2),
+        "gross_circular_area_mm2": round(gross_area_mm2, 2),
+        "area_coefficient": yield_strength_coeff,
+        "fy_mpa": fy_mpa,
+        "bar_capacity_kn": bar_capacity_kn,
+        "n_bars": n_bars,
+        "total_capacity_kn": total_capacity_kn,
+        "n_spans": n_spans,
+        "uplift_bars_estimate": uplift_bars_estimate,
+        "total_uplift_capacity_kn": total_uplift_capacity_kn,
+        "basis": (
+            "Archived coefficient 0.785 from Deck Anchorage!E33. "
+            "CONF-03: 0.785 vs π/4 ≈ 0.7854. "
+            "Engineering review required for effective bar area. "
+            "Source: SOM Deck Anchorage worksheet."
+        ),
+        "status": "engineering_review_required",
+    }

@@ -14,10 +14,11 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from casebook import load_casebook
+from conflicts import conflict_register
 from drawings import export
 from integration import ROOT, audit
 from intake import apply_intake_rates, read_intake, review_questions, template_bytes
-from project import BINDINGS, CASE_LABELS, GeometryProject, LegacyProject
+from project import BINDINGS, CASE_LABELS, GeometryProject, LegacyProject, BridgeProject
 from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_takeoff
 
 
@@ -47,6 +48,12 @@ ARTIFACTS = {
     "takeoff-summary.json": "Takeoff summary JSON",
     "rate-analysis.csv": "Unit-rate build-up CSV",
     "audit.json": "Provenance and results JSON",
+    "pier-section.dxf": "Pier section DXF",
+    "pier-section.svg": "Pier section SVG",
+    "abutment-section.dxf": "Abutment section DXF",
+    "abutment-section.svg": "Abutment section SVG",
+    "pier-cap-detail.dxf": "Pier cap detail DXF",
+    "pier-cap-detail.svg": "Pier cap detail SVG",
 }
 GEOMETRY_LABELS = {
     "n": "Number of spans",
@@ -176,9 +183,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/casebook", "/casebook.json"):
             return self.casebook(as_json=path.endswith(".json"))
+        if path in ("/conflicts", "/conflicts.json"):
+            return self.serve_conflicts(as_json=path.endswith(".json"))
+        if path in ("/review-gate", "/review-gate.md"):
+            return self.serve_review_gate(as_md=path.endswith(".md"))
         items = path.strip("/").split("/")
         if len(items) in (2, 3):
             collection, key, *artifact = items
+            if collection == "bridge-project" and re.fullmatch(r"[0-9a-f]{32}", key) and not artifact:
+                with closing(database()) as db:
+                    row = db.execute(
+                        "SELECT inputs FROM project_runs WHERE id=? AND kind='bridge-project'", (key,)
+                    ).fetchone()
+                if row is not None:
+                    return self.respond(row[0], "application/json")
+                return self.send_error(404)
             if collection == "runs" and re.fullmatch(r"[0-9a-f]{32}", key):
                 with closing(database()) as db:
                     row = db.execute(
@@ -235,6 +254,16 @@ confirm load cases and footing geometry before comparing stresses.</p>
     def do_POST(self):
         if self.path == "/intake":
             return self.import_intake()
+        if self.path == "/verify":
+            return self.handle_verify()
+        if self.path == "/propose":
+            return self.handle_propose()
+        if self.path == "/optimise":
+            return self.handle_optimise()
+        if self.path == "/sensitivity":
+            return self.handle_sensitivity()
+        if self.path == "/bridge-project":
+            return self.handle_bridge_project()
         if self.path not in ("/geometry", "/legacy", "/takeoff", "/import"):
             return self.send_error(404)
         try:
@@ -306,6 +335,115 @@ confirm load cases and footing geometry before comparing stresses.</p>
         except Exception as error:
             self.log_error("%r", error)
             return self.send_error(500, "This project run failed. See the console log for details.")
+        self.send_response(303)
+        self.send_header("Location", f"/runs/{run_id}")
+        self.end_headers()
+
+    def serve_conflicts(self, *, as_json: bool):
+        conflicts = conflict_register()
+        if as_json:
+            return self.respond(json.dumps(conflicts, indent=2, ensure_ascii=False), "application/json")
+        rows = "".join(
+            f"<tr><td>{escape(c['id'])}</td><td>{escape(c['location'])}</td>"
+            f"<td>{escape(c['description'])}</td><td>{escape(c['status'])}</td></tr>"
+            for c in conflicts
+        )
+        body = (
+            '<!doctype html><html lang="en"><meta charset="utf-8"><title>Engineering Conflicts</title>'
+            '<body style="font-family:sans-serif;max-width:1050px;margin:auto;padding:24px">'
+            '<h1>Engineering Conflicts</h1>'
+            '<table border="1" cellpadding="6" cellspacing="0">'
+            '<thead><tr><th>ID</th><th>Location</th><th>Description</th><th>Status</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>'
+            '<p><a href="/conflicts.json">Download JSON</a> | <a href="/">Home</a></p></body></html>'
+        )
+        self.respond(body, "text/html")
+
+    def serve_review_gate(self, *, as_md: bool):
+        gate_path = ROOT / "REVIEW-GATE.md"
+        if not gate_path.is_file():
+            return self.send_error(404)
+        content = gate_path.read_text(encoding="utf-8")
+        if as_md:
+            return self.respond(content, "text/markdown")
+        # Render as simple HTML
+        escaped = escape(content)
+        body = (
+            '<!doctype html><html lang="en"><meta charset="utf-8"><title>Review Gate</title>'
+            '<body style="font-family:monospace;max-width:900px;margin:auto;padding:24px;white-space:pre-wrap">'
+            f'{escaped}'
+            '<p><a href="/review-gate.md">Download Markdown</a> | <a href="/">Home</a></p></body></html>'
+        )
+        self.respond(body, "text/html")
+
+    def _read_json_body(self, limit: int = 65536) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= limit:
+            raise ValueError("Invalid request body size.")
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def handle_verify(self):
+        from verification import verify_trial_design
+        try:
+            payload = self._read_json_body()
+            project = BridgeProject.parse(payload)
+            result = verify_trial_design(project)
+        except (ValueError, TypeError, KeyError) as err:
+            return self.send_error(400, explain=str(err))
+        self.respond(json.dumps(result, indent=2, ensure_ascii=False, default=str), "application/json")
+
+    def handle_propose(self):
+        from proposals import propose_dimensions
+        try:
+            payload = self._read_json_body()
+            result = propose_dimensions(payload)
+        except (ValueError, TypeError, KeyError) as err:
+            return self.send_error(400, explain=str(err))
+        self.respond(json.dumps(result, indent=2, ensure_ascii=False), "application/json")
+
+    def handle_optimise(self):
+        from optimisation import optimise_span_arrangement
+        try:
+            payload = self._read_json_body(limit=131072)
+            site = payload.get("site", {})
+            constraints = payload.get("constraints", {})
+            result = optimise_span_arrangement(site, constraints)
+        except (ValueError, TypeError, KeyError) as err:
+            return self.send_error(400, explain=str(err))
+        self.respond(json.dumps(result, indent=2, ensure_ascii=False), "application/json")
+
+    def handle_sensitivity(self):
+        from sensitivity import sensitivity_matrix
+        try:
+            payload = self._read_json_body(limit=131072)
+            project_data = payload.get("project", {})
+            parameter = payload.get("parameter", "")
+            values = payload.get("values", [])
+            project = BridgeProject.parse(project_data)
+            result = sensitivity_matrix(project, parameter, values)
+        except (ValueError, TypeError, KeyError) as err:
+            return self.send_error(400, explain=str(err))
+        self.respond(json.dumps(result, indent=2, ensure_ascii=False), "application/json")
+
+    def handle_bridge_project(self):
+        try:
+            payload = self._read_json_body()
+            project = BridgeProject.parse(payload)
+            errors = project.validate()
+            if errors:
+                raise ValueError("Validation errors: " + "; ".join(errors))
+            inputs = project.to_dict()
+        except (ValueError, TypeError, KeyError) as err:
+            return self.send_error(400, explain=str(err))
+        run_id = uuid4().hex
+        folder = RUNS / run_id
+        try:
+            folder.mkdir(parents=True)
+            results = {"bridge_project": "saved", "site_name": inputs.get("site_name", "")}
+            save_run("bridge-project", inputs, results, folder, run_id)
+        except Exception as err:
+            self.log_error("%r", err)
+            return self.send_error(500)
         self.send_response(303)
         self.send_header("Location", f"/runs/{run_id}")
         self.end_headers()
