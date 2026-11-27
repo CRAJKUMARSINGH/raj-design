@@ -35,6 +35,28 @@ def cost(quantity, rate):
     return (quantity * rate).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
 
 
+def unit_rate(direct, components, title):
+    if components is None:
+        return (None if direct is None else number(direct, title, zero=True)), []
+    if direct is not None:
+        raise ValueError("Choose a direct rate or a component build-up for each line.")
+    if not isinstance(components, list) or not components:
+        raise ValueError("A rate build-up needs at least one component.")
+    result = []
+    for position, entry in enumerate(components, 1):
+        if not isinstance(entry, dict) or entry.keys() != {
+            "description", "unit", "quantity_per_unit", "unit_cost", "reference"
+        }:
+            raise ValueError(f"Rate component {position} needs description, unit, quantity_per_unit, unit_cost and reference.")
+        description = label(entry["description"], "Component description")
+        unit = label(entry["unit"], "Component unit")
+        reference = label(entry["reference"], "Component reference")
+        quantity = number(entry["quantity_per_unit"], "Component quantity")
+        price = number(entry["unit_cost"], "Component unit cost", zero=True)
+        result.append((description, unit, quantity, price, quantity * price, reference))
+    return sum((row[4] for row in result), Decimal(0)), result
+
+
 @dataclass(frozen=True)
 class VolumeLine:
     item: str
@@ -45,6 +67,7 @@ class VolumeLine:
     width_m: float
     depth_m: float
     rate_per_m3: float | None = None
+    rate_components: list | None = None
 
     def measure(self):
         item = label(self.item, "Item")
@@ -53,8 +76,8 @@ class VolumeLine:
         volume = positive_count(self.count)
         for name in ("length_m", "width_m", "depth_m"):
             volume *= number(getattr(self, name), name)
-        rate = None if self.rate_per_m3 is None else number(self.rate_per_m3, "Rate per m³", zero=True)
-        return item, description, reference, "m3", volume, rate, cost(volume, rate)
+        rate, components = unit_rate(self.rate_per_m3, self.rate_components, "Rate per m³")
+        return (item, description, reference, "m3", volume, rate, cost(volume, rate)), components
 
 
 @dataclass(frozen=True)
@@ -67,6 +90,7 @@ class BarLine:
     cut_length_mm: float
     unit_mass_kg_m: float
     rate_per_kg: float | None = None
+    rate_components: list | None = None
 
     def measure(self):
         member = label(self.member, "Member")
@@ -78,8 +102,8 @@ class BarLine:
         unit_mass = number(self.unit_mass_kg_m, "Mass per metre")
         length = cut * count / 1000
         mass = length * unit_mass
-        rate = None if self.rate_per_kg is None else number(self.rate_per_kg, "Rate per kg", zero=True)
-        return member, mark, reference, count, diameter, cut, unit_mass, length, mass, rate
+        rate, components = unit_rate(self.rate_per_kg, self.rate_components, "Rate per kg")
+        return (member, mark, reference, count, diameter, cut, unit_mass, length, mass, rate), components
 
 
 def records(payload, key, row_type):
@@ -102,8 +126,10 @@ def calculate(payload):
     currency = label(payload.get("currency"), "Currency")
     if not re.fullmatch(r"[A-Z]{3}", currency):
         raise ValueError("Use an uppercase three-letter currency code.")
-    volumes = records(payload, "volumes", VolumeLine)
-    bars = records(payload, "bars", BarLine)
+    volume_entries = records(payload, "volumes", VolumeLine)
+    bar_entries = records(payload, "bars", BarLine)
+    volumes = [row for row, _ in volume_entries]
+    bars = [row for row, _ in bar_entries]
     if not (volumes or bars):
         raise ValueError("Supply at least one measured item or bar mark.")
     if len({row[0].casefold() for row in volumes}) != len(volumes):
@@ -127,6 +153,12 @@ def calculate(payload):
         "Priced subtotal": str(subtotal) if priced else None,
         "Total": str(subtotal) if len(priced) == len(boq) else None,
     }
+    analysis = [("Volume", row[0], "", "m3", *component)
+                for row, components in volume_entries for component in components]
+    analysis.extend(("Bar", row[1], row[0], "kg", *component)
+                    for row, components in bar_entries for component in components)
+    if analysis:
+        summary["Rate analysis"] = [[str(value) for value in row] for row in analysis]
     return summary, boq, bars
 
 
@@ -154,8 +186,13 @@ def export_takeoff(out, calculated):
     write_csv(out / "bar-schedule.csv",
               ("member", "mark", "reference", "count", "diameter_mm", "cut_length_mm",
                "unit_mass_kg_m", "total_length_m", "mass_kg", "rate_per_kg"), bars)
+    write_csv(out / "rate-analysis.csv",
+              ("kind", "item", "member", "output_unit", "component", "input_unit",
+               "quantity_per_output_unit", "input_unit_cost", "cost_per_output_unit",
+               "component_reference", "currency", "rate_basis"),
+              ((*row, summary["Currency"], summary["Rate basis"]) for row in summary.get("Rate analysis", ())))
     (out / "takeoff-summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    return summary
+    return {key: value for key, value in summary.items() if key != "Rate analysis"}
 
 
 if __name__ == "__main__":
