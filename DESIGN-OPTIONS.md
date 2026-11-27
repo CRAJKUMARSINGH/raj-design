@@ -2,13 +2,25 @@
 
 Build a workspace where an engineer can branch a saved bridge design, change a defined input, and see which calculations, drawing dimensions, bar schedules and estimate lines that change affects. Each option carries its own assumptions and evidence. The existing casebook supplies precedents, the intake workbook supplies project data, and saved runs record the results.
 
+## Working SOM comparison
+
+Open **SOM flood-level options** from RAJ-DESIGN when the sample bundle is installed. To build it, run `.venv\Scripts\python.exe design_options.py output/som-hfl-options-reviewed --baseline samples/SOM-audit.json`. The same bundle can be opened directly via its `index.html`, and includes the baseline, two workbook replays, reports, elevation drawings, CSV and JSON comparisons, and copies of the archived notes. A supplied baseline JSON can retain the other supported SOM overrides. Use a new output folder for additional runs.
+
+## Working BEDACH drawing issue check
+
+Open **BEDACH drawing issue check** from the home page. Rebuild it with `.venv\Scripts\python.exe bedach_issue.py output/bedach-issue --archive "E:\BRIDGE DESIGN"` in a checkout without that output folder. The bundle contains the exact evidence bytes, hashes, worksheet and drawing references, and HTML, JSON and CSV. It flags missing or changed files and withholds comparisons that depend on them. The November 2025 GAD and BBS can be inspected alongside the January 2026 abutment sheets. The latter remain separately issued evidence pending revision confirmation.
+
+## Next addition — review and supersede an issue
+
+Add dated engineer dispositions for each discrepancy, tied to the compared file hashes. On a new dispatch, report which checks can carry forward and reopen those whose workbook, drawing or design basis changed. Start with the BEDACH support-spacing difference. Require a cited dimension axis and accepted baseline revision to close it. Verify that replacing a drawing invalidates its disposition, that the previous issue remains reproducible, and that a draft issue with missing evidence cannot display approval.
+
 ## Archive cases for the first release
 
 | Case | What the archive shows | What the feature must demonstrate |
 | --- | --- | --- |
 | BEDACH submersible workbook and drawing | The file `CHITORGARH PWD/bedach bridge/DISPATCH 21 NOV 2025/gad_bedach.pdf` identifies a skew submersible bridge across the BEDACH River. It shows HFL 442.500 m, deck RL 442.630 m, a 10,000 mm right effective span and repeated 10,800 mm bay dimensions. In the submersible stability workbook, `STABILITY CHECK FOR PIER!E5/E6/E8/E21` gives 10.00 m right effective span, 11.20 m pier spacing c/c, HFL 442.50 m and deck RL 442.63 m. | Identify the three agreements and flag the bay dimension for review. Confirm the drawing axis and revision before treating the 10.80 m and 11.20 m records as interchangeable. Show which geometry, concrete and reinforcement records depend on that spacing. |
 | BEDACH schedule issue comparison | The working and 21 November dispatch copies of `BAR BENDING SCHEDULE  BEDACH BRIDGE.xls` have different SHA-256 hashes. Parsed cell values agree across all five sheets. The pier footing schedule specifies shape dimensions, diameter and spacing in mm, cut and total lengths in m, and bar unit mass in kg/m. | Distinguish a changed file from a change in schedule quantities. Keep drawings, formulas and issue metadata available for separate review. Compare approved bar marks by element, face, direction and diameter with explicit units. |
-| Kherwara SOM flood alternatives | `KHERWARA BRIDGE/KHERWARA NOTES.txt` names a 12-span concept and lists HFL 101.5 m and 99.5 m. The registered stability workbook gives HFL 100.60 m. | Link the notes as concept evidence. Branch the verified workbook baseline into two HFL sensitivity runs using the mapped input. Display the effect on flow area, discharge, afflux, scour and elevation drawing. Preserve the original saved run and keep the note alternatives identifiable. |
+| Kherwara SOM flood alternatives | The current `KHERWARA BRIDGE/KHERWARA NOTES.txt` records HFL 101.50 m for a 12-span concept. `KHERWARA BRIDGE II/INPUT/1KHERWARA NOTES.txt` identifies the same road and chainage but records HFL 99.50 m and a 10-span concept. The registered stability workbook gives HFL 100.60 m. | Branch the workbook baseline into two HFL-only runs using the mapped input. Display flow area, discharge, afflux, scour and elevation. Maintain source-specific geometry and revision history in the evidence. |
 
 The BEDACH workbook and drawing match on project title, bridge type and three dimensions or levels. That establishes a basis for comparison. The dimension axis, governing revision and approval status still need evidence. The BBS comparison used stored cell values. Formula and drawing equivalence require their own comparisons.
 

@@ -1,14 +1,22 @@
 # RAJ-DESIGN review build
 
+[Project objective, 35-item register and parallel workstreams](PROJECT%20OBJECTIVE.MD)
+
 Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
 ## V1.0 progress
 
+The repository objective, 35-item register, parallel work and acceptance procedure are recorded in [PROJECT OBJECTIVE.MD](PROJECT%20OBJECTIVE.MD).
+
+The BEDACH drawing issue check reads eight hashed archive files and publishes four mapped workbook/drawing comparisons. In the November arrangement, 13 labelled chainages corroborate the 10.80 m support spacing against 11.20 m in the stability workbook. Effective span, HFL and deck level agree. Both BBS copies have the same stored cell values across all five sheets and different file hashes. The four January abutment PDFs remain separately issued evidence. [Issue check and revision follow-up plan](DESIGN-OPTIONS.md)
+
+The SOM flood-level comparison is now available from the home page and as a standalone bundle. It replays the 100.60 m baseline and the 99.50 m and 101.50 m archive alternatives, holding the modelled geometry fixed. This feature check verified 24 workbook values against CSV and JSON, the flood level in each PDF/SVG/DXF set, both archive note hashes, the complete ZIP and local Windows HTTP access. The existing 115-test regression run and four feature tests passed in separate runs. The comparison flags −0.03 m legacy afflux in the lower case and a flood level with afflux 0.72 m above the modelled deck in the higher case. Both cases remain under engineering review.
+
 **Implementation coverage is 100% (35 of 35 checklist items have code or working artifacts).** **V1.0 release acceptance is 0% done (0 of 7 gates) and 100% due (7 of 7 gates).** The counts in the table describe implementation coverage. The open items include engineering calculations, evidence and verification required by the acceptance criteria.
 
-| Gate | Done / due | Completed items | Open items |
+| Gate | Items with implementation / total | Implemented scope | Acceptance work still due |
 | --- | ---: | --- | --- |
-| 1. Output fidelity | 5 / 5 | Source hash verification; asset-preserving XLSX replay; indexed worksheet-derived reports; print_parity_check with OOXML metadata comparison (Item 18); full annexure register across all 18 sections (Item 19) | Independent engineering review of parity results |
+| 1. Output fidelity | 5 / 5 | Source hashes, asset-preserving XLSX replay, indexed worksheet reports, SOM reference-page crosswalk and annexure register | Verify remaining layout and cell differences and obtain the missing engineering annexures |
 | 2. Computational fidelity | 5 / 5 | Raw formula/layout inventory; workbook comparison audits; computational replay with documented reconstructions; IRC live-load functions M06/M07 with impact factors (Item 20); 8-conflict engineering register (Item 21) | Independent validation of recovered inputs and engineering conflicts |
 | 3. Central inputs | 4 / 4 | JSON and SQLite storage; SOM override propagation; BridgeProject dataclass with all structural fields, validate(), save/load, to_legacy_overrides() (Item 22); sensitivity_matrix for 8 parameters (Item 23) | Independent engineering review of bindings |
 | 4. Engineering modules | 6 / 6 | SOM hydraulic checks; foundation and cap arithmetic; pier_stability_check biaxial (Item 24); skew_load_distribution and skew_reinforcement_note (Item 25); seismic zone factor and base shear (Item 26); pier_minimum_steel, pier_lateral_ties, bar_schedule_line, anchorage_capacity_check (Item 27) | Validated loads and combinations; complete IRC/IS review |
@@ -18,9 +26,17 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ### Work completed in this update (Items 18–35)
 
-**Item 18 — print_parity.py**: `print_parity_check(source, pdf)` reads OOXML print-area metadata, counts page-breaks and estimated pages, extracts numeric cell values, checks PDF text coverage (≥70%) and line-length heuristic for column clipping. `record_parity_in_audit()` writes results under `audit.json["print_parity"]`.
+- The intake now publishes `survey-review.json` from uploaded measurements. It calculates wetted width, area and perimeter by intersecting each measured segment with the submitted HFL. Sections ending below HFL show measured partial values and withhold the hydraulic radius. Longitudinal surveys report signed segment and end-to-end grades. Hydraulic slope selection and structural bindings are open. [USGS cross-section method reference](https://pubs.usgs.gov/publication/wri854335)
+- BridgeProject now rejects inconsistent alignment and malformed numeric inputs before its trial checks. The SOM override conversion follows the workbook's `G17 = E17 × 10` convention and distinguishes explicit zero rock embedment from an unset value. The sensitivity matrix identifies fixed discharge and withholds roughness, SBC and embedment results until their governing dependencies are available.
+- A saved intake can generate a schematic DXF/SVG plan and elevation after the user supplies trial dimensions. The run binds HFL, deck width and confirmed alignment from the stored workbook and exports the provenance with the drawings.
+- Windows regression check passed all 131 tests in 44.249 seconds. The local HTTP check exercised survey export, withholding geometry for a missing skew angle, and generation of a saved-intake DXF with its input provenance.
 
-**Item 19 — annexures.py**: `AnnexureStatus` dataclass and `annexure_register()` covering all 18 SOM report sections with 34 entries spanning geotechnical, drawing, standard and calculation types. Status values: verified/reference_only/missing.
+- Chittorgarh BEDACH now has separate high-level and submersible versions of the four-sheet intake. Each supplies 35 verified-source historical rates from the matching archive workbook. The estimate cites Rajasthan PWD BSR Road 2022 and supplies no verified effective date. The importer retains these references and selects dated revisions only. The deck width comes from the deck-slab preamble, and the 11.20/10.80 m span records remain visible. Survey, datum, abutment selection and skew angle still require project evidence.
+- The Windows suite passed all 120 tests. The BEDACH tests check both schedules against their source values, exclude undated rows from price selection and verify pricing from a deliberately dated test row. Excel opened both generated workbooks for visual checks.
+
+**Item 18 — SOM output fidelity.** The baseline and 101.000 m HFL replay each contain 105 landscape A4 pages. Their audits locate all 25 worksheet headings in report order and map all 76 physical pages of the original print to a worksheet or exhibit. The rebuilt workbook retains its non-worksheet OOXML assets and all eight archived SOM attachments match their original bytes. The renderer now preserves source superscript and subscript runs. The afflux page was visually checked against the original. Full visual and cell-level parity remain open.
+
+**Item 19 — SOM annexures.** The generated audit registers sources under the original 18 index sections, including the geotechnical investigation in section 10. It lists the actual archive drawings and source worksheet titles and flags separate detail sheets and investigation records that are still due. The SIRVAL span conflict remains in the SIRVAL audit.
 
 **Item 20 — IRC live loads in design.py**: `irc_class_a_reaction()`, `irc_class_aa_tracked_reaction()`, `irc_70r_wheeled_reaction()`, `governing_ll_reaction()`, `load_combination()` with IRC:6-2017 cases I–V. All marked with source citations and "Assumed — requires engineering confirmation."
 
@@ -38,7 +54,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 **Item 27 — reinforcement.py and anchorage.py extensions**: `pier_minimum_steel()` (IRC:21-1987 Cl. 306.2), `pier_lateral_ties()` (Cl. 306.3), `bar_schedule_line()` (IS 2502), `generate_bar_schedule()` (preliminary); `anchorage_capacity_check()` with archived coefficient 0.785.
 
-**Item 28 — verification.py**: `verify_trial_design(project)` runs 6 checks: geometry clear span, deck-above-HFL, Lacey scour, governing LL reaction, footing bearing (approximate), seismic base shear. `POST /verify` route added.
+**Item 28 — verification.py**: `verify_trial_design(project)` screens geometry and reports preliminary deck level, scour, live load and seismic arithmetic. The result withholds footing bearing without a verified load and geometry basis and marks skew structural checks as open where applicable. An incomplete result cannot return an overall pass. `POST /verify` exposes the results.
 
 **Item 29 — proposals.py**: `propose_dimensions(site)` using Lacey regime width, 0.4 m span increments, freeboard rules, pier width formula. `POST /propose` route added.
 
@@ -50,7 +66,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 **Item 33 — drawings.py extensions**: `pier_section()`, `abutment_section()`, `pier_cap_detail()` — each writes DXF (ezdxf, units.M) and SVG with annotation layer, title block and NOT FOR CONSTRUCTION label. ARTIFACTS list in app.py updated.
 
-**Item 34 — test_e2e.py**: `test_som_full_verification_case` and `test_sirval_full_verification_case` both pass in under 30 seconds. Checks geometry, proposals, deck concrete, bar schedule, DXF validity.
+**Item 34 — workbook trial workflow.** The SOM and SIRVAL tests now read the archived geometry used by the drawing exporter, check trial verification and compare the deck volume from both geometry and quantities. SOM uses 8.80 m c/c and 665.28 m³. SIRVAL uses the 11.20 m workbook case and 564.48 m³. Both tests parse the exported DXF files and retain the preliminary engineering review status.
 
 **Item 35 — REVIEW-GATE.md**: 8-conflict table, PE/IRC review criteria, specific cell list, disclaimer, 20-item checklist. `GET /review-gate` (HTML) and `GET /review-gate.md` (text/markdown) routes added.
 

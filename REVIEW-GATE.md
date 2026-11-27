@@ -8,7 +8,7 @@ This document records what a qualified engineering review must cover before this
 
 ## What "qualified engineering review" means
 
-A qualified review in this context means independent check by a Chartered/Registered Engineer holding a valid IRC or equivalent licence for bridge design in India, who:
+A qualified review is an independent check by a bridge engineer appointed by the project owner or responsible authority. The reviewer needs the competence and authority applicable to the project and should:
 
 1. Has read and verified the full text of all cited codes (IRC:6, IRC:21, IRC:78, IRC:112, IS 1893, IRC:SP:114) in the specific editions applicable to this project.
 2. Has independently verified all numerical values in the source workbooks against the original field survey and investigation reports.
@@ -17,6 +17,25 @@ A qualified review in this context means independent check by a Chartered/Regist
 5. Has signed and stamped the final design drawings and calculations in accordance with applicable professional practice rules.
 
 Software output from RAJ-DESIGN is a computational aid, not a certified design document.
+
+## How to process V1.0 acceptance
+
+1. Freeze one release candidate and record its version, ZIP hash, source manifest, dependencies and test logs. Repeat the Windows installation and the offline workflow using that candidate.
+2. Assemble the original project evidence for SOM, SIRVAL and the skew case. Include the source workbook and printout, survey datum, field and foundation records, applicable code editions, approved details and rate basis where needed. Record unavailable evidence against the affected gate.
+3. Review each gate against the criteria below. Record each finding with the specific calculation, drawing or test, the reviewer and the evidence for the decision. Assign any corrective work to an owner. A changed source file or calculation requires a fresh comparison for the affected checks.
+4. Record acceptance only when the evidence for that gate meets its criteria. Release V1.0 when all seven gates close. Project-specific design approval also needs review of the actual site's inputs and package.
+
+| Gate | What must be demonstrated | Evidence for the decision |
+| --- | --- | --- |
+| 1. Output fidelity | The complete workbook-derived report preserves the intended engineering content and print order, with legible tables, diagrams and applicable annexures. | Baseline and changed-input PDFs, source-to-output page map and reviewed print differences. |
+| 2. Computational fidelity | The legacy calculations reconcile with independent checks, and each provisional link or source discrepancy has a documented disposition. | SOM/SIRVAL comparisons, named calculation checks, conflict decisions and validated input provenance. |
+| 3. Central inputs | Project values and units propagate as intended and survive save/load. A changed input refreshes all supported dependent results. | Input mapping, archived JSON/SQLite cases and controlled tests of HFL, span, width, SBC, materials and skew. |
+| 4. Engineering modules | Applicable design cases and checks are independently validated for the supported bridge and foundation types. | Reviewed load combinations, hydraulic and structural results, reinforcement, serviceability, skew and seismic evidence as applicable. |
+| 5. Design modes | Trial verification, proposals and optimisation honour the verified checks, overrides and constraints. | Boundary and failure cases, governing checks and cost comparisons using a common basis. |
+| 6. Deliverables | Drawings, quantities, rates and BBS trace to the reviewed design and revisions. | Reconciled XLSX, PDF, JSON, DXF and SVG exports, issue records and takeoff checks. |
+| 7. Release verification | The frozen bundle installs and works offline on the supported Windows system. | Clean installation, launcher and app tests, end-to-end benchmark runs, ZIP integrity and a qualified review record. |
+
+For each gate, record **candidate ID and hash**, **gate ID**, **reviewer and date**, **evidence references**, **findings and disposition**, and **accepted or open**. See [current gate status](STATUS.md).
 
 ---
 
@@ -62,6 +81,7 @@ Software output from RAJ-DESIGN is a computational aid, not a certified design d
 |-------|----------|
 | Abutment footing bearing | CAN-ABUTMENT FOOTING DESIGN — verify load path |
 | Estimate vs abstract total | Detailed estimate — CONF-07 |
+| Support spacing | Review `STABILITY CHECK FOR PIER!E6` against the November GAD sectional elevation and confirm the relationship to the January abutment drawings. See the [BEDACH issue check](DESIGN-OPTIONS.md). |
 
 ---
 

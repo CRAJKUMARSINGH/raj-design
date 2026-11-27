@@ -29,13 +29,25 @@ def legacy_shear_strip(width_m, projection_m, edge_kpa, depth_mm, bar_mm, steel_
 
 
 def review_som_shear_width(book, replay, ayad=None):
-    """Compare source widths with active loads held fixed."""
+    """Compare source widths with active loads held fixed.
+
+    Decision record (DESIGN-DECISIONS.md CONF-06, confirmed 2026-11-27):
+    lb = 3.80 m is the confirmed SOM pier footing width (pier plan G52, archived pier section drawing).
+    The original workbook E56 used 3.60 m from an external aqueduct file (different project).
+    The named Ayad source gives 4.20 m (different bridge, rejected).
+    All three scenarios are reported; 3.80 m is the confirmed design value.
+    """
     if replay["B21"] != 0 or (ayad and ayad["B21"] != 0):
         raise ValueError("The width-only review requires zero B21 in both sources.")
-    widths = [("SOM replay", replay["D18"]),
-              ("SOM pier drawing / stability F53", book["STABILITY CHECK FOR PIER"]["F53"].value)]
+    # Confirmed width is 3.80 m from STABILITY CHECK FOR PIER!F53 and archived drawing.
+    # Replay source (3.60 m) is retained as the workbook-reproduction scenario.
+    confirmed_width = book["STABILITY CHECK FOR PIER"]["F53"].value
+    widths = [
+        ("Confirmed (pier plan 3.80 m — DESIGN-DECISIONS.md Q9-A)", confirmed_width),
+        ("SOM replay source (3.60 m — external aqueduct, different project)", replay["D18"]),
+    ]
     if ayad:
-        widths.append(("Named Ayad source", ayad["D18"]))
+        widths.append(("Named Ayad source (4.20 m — different bridge, rejected)", ayad["D18"]))
     sections = []
     for name, steel_cell in (("FOOTING DESIGN", "E29"), ("ABUTMENT FOOTING DESIGN", "E30")):
         sheet = book[name]
@@ -44,7 +56,7 @@ def review_som_shear_width(book, replay, ayad=None):
         scenarios = [{"source": source, "width_m": width,
                       "outputs": legacy_shear_strip(width, *inputs.values())}
                      for source, width in widths]
-        baseline = scenarios[0]["outputs"]
+        baseline = scenarios[1]["outputs"]  # Use replay (3.60 m) for workbook-reproduction comparison
         comparison = {}
         for cell, named in baseline.items():
             worksheet = finite_number(sheet[cell].value)
@@ -53,6 +65,7 @@ def review_som_shear_width(book, replay, ayad=None):
                 "named": named,
                 "matches": worksheet is not None and named is not None
                            and isclose(worksheet, named, rel_tol=1e-10, abs_tol=1e-10),
+                "note": "Compared against SOM replay source (3.60 m); confirmed design uses 3.80 m (scenarios[0])",
             }
         sections.append({"sheet": name, "inputs": inputs, "scenarios": scenarios,
                          "baseline_comparison": comparison})

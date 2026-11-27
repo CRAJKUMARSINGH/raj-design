@@ -18,16 +18,10 @@ def _mean_scour(discharge_m3s: float, net_waterway_m: float, silt_factor: float 
     return 1.34 * (q_per_m ** 2 / silt_factor) ** (1 / 3)
 
 
-def propose_dimensions(site: dict) -> dict:
-    """
-    Propose trial bridge dimensions from site parameters.
-
-    Required site keys: hfl_m, bed_level_m, discharge_m3s, road_width_m, bridge_type.
-    Optional: silt_factor (default 1.0), afflux_m (default 0).
-
-    Returns {proposals, basis, review_required}.
-    Not certified for construction use.
-    """
+def screening_site(site):
+    """Read the site fields shared by preliminary span screens."""
+    if not isinstance(site, dict):
+        raise ValueError("Site must be a JSON object.")
     required_keys = {"hfl_m", "bed_level_m", "discharge_m3s", "road_width_m", "bridge_type"}
     missing = required_keys - set(site.keys())
     if missing:
@@ -46,9 +40,18 @@ def propose_dimensions(site: dict) -> dict:
         raise ValueError("discharge_m3s must be positive.")
     if rw <= 0:
         raise ValueError("road_width_m must be positive.")
+    if silt_f <= 0:
+        raise ValueError("silt_factor must be positive.")
+    if bed_m >= hfl_m:
+        raise ValueError("bed_level_m must be below hfl_m.")
     if bridge_type not in ("high_level", "submersible"):
         raise ValueError("bridge_type must be 'high_level' or 'submersible'.")
+    return hfl_m, bed_m, q, rw, bridge_type, silt_f, afflux
 
+
+def propose_dimensions(site: dict) -> dict:
+    """Propose trial bridge dimensions using the shared preliminary site inputs."""
+    hfl_m, bed_m, q, rw, bridge_type, silt_f, afflux = screening_site(site)
     proposals = {}
     basis = {}
     review_required = []

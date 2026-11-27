@@ -2,6 +2,10 @@
 
 RAJ-DESIGN is an offline Windows bridge design review application. It recalculates the supplied SOM, SIRVAL and BEDACH workbook formulas, produces workbook-derived reports, and generates preliminary plan and elevation drawings. The current build is for engineering review. The V1.0 gate is open in [STATUS.md](STATUS.md).
 
+[Project objective and acceptance register](PROJECT%20OBJECTIVE.MD)
+
+The [project objective and scorecard](PROJECT%20OBJECTIVE.MD) record the full scope, all 35 checklist items and the evidence required for release.
+
 ## Install and open on Windows
 
 Use Windows x64 with Python 3.12 for the verified dependency set. Python 3.11 can use the alternate SciPy pin in `requirements.txt`.
@@ -25,6 +29,12 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 
 Use **Bridge project intake** to download the four-sheet Excel template and upload the filled workbook. The app saves the original XLSX, exports normalized project JSON and flags unanswered design questions. The sheets record the bridge type and alignment, survey datum and levels, abutment type, deck width and unit-rate history. Keep the HFL and both surveys on the same datum. Enter a distinct section or profile ID for each line and list offsets or chainages in increasing order.
 
+After upload, **Survey geometry and longitudinal grades JSON** shows wetted width, area and wetted perimeter at the supplied HFL and the signed grade between each pair of longitudinal stations. The review flags cross-section endpoints below HFL and withholds hydraulic radius when the survey does not cover the full wetted section. An adopted hydraulic slope, design discharge and verified structural bindings still require project evidence.
+
+Use **Schematic geometry from intake** after confirming alignment and entering any skew angle. The saved intake provides the deck width, HFL and alignment. Enter the trial span count, spacing, pier width, deck thickness and deck level to download the scheme in DXF and SVG. The linked run records the intake ID and the trial dimensions. The schematic supports skew angles below 60° in magnitude. Governing clearances and structural checks require separate verification.
+
+The **Chittorgarh BEDACH** intake links provide separate high-level and submersible seeds. Each has 35 rates transcribed from its archived estimate, with source cells and any unit conversion in the rate source column. Where the two source records differ, such as pier spacing, both values are preserved for review. Complete the missing survey, datum and abutment inputs. These BSR Road 2022 rates have no verified effective date in the workbook. Enter the approved dated rate revisions and estimate date when you want the schedule to price measured quantities.
+
 For a price revision, add a new row with the same item code and unit and a new effective date. The active rate is the latest one on or before the estimate date. Select the saved intake in **Measured BOQ and bar bending schedule** and put its item code in `rate_item` on the measured line. Use `m3` for concrete volumes and `kg` for bars. Each priced run records the rate, source and date. New-project formula bindings for alignment, surveys, deck width and abutment type still require verification.
 
 **Legacy workbook verification** offers SOM submersible, SIRVAL high-level, BEDACH high-level skew and BEDACH submersible skew. Blank numeric fields retain source values. SOM supports HFL (m), Manning roughness, legacy scour silt factor, SBC in the workbook's t/m² convention, and rock embedment (m). The original workbook converts the SBC by a factor of 10 for the linked kN/m² checks. SIRVAL and BEDACH use archived source inputs.
@@ -46,6 +56,10 @@ The SOM footing width comparison holds the active worksheet loads fixed and chec
 The SOM report includes eight archived drawing and survey annexures and embeds their original PDFs. Use the PDF outline to find the river and road profiles and the archived arrangement, pier, slab anchorage and abutment drawings. The arrangement pages show current worksheet levels alongside archival drawing labels.
 
 **Design casebook** shows archived geometry and footing values for SOM, SIRVAL and both BEDACH variants. Each value includes its worksheet cell and unit cell. The view verifies the workbook hash, project title, row label and units. Download JSON from the casebook page for the original precision and source details. [Casebook development plan](CASEBOOK.md)
+
+**SOM flood-level options** compares the workbook baseline with two HFL-only variants drawn from archived Kherwara notes. The comparison links the workbook cells, elevation drawings, PDF reports and review findings. [Build and review the comparison](DESIGN-OPTIONS.md)
+
+**BEDACH drawing issue check** compares the archived submersible workbook, arrangement drawing and bar schedule copies. It flags the support-spacing difference and retains the January abutment sheets with their archive issue provenance. [Build and review the evidence bundle](DESIGN-OPTIONS.md)
 
 **BEDACH review** opens the source-specific abutment, cantilever and return-wall worksheets and their available stress diagrams and reinforcement details. The report includes the technical report, cost abstract, general abstract and bridge measurements. The estimate audit computes each available amount from the archived quantity and rate. Section 8 gives the archived footing pressure alongside a separate longitudinal eccentricity screen. Section 19 shows the cost reconciliation and the archived rate basis. The measurement audit checks rectangular volume rows against the archived quantities.
 

@@ -34,24 +34,38 @@ def verify():
 def check_intake(client, request):
     status, _, content = request("GET", "/intake-template.xlsx")
     assert status == 200 and content.startswith(b"PK")
+    for case in ("bedach-high", "bedach-submersible"):
+        status, _, content = request("GET", f"/intake-seed/{case}.xlsx")
+        assert status == 200 and content.startswith(b"PK")
+    def upload(workbook):
+        boundary = b"raj-intake-test-boundary"
+        body = (b"--" + boundary + b'\r\nContent-Disposition: form-data; name="workbook"; '
+                b'filename="intake.xlsx"\r\nContent-Type: application/octet-stream\r\n\r\n'
+                + workbook + b"\r\n--" + boundary + b"--\r\n")
+        client.request("POST", "/intake", body, {
+            "Content-Type": "multipart/form-data; boundary=" + boundary.decode("ascii"),
+        })
+        response = client.getresponse()
+        route = response.getheader("Location")
+        message = response.read()
+        assert response.status == 303, message.decode("utf-8", errors="replace")
+        return route
+
     workbook = packed(filled_template())
-    boundary = b"raj-intake-test-boundary"
-    body = (b"--" + boundary + b'\r\nContent-Disposition: form-data; name="workbook"; '
-            b'filename="intake.xlsx"\r\nContent-Type: application/octet-stream\r\n\r\n'
-            + workbook + b"\r\n--" + boundary + b"--\r\n")
-    client.request("POST", "/intake", body, {
-        "Content-Type": "multipart/form-data; boundary=" + boundary.decode("ascii"),
-    })
-    response = client.getresponse()
-    route = response.getheader("Location")
-    assert response.status == 303, response.read().decode("utf-8", errors="replace")
-    response.read()
+    route = upload(workbook)
     status, _, page = request("GET", route)
     assert status == 200 and b"Design readiness" in page and b"skew angle" in page
     status, _, saved = request("GET", route + "/project-intake.xlsx")
     assert status == 200 and saved == workbook
     status, _, saved = request("GET", route + "/project.json")
     assert status == 200 and json.loads(saved)["effective_rates"][0]["unit_rate"] == 90
+    status, _, saved = request("GET", route + "/survey-review.json")
+    assert status == 200
+    survey = json.loads(saved)
+    assert survey["cross_sections"]["River"]["surveyed_flow_area_m2"] == 22.0
+    assert survey["cross_sections"]["River"]["status"] == "survey_truncated"
+    assert survey["cross_sections"]["River"]["hydraulic_radius_m"] is None
+    assert survey["longitudinal_profiles"]["River"]["end_to_end_grade_percent"] == -6.25
     takeoff = {"project": "Test bridge", "currency": "INR", "volumes": [
         {"item": "X", "description": "Concrete", "reference": "D1", "count": 1,
          "length_m": 2, "width_m": 2, "depth_m": 1, "rate_item": "C01"}
@@ -62,6 +76,28 @@ def check_intake(client, request):
     assert status == 303
     status, _, summary = request("GET", destination + "/takeoff-summary.json")
     assert status == 200 and json.loads(summary)["Total"] == "360.00"
+
+    trial = {"n": 3, "span": 11, "pier": 1.2, "thickness": 0.75, "deck": 102}
+    status, _, _ = request("POST", "/geometry", {**trial, "intake_run": route.rsplit("/", 1)[1]})
+    assert status == 400
+    workbook = filled_template()
+    workbook["Project"]["B11"] = 20
+    route = upload(packed(workbook))
+    intake_id = route.rsplit("/", 1)[1]
+    status, _, page = request("GET", route)
+    assert status == 200 and b"Schematic geometry from intake" in page
+    status, destination, _ = request("POST", "/geometry", {
+        **trial, "intake_run": intake_id, "width": 999, "hfl": 999, "skew": 0,
+    })
+    assert status == 303
+    status, _, saved = request("GET", destination + "/project.json")
+    assert status == 200
+    schematic = json.loads(saved)
+    assert (schematic["width"], schematic["hfl"], schematic["skew"]) == (8.4, 100.5, 20)
+    status, _, saved = request("GET", destination + "/intake-geometry.json")
+    assert status == 200 and json.loads(saved)["intake_run"] == intake_id
+    status, _, drawing = request("GET", destination + "/elevation.dxf")
+    assert status == 200 and b"AC1027" in drawing
 
 
 def check_routes(client):
@@ -75,6 +111,14 @@ def check_routes(client):
     assert status == 200 and b"SIRVAL high-level" in content and b"BEDACH high-level skew" in content
     assert b'href="/casebook"' in content
     check_intake(client, request)
+    client.request("POST", "/verify", json.dumps({"alignment": "skew", "skew_deg": 20}),
+                   {"Content-Type": "application/json"})
+    response = client.getresponse()
+    assert response.status == 200
+    verification = json.loads(response.read())
+    assert not verification["all_pass"]
+    assert any(item["name"] == "Structural effects of skew" and item["status"] == "withheld"
+               for item in verification["checks"])
     status, _, content = request("GET", "/casebook")
     assert status == 200 and b"Design casebook" in content and b"FOOTING DESIGN!E56" in content
     status, _, content = request("GET", "/casebook.json")
@@ -85,6 +129,35 @@ def check_routes(client):
     assert som["STABILITY CHECK FOR PIER!E8"]["value"] == 100.6
     stress = som["FOOTING DESIGN!E56"]
     assert stress["unit"] == "kN/m²" and stress["unit_reference"] == "FOOTING DESIGN!F56"
+
+    def post_json(path, value):
+        client.request("POST", path, json.dumps(value), {"Content-Type": "application/json"})
+        response = client.getresponse()
+        return response.status, response.getheader("Location"), response.read()
+
+    for path in ("/verify", "/propose", "/optimise", "/sensitivity", "/bridge-project"):
+        status, _, _ = post_json(path, [])
+        assert status == 400, path
+    status, _, _ = post_json("/verify", {"hfl_m": float("nan")})
+    assert status == 400
+    status, route, _ = post_json("/bridge-project", {"site_name": "Saved structural project"})
+    assert status == 303
+    status, _, content = request("GET", route)
+    assert status == 200 and b"Saved structural project" in content
+    status, _, content = request("GET", "/")
+    assert status == 200 and b"Saved structural project" in content
+
+    if (app.BEDACH_ISSUE / "index.html").is_file():
+        status, _, content = request("GET", "/bedach-issue/index.html")
+        assert status == 200 and b"Support spacing differs by 0.400 m" in content
+        status, _, content = request("GET", "/bedach-issue/issue.json")
+        issue = json.loads(content)
+        assert status == 200 and issue["status"] == "engineering_review_required"
+        assert len(issue["documents"]) == 8 and len(issue["details"]) == 4
+        status, _, content = request("GET", "/bedach-issue/evidence/arrangement.pdf")
+        assert status == 200 and content.startswith(b"%PDF")
+        status, _, _ = request("GET", "/bedach-issue/../../README.md")
+        assert status == 404
 
     geometry = json.loads(Path("samples/skew25/project.json").read_text())
     status, route, _ = request("POST", "/geometry", geometry)

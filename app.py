@@ -13,23 +13,31 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
+from bedach_issue import DOWNLOADS as BEDACH_ISSUE_DOWNLOADS
 from casebook import load_casebook
 from conflicts import conflict_register
 from drawings import export
 from integration import ROOT, audit
 from intake import apply_intake_rates, read_intake, review_questions, template_bytes
-from project import BINDINGS, CASE_LABELS, GeometryProject, LegacyProject, BridgeProject
+from survey_review import review_intake_survey
+from bedach_seed import SEED_CASES, bedach_seed_bytes
+from project import (BINDINGS, CASE_LABELS, INTAKE_TRIAL_FIELDS, BridgeProject,
+                     GeometryProject, LegacyProject, geometry_from_intake)
 from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_takeoff
 
 
 RUNS = ROOT / "output" / "projects"
 SAMPLE_RUNS = ROOT / "output" / "verified"
+SOM_OPTIONS = ROOT / "output" / "som-hfl-options-reviewed"
+BEDACH_ISSUE = ROOT / "output" / "bedach-issue"
 SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL",
                  "som-hydraulic-inputs": "SOM modified roughness and silt factor",
                  "takeoff-demo": "BOQ and BBS example"}
 ARTIFACTS = {
     "project.json": "Project JSON",
     "project-intake.xlsx": "Uploaded intake workbook",
+    "survey-review.json": "Survey geometry and longitudinal grades JSON",
+    "intake-geometry.json": "Schematic input provenance JSON",
     "plan.svg": "Plan SVG",
     "plan.dxf": "Plan DXF",
     "elevation.svg": "Elevation SVG",
@@ -178,11 +186,22 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/intake-template.xlsx":
             return self.send_download("project-intake.xlsx", template_bytes())
+        case = path.removeprefix("/intake-seed/").removesuffix(".xlsx")
+        if path == f"/intake-seed/{case}.xlsx" and case in SEED_CASES:
+            try:
+                return self.send_download(f"{case}-intake.xlsx", bedach_seed_bytes(case))
+            except (OSError, KeyError, ValueError) as error:
+                return self.send_error(409, explain=str(error))
         if path == "/":
             self.page()
             return
         if path in ("/casebook", "/casebook.json"):
             return self.casebook(as_json=path.endswith(".json"))
+        if path.startswith("/som-options/"):
+            return self.som_options(path.removeprefix("/som-options/"))
+        if path.startswith("/bedach-issue/"):
+            relative = path.removeprefix("/bedach-issue/")
+            return self.review_bundle_file(BEDACH_ISSUE, relative, relative in BEDACH_ISSUE_DOWNLOADS)
         if path in ("/conflicts", "/conflicts.json"):
             return self.serve_conflicts(as_json=path.endswith(".json"))
         if path in ("/review-gate", "/review-gate.md"):
@@ -212,6 +231,21 @@ class Handler(BaseHTTPRequestHandler):
             if collection == "samples" and key in SAMPLE_LABELS and artifact:
                 return self.download(SAMPLE_RUNS / key, artifact[0])
         self.send_error(404)
+
+    def som_options(self, relative):
+        parts = relative.split("/")
+        comparison = relative in {"comparison.csv", "comparison.json"}
+        run_file = (len(parts) == 2 and parts[0] in {"baseline", "lower", "higher"}
+                    and parts[1] in ARTIFACTS)
+        archived_note = relative in {"evidence/kherwara-10-span.txt", "evidence/kherwara-12-span.txt"}
+        return self.review_bundle_file(SOM_OPTIONS, relative, comparison or run_file or archived_note)
+
+    def review_bundle_file(self, folder, relative, downloadable):
+        if relative == "index.html" and (folder / relative).is_file():
+            return self.respond((folder / relative).read_text(encoding="utf-8"), "text/html")
+        if downloadable and (file := folder / relative).is_file():
+            return self.send_download(file.name, file.read_bytes())
+        return self.send_error(404)
 
     def casebook(self, *, as_json):
         try:
@@ -310,8 +344,26 @@ confirm load cases and footing geometry before comparing stresses.</p>
                     inputs = apply_intake_rates(inputs, json.loads(record[0]))
                 takeoff = calculate_takeoff(inputs)
             elif kind == "geometry":
-                inputs = {name: float(data[name][0]) for name in GEOMETRY_LABELS}
-                project = GeometryProject(**inputs)
+                intake_id = data.get("intake_run", [""])[0]
+                provenance = None
+                if intake_id:
+                    with closing(database()) as db:
+                        record = db.execute("SELECT inputs FROM project_runs WHERE id=? AND kind='intake'",
+                                            (intake_id,)).fetchone()
+                    if not record:
+                        raise ValueError("Choose a saved intake for schematic geometry.")
+                    intake = json.loads(record[0])
+                    trial = {name: float(data[name][0]) for name in INTAKE_TRIAL_FIELDS}
+                    project = geometry_from_intake(intake, trial)
+                    provenance = {
+                        "intake_run": intake_id,
+                        "project_name": intake["project"]["name"],
+                        "bridge_type": intake["project"]["bridge_type"],
+                        "intake_fields": {"width": "deck_width_m", "hfl": "hfl_m", "skew": "alignment/skew_deg"},
+                        "trial_inputs": trial,
+                    }
+                else:
+                    project = GeometryProject(**{name: float(data[name][0]) for name in GEOMETRY_LABELS})
                 inputs = asdict(project)
                 results = project.results()
             else:
@@ -326,7 +378,11 @@ confirm load cases and footing geometry before comparing stresses.</p>
         folder = RUNS / run_id
         try:
             if kind == "geometry":
-                export(inputs, folder)
+                export(inputs, folder, basis="Intake schematic" if provenance else "")
+                if provenance:
+                    results["Intake project"] = provenance["project_name"]
+                    (folder / "intake-geometry.json").write_text(
+                        json.dumps(provenance, indent=2, allow_nan=False), encoding="utf-8")
             elif kind == "takeoff":
                 results = export_takeoff(folder, takeoff)
             else:
@@ -380,26 +436,35 @@ confirm load cases and footing geometry before comparing stresses.</p>
         length = int(self.headers.get("Content-Length", "0"))
         if not 0 < length <= limit:
             raise ValueError("Invalid request body size.")
-        return json.loads(self.rfile.read(length).decode("utf-8"))
+        payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Send a JSON object.")
+        json.dumps(payload, allow_nan=False)
+        return payload
 
     def handle_verify(self):
         from verification import verify_trial_design
         try:
             payload = self._read_json_body()
             project = BridgeProject.parse(payload)
+            errors = project.validate()
+            if errors:
+                raise ValueError(" ".join(errors))
             result = verify_trial_design(project)
-        except (ValueError, TypeError, KeyError) as err:
+            response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
+        except (ValueError, TypeError, KeyError, ArithmeticError) as err:
             return self.send_error(400, explain=str(err))
-        self.respond(json.dumps(result, indent=2, ensure_ascii=False, default=str), "application/json")
+        self.respond(response, "application/json")
 
     def handle_propose(self):
         from proposals import propose_dimensions
         try:
             payload = self._read_json_body()
             result = propose_dimensions(payload)
-        except (ValueError, TypeError, KeyError) as err:
+            response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
+        except (ValueError, TypeError, KeyError, ArithmeticError) as err:
             return self.send_error(400, explain=str(err))
-        self.respond(json.dumps(result, indent=2, ensure_ascii=False), "application/json")
+        self.respond(response, "application/json")
 
     def handle_optimise(self):
         from optimisation import optimise_span_arrangement
@@ -408,9 +473,10 @@ confirm load cases and footing geometry before comparing stresses.</p>
             site = payload.get("site", {})
             constraints = payload.get("constraints", {})
             result = optimise_span_arrangement(site, constraints)
-        except (ValueError, TypeError, KeyError) as err:
+            response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
+        except (ValueError, TypeError, KeyError, ArithmeticError) as err:
             return self.send_error(400, explain=str(err))
-        self.respond(json.dumps(result, indent=2, ensure_ascii=False), "application/json")
+        self.respond(response, "application/json")
 
     def handle_sensitivity(self):
         from sensitivity import sensitivity_matrix
@@ -463,22 +529,28 @@ confirm load cases and footing geometry before comparing stresses.</p>
             payload = parts[0].get_payload(decode=True)
             inputs = read_intake(payload)
             project = inputs["project"]
+            survey = review_intake_survey(inputs)
+            survey_json = json.dumps(survey, indent=2, allow_nan=False)
             results = {
                 "Project": project["name"], "Bridge type": project["bridge_type"],
                 "Alignment": project["alignment"] or "Awaiting confirmation",
                 "Cross-sections": len(inputs["cross_sections"]),
                 "Longitudinal profiles": len(inputs["longitudinal_profiles"]),
                 "Effective rate items": len(inputs["effective_rates"]),
+                "Cross-sections ending below HFL": sum(
+                    row["status"] == "survey_truncated" for row in survey["cross_sections"].values()
+                ),
             }
             if project["estimate_date"]:
                 results["Rates as of"] = project["estimate_date"]
-        except (ValueError, TypeError, UnicodeError) as error:
+        except (ValueError, TypeError, UnicodeError, ArithmeticError) as error:
             return self.send_error(400, explain=str(error))
         run_id = uuid4().hex
         folder = RUNS / run_id
         try:
             folder.mkdir(parents=True)
             (folder / "project-intake.xlsx").write_bytes(payload)
+            (folder / "survey-review.json").write_text(survey_json, encoding="utf-8")
             save_run("intake", inputs, results, folder, run_id)
         except (OSError, sqlite3.Error) as error:
             self.log_error("%r", error)
@@ -519,12 +591,30 @@ confirm load cases and footing geometry before comparing stresses.</p>
                            f'{som_bearing_results(results)}{bedach_results(results)}')
         if kind == "intake":
             questions = review_questions(inputs)
+            if results.get("Cross-sections ending below HFL"):
+                questions.append("Can the cross-section survey be extended beyond both edges of the flood level?")
             prompts = "".join(f"<li>{escape(question)}</li>" for question in questions)
             result_html += (
                 '<section><h2>Design readiness</h2><p>Intake saved. The workbook replay uses archived project '
                 'cases. Survey, alignment and abutment inputs still need verified design bindings for new projects.</p>'
                 f'{f"<ul>{prompts}</ul>" if prompts else ""}</section>'
             )
+            source = inputs["project"]
+            if source["alignment"] and (source["alignment"] != "Skew" or source["skew_deg"] is not None):
+                trial_fields = "".join(
+                    number_input(name, GEOMETRY_LABELS[name],
+                                 source["deck_m"] if name == "deck" and source["deck_m"] is not None else "",
+                                 True)
+                    for name in INTAKE_TRIAL_FIELDS
+                )
+                result_html += (
+                    '<section><h2>Schematic geometry from intake</h2>'
+                    '<p>Deck width, HFL and alignment come from this saved intake. Enter the trial dimensions '
+                    'for a scheme drawing and nominal slab quantity.</p>'
+                    f'<form action="/geometry" method="post"><input type="hidden" name="intake_run" '
+                    f'value="{route.rsplit("/", 1)[1]}"><div class="grid">{trial_fields}</div>'
+                    '<button>Save schematic geometry</button></form></section>'
+                )
         sample_links = "".join(
             f"<h3>{label}</h3><ul>{links(SAMPLE_RUNS / key, '/samples/' + key)}</ul>"
             for key, label in SAMPLE_LABELS.items()
@@ -564,12 +654,20 @@ confirm load cases and footing geometry before comparing stresses.</p>
                 label = f"Takeoff | {project_inputs['project']}"
             elif run_kind == "intake":
                 label = f"Intake | {project_inputs['project']['name']}"
-            else:
+            elif run_kind == "bridge-project":
+                label = project_inputs.get("site_name") or "Bridge project"
+            elif run_kind == "legacy":
                 label = CASE_LABELS[project_inputs["case"]]
                 if "hfl" in project_inputs:
                     label += f" | HFL {project_inputs['hfl']:g} m"
+            else:
+                continue
             history_links.append(f'<li><a href="/runs/{run_id}">{escape(label)}</a></li>')
         takeoff_text = escape(json.dumps(inputs, indent=2)) if kind == "takeoff" else ""
+        options_link = (' · <a href="/som-options/index.html">SOM flood-level options</a>'
+                        if (SOM_OPTIONS / "index.html").is_file() else "")
+        issue_link = (' · <a href="/bedach-issue/index.html">BEDACH drawing issue check</a>'
+                      if (BEDACH_ISSUE / "index.html").is_file() else "")
         body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAJ-DESIGN</title>
@@ -588,9 +686,13 @@ li{{margin:4px 0}}
 </style>
 <header><h1>RAJ-DESIGN</h1><p>Offline bridge design review and workbook replay</p></header>
 <main>{result_html}
-<nav aria-label="Precedents"><p><a href="/casebook">Design casebook</a></p></nav>
+<nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
+ · <a href="/review-gate">Release acceptance</a></p></nav>
 <section><h2>Bridge project intake</h2>
 <p><a href="/intake-template.xlsx">Download four-sheet Excel template</a></p>
+<p>Chittorgarh BEDACH seeds with archived rates:
+<a href="/intake-seed/bedach-high.xlsx">High-level</a> ·
+<a href="/intake-seed/bedach-submersible.xlsx">Submersible</a></p>
 <form action="/intake" method="post" enctype="multipart/form-data">
 <label>Completed intake workbook<input type="file" name="workbook" accept=".xlsx" required></label>
 <p><button>Validate and save intake</button></p></form></section>

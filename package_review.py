@@ -5,6 +5,7 @@ import hashlib
 import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from bedach_seed import SEED_CASES, bedach_seed_bytes
 from verify_artifacts import verify
 
 
@@ -24,10 +25,13 @@ def build_package():
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode("utf-8").split("\0")
     tracked = {ROOT / name for name in files if name and (ROOT / name).is_file()}
     root_code = {path for path in ROOT.glob("*.py") if path.is_file()}
-    documentation = {ROOT / "CASEBOOK.md", ROOT / "DESIGN-OPTIONS.md"}
-    samples = {file for name in SAMPLE_RUNS for file in (OUTPUT / "verified" / name).glob("*")
+    documentation = {ROOT / "CASEBOOK.md", ROOT / "DESIGN-OPTIONS.md", ROOT / "PROJECT OBJECTIVE.MD"}
+    sample_folders = [*(OUTPUT / "verified" / name for name in SAMPLE_RUNS),
+                      OUTPUT / "som-hfl-options-reviewed", OUTPUT / "bedach-issue"]
+    samples = {file for folder in sample_folders for file in folder.rglob("*")
                if file.is_file()}
-    sample_inputs = set((ROOT / "samples").rglob("*.json"))
+    sample_inputs = set((ROOT / "samples").rglob("*.json")) | set(
+        (ROOT / "samples" / "som-hfl-options").glob("*.txt"))
     inventory = {file for file in (OUTPUT / "source-inventory").glob("*") if file.is_file()}
     code_junction = {
         file for file in (ROOT / "CODE-JUNCTION").iterdir()
@@ -48,6 +52,8 @@ def build_package():
         for file in sorted(tracked | root_code | documentation | sample_inputs | samples | wheels | inventory
                            | code_junction | source_checks):
             archive.write(file, Path("RAJ-DESIGN") / file.relative_to(ROOT))
+        for case in SEED_CASES:
+            archive.writestr(f"RAJ-DESIGN/samples/{case}-intake.xlsx", bedach_seed_bytes(case))
     with ZipFile(candidate) as archive:
         if archive.testzip() is not None:
             raise ValueError("Review archive integrity check failed.")

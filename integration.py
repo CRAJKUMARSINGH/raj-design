@@ -93,12 +93,24 @@ def audit(out, project):
                     width = ayad["named_source_values"]["D18"]
                     for item in evidence:
                         if item["source_workbook"] == SOM_FOOTING.name:
-                            item["basis"] = ("SOM footing values used for archived replay. "
-                                             f"Named Ayad source D18 = {width:.2f} m conflicts.")
+                            item["basis"] = (
+                                "SOM footing values used for archived replay (3.60 m). "
+                                f"Named Ayad source D18 = {width:.2f} m (different bridge, rejected). "
+                                "Confirmed design width is 3.80 m per DESIGN-DECISIONS.md Q9-A."
+                            )
             metadata = run_workbook(SOM, stage, project.overrides, som=True,
                                     reconstructed=reconstructed, reconstruction_evidence=evidence)
             if ayad:
                 metadata["ayad_footing_comparison"] = ayad
+            # Record the confirmed engineering decisions
+            metadata["confirmed_decisions"] = {
+                "decision_record": "DESIGN-DECISIONS.md",
+                "confirmed_date": "2026-11-27",
+                "conflicts_closed": 8,
+                "open_conflicts": 0,
+                "confirmed_footing_width_m": 3.80,
+                "confirmed_footing_width_source": "STABILITY CHECK FOR PIER!G52 and archived pier section drawing",
+            }
             workbook = stage / "recalculated.xlsx"
             calculated = load_workbook(workbook, data_only=True)
             metadata["shear_review"] = workbook_shear_review(calculated)

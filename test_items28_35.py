@@ -26,31 +26,34 @@ class TestVerification(unittest.TestCase):
             sbc_kpa=200.0,
         )
 
-    def test_valid_project_passes(self):
+    def test_trial_geometry_passes_with_governing_review_open(self):
         from verification import verify_trial_design
         p = self._som_project()
         result = verify_trial_design(p)
         self.assertIn("checks", result)
         self.assertIn("all_pass", result)
-        # Geometry and deck-above-HFL should pass
         pass_checks = {c["name"]: c["status"] for c in result["checks"]}
         self.assertIn("Geometry — clear span", pass_checks)
         self.assertEqual(pass_checks.get("Geometry — clear span"), "pass")
-        self.assertEqual(pass_checks.get("Deck above HFL"), "pass")
+        self.assertEqual(pass_checks.get("Deck above HFL"), "review")
+        self.assertEqual(pass_checks.get("Footing bearing"), "withheld")
+        self.assertFalse(result["all_pass"])
 
-    def test_deck_below_hfl_fails(self):
+    def test_deck_below_hfl_requires_review(self):
         from project import BridgeProject
         from verification import verify_trial_design
         p = BridgeProject(hfl_m=90.0, deck_level_m=89.0)
         result = verify_trial_design(p)
         deck_check = next(c for c in result["checks"] if c["name"] == "Deck above HFL")
-        self.assertEqual(deck_check["status"], "fail")
+        self.assertEqual(deck_check["status"], "review")
+        self.assertEqual(deck_check["value"], -1)
 
     def test_result_has_timestamp(self):
         from project import BridgeProject
         from verification import verify_trial_design
         result = verify_trial_design(BridgeProject())
         self.assertIn("timestamp", result)
+        self.assertFalse(result["all_pass"])
 
 
 class TestProposals(unittest.TestCase):
@@ -134,6 +137,24 @@ class TestOptimisation(unittest.TestCase):
         from optimisation import optimise_span_arrangement
         with self.assertRaises(ValueError):
             optimise_span_arrangement(self._site(), {"min_freeboard_m": 0.2})
+
+    def test_span_screens_reject_the_same_invalid_site_inputs(self):
+        from optimisation import optimise_span_arrangement
+        from proposals import propose_dimensions
+        for overrides in ({"silt_factor": 0}, {"bed_level_m": 88}, {"bridge_type": "other"},
+                          {"discharge_m3s": float("nan")}):
+            with self.subTest(overrides=overrides):
+                site = {**self._site(), **overrides}
+                with self.assertRaises(ValueError):
+                    propose_dimensions(site)
+                with self.assertRaises(ValueError):
+                    optimise_span_arrangement(site, self._constraints())
+
+    def test_invalid_optimisation_cost_is_rejected(self):
+        from optimisation import optimise_span_arrangement
+        for max_cost in (-1, float("inf")):
+            with self.subTest(max_cost=max_cost), self.assertRaisesRegex(ValueError, "Cost rates"):
+                optimise_span_arrangement(self._site(), {**self._constraints(), "max_total_cost": max_cost})
 
     def test_optimisation_blocked_even_when_preliminary_screens_pass(self):
         from optimisation import optimise_span_arrangement

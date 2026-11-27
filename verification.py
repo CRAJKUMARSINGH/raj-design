@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from math import isfinite, radians, cos
 
 
 def _safe(func, *args, **kwargs):
@@ -22,8 +21,7 @@ def verify_trial_design(project) -> dict:
     Returns {project_name, checks, governing_case, all_pass, timestamp}.
     Not certified for construction use.
     """
-    from design import geometry, footing, pier_stability_check, governing_ll_reaction
-    from hydraulics import manning_flow, som_scour, som_river_section
+    from design import geometry, governing_ll_reaction
     from seismic import seismic_base_shear
 
     checks = []
@@ -62,14 +60,12 @@ def verify_trial_design(project) -> dict:
     # 2. Deck-above-HFL check
     if project.hfl_m is not None and project.deck_level_m is not None:
         deck_above = project.deck_level_m - project.hfl_m
-        min_clearance = 0.15  # Assumed minimum freeboard — requires engineering confirmation
-        status = "pass" if deck_above >= min_clearance else "fail"
         checks.append({
             "name": "Deck above HFL",
-            "status": status,
-            "value": round(deck_above, 3), "limit": min_clearance, "units": "m",
+            "status": "review",
+            "value": round(deck_above, 3), "limit": None, "units": "m",
             "notes": f"Deck RL {project.deck_level_m} − HFL {project.hfl_m} = {deck_above:.3f} m. "
-                     f"Min freeboard {min_clearance} m. Assumed — requires engineering confirmation.",
+                     "Confirm the applicable flood level and clearance criterion.",
         })
     else:
         checks.append({
@@ -79,7 +75,8 @@ def verify_trial_design(project) -> dict:
         })
 
     # 3. Hydraulic checks (scour estimate)
-    if (project.discharge_m3s and project.silt_factor
+    if (project.discharge_m3s is not None and project.discharge_m3s > 0
+            and project.silt_factor is not None and project.silt_factor > 0
             and project.span_cc_m and project.n_spans and project.pier_width_m):
         n_piers = max(project.n_spans - 1, 0)
         net_w = project.n_spans * project.span_cc_m - n_piers * project.pier_width_m
@@ -88,7 +85,7 @@ def verify_trial_design(project) -> dict:
             mean_scour = 1.34 * (intensity ** 2 / project.silt_factor) ** (1 / 3)
             checks.append({
                 "name": "Mean scour depth (Lacey)",
-                "status": "pass",
+                "status": "review",
                 "value": round(mean_scour, 3), "limit": None, "units": "m",
                 "notes": f"Q/L = {intensity:.3f} m²/s, f = {project.silt_factor}. "
                          "Review against founding level.",
@@ -97,18 +94,23 @@ def verify_trial_design(project) -> dict:
                 scour_level = project.bed_level_m - mean_scour
                 checks.append({
                     "name": "Scour level vs founding level",
-                    "status": "pass" if (project.founding_level_m is None
-                                         or project.founding_level_m <= scour_level) else "review",
+                    "status": "withheld" if project.founding_level_m is None else "review",
                     "value": round(scour_level, 3),
                     "limit": project.founding_level_m,
                     "units": "m RL",
-                    "notes": "Scour level = bed level − mean scour. Founding level should be at or below.",
+                    "notes": "Mean scour level only. Confirm the founding level and governing scour case.",
                 })
+        else:
+            checks.append({
+                "name": "Hydraulic checks", "status": "withheld",
+                "value": None, "limit": None, "units": None,
+                "notes": "A positive net waterway opening is required.",
+            })
     else:
         checks.append({
             "name": "Hydraulic checks", "status": "withheld",
             "value": None, "limit": None, "units": None,
-            "notes": "discharge_m3s or silt_factor not supplied.",
+            "notes": "Positive discharge, silt factor and waterway dimensions are required.",
         })
 
     # 4. Live load reaction
@@ -123,7 +125,7 @@ def verify_trial_design(project) -> dict:
         else:
             checks.append({
                 "name": "Governing LL reaction",
-                "status": "pass",
+                "status": "review",
                 "value": round(result["governing_reaction_kn_m"], 2),
                 "limit": None, "units": "kN/m",
                 "notes": f"Governing: {result['governing_case']}. With impact.",
@@ -136,43 +138,16 @@ def verify_trial_design(project) -> dict:
         })
 
     # 5. Footing bearing check
-    if project.sbc_kpa and project.span_cc_m and project.deck_width_m:
-        # Approximate: use deck slab weight + live load as vertical
-        deck_area = project.n_spans * project.span_cc_m * project.deck_width_m
-        dl = deck_area * project.deck_thickness_m * project.unit_weight_concrete_kn_m3
-        ll_per_m = checks[3].get("value") or 100.0
-        ll = ll_per_m * project.span_cc_m
-        n_piers = max(project.n_spans - 1, 0)
-        if n_piers > 0:
-            p_per_pier = (dl + ll) / n_piers
-        else:
-            p_per_pier = dl + ll
-        # Approximate footing size
-        fw = project.pier_width_m * 1.2 + 0.6
-        fb = project.deck_width_m * 0.14 * 1.5
-        result, err = _safe(footing, p_per_pier, fw, fb, 0, 0, project.sbc_kpa)
-        if err:
-            checks.append({
-                "name": "Footing bearing (preliminary)", "status": "review",
-                "value": None, "limit": project.sbc_kpa, "units": "kN/m²",
-                "notes": err,
-            })
-        else:
-            within = result.get("within_sbc")
-            checks.append({
-                "name": "Footing bearing (preliminary)",
-                "status": "pass" if within else ("fail" if within is False else "review"),
-                "value": round(result["q_max"], 2),
-                "limit": project.sbc_kpa,
-                "units": "kN/m²",
-                "notes": f"Approximate P={p_per_pier:.1f} kN, fw={fw:.2f}m, fb={fb:.2f}m. "
-                         "Preliminary estimate — requires structural design.",
-            })
-    else:
+    checks.append({
+        "name": "Footing bearing", "status": "withheld",
+        "value": None, "limit": project.sbc_kpa, "units": "kN/m²",
+        "notes": "Supply footing dimensions, governing forces and moments, and the approved bearing basis.",
+    })
+    if project.alignment == "skew" or project.skew_deg:
         checks.append({
-            "name": "Footing bearing", "status": "withheld",
+            "name": "Structural effects of skew", "status": "withheld",
             "value": None, "limit": None, "units": None,
-            "notes": "SBC or geometry not supplied.",
+            "notes": "Supply verified skew load distribution and governing structural load cases.",
         })
 
     # 6. Seismic base shear estimate
@@ -190,7 +165,7 @@ def verify_trial_design(project) -> dict:
         else:
             checks.append({
                 "name": "Seismic base shear (preliminary)",
-                "status": "pass",
+                "status": "review",
                 "value": round(result["base_shear_vb_kn"], 1),
                 "limit": None, "units": "kN",
                 "notes": f"Zone {project.seismic_zone}, Ah={result['ah']:.4f}. "
@@ -205,7 +180,7 @@ def verify_trial_design(project) -> dict:
 
     # Determine overall result
     statuses = [c["status"] for c in checks]
-    all_pass = all(s in ("pass", "withheld") for s in statuses)
+    all_pass = bool(statuses) and all(s == "pass" for s in statuses)
     failing = [c["name"] for c in checks if c["status"] == "fail"]
     governing_case = failing[0] if failing else (
         "All pass" if all_pass else "Review required"

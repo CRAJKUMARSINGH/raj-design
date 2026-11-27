@@ -293,6 +293,13 @@ def verify_som_source_recovery(result, book):
 
 def verify_som_archive(path, audit):
     report = PdfReader(path)
+    coverage = audit["worksheet_page_coverage"]
+    assert coverage["pdf_pages"] == len(report.pages) == audit["report_pages"]
+    assert coverage["status"] == "coverage_verified"
+    assert not coverage["missing_worksheets"] and not coverage["non_landscape_a4_pages"]
+    crosswalk = audit["reference_crosswalk"]
+    assert crosswalk["reference_pages"] == 76 and not crosswalk["unmapped_pages"]
+    assert [item["physical_page"] for item in crosswalk["pages"]] == list(range(1, 77))
     reference = PdfReader(ROOT / "sources" / "Untitled.pdf")
     assert len(audit["archive_drawings"]) == len(SOM_DRAWINGS)
     assert set(report.attachments) == {drawing.filename for drawing in SOM_DRAWINGS}

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from math import sqrt
+from math import isfinite, sqrt
+
+from proposals import screening_site
 
 
 def _scour(q: float, n: int, s: float, pw: float, f: float) -> float:
@@ -26,31 +28,29 @@ def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
 
     Recommendations stay blocked until all governing design checks can run.
     """
-    required_site = {"hfl_m", "bed_level_m", "discharge_m3s", "road_width_m", "bridge_type"}
-    missing = required_site - set(site.keys())
-    if missing:
-        raise ValueError(f"Site dict missing: {', '.join(sorted(missing))}")
+    hfl, bed, q, rw, bt, silt_f, afflux = screening_site(site)
+    if not isinstance(constraints, dict):
+        raise ValueError("Constraints must be a JSON object.")
     required_c = {"min_freeboard_m", "sbc_kpa", "min_span_m", "max_span_m",
                   "rate_deck_m3", "rate_pier_each"}
     missing_c = required_c - set(constraints.keys())
     if missing_c:
         raise ValueError(f"Constraints dict missing: {', '.join(sorted(missing_c))}")
 
-    hfl = float(site["hfl_m"])
-    bed = float(site["bed_level_m"])
-    q = float(site["discharge_m3s"])
-    rw = float(site["road_width_m"])
-    bt = str(site["bridge_type"])
-    silt_f = float(site.get("silt_factor", 1.0))
-    afflux = float(site.get("afflux_m", 0.0))
-
     min_fb = float(constraints["min_freeboard_m"])
+    sbc = float(constraints["sbc_kpa"])
     min_span = float(constraints["min_span_m"])
     max_span = float(constraints["max_span_m"])
     rate_deck = float(constraints["rate_deck_m3"])
     rate_pier = float(constraints["rate_pier_each"])
-    max_cost = constraints.get("max_total_cost")
+    max_cost = float(constraints["max_total_cost"]) if constraints.get("max_total_cost") is not None else None
     deck_t = float(constraints.get("deck_thickness_m", 0.75))
+    if not all(isfinite(value) for value in (min_fb, sbc, min_span, max_span, rate_deck, rate_pier, deck_t)):
+        raise ValueError("Constraints must contain finite numbers.")
+    if not 0 < min_span <= max_span or sbc <= 0 or deck_t <= 0:
+        raise ValueError("Supply positive, ordered span bounds, bearing capacity and deck thickness.")
+    if min(rate_deck, rate_pier) < 0 or (max_cost is not None and (not isfinite(max_cost) or max_cost < 0)):
+        raise ValueError("Cost rates and the optional maximum cost must be finite and nonnegative.")
 
     # Deck level (submersible vs high level)
     if bt == "submersible":
