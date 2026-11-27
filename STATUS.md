@@ -4,7 +4,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
-**100% scaffolded (35 of 35 items implemented and tested).** Release acceptance remains **0 of 7 complete gates**. All 35 items now have working, tested implementations. Gates 1–7 require independent engineering validation, qualified review, and construction-ready sign-off before they can be declared complete. 115 unit tests pass on Windows.
+**Implementation coverage is 100% (35 of 35 checklist items have code or working artifacts).** **V1.0 release acceptance is 0% done (0 of 7 gates) and 100% due (7 of 7 gates).** The counts in the table describe implementation coverage. The open items include engineering calculations, evidence and verification required by the acceptance criteria.
 
 | Gate | Done / due | Completed items | Open items |
 | --- | ---: | --- | --- |
@@ -12,7 +12,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 | 2. Computational fidelity | 5 / 5 | Raw formula/layout inventory; workbook comparison audits; computational replay with documented reconstructions; IRC live-load functions M06/M07 with impact factors (Item 20); 8-conflict engineering register (Item 21) | Independent validation of recovered inputs and engineering conflicts |
 | 3. Central inputs | 4 / 4 | JSON and SQLite storage; SOM override propagation; BridgeProject dataclass with all structural fields, validate(), save/load, to_legacy_overrides() (Item 22); sensitivity_matrix for 8 parameters (Item 23) | Independent engineering review of bindings |
 | 4. Engineering modules | 6 / 6 | SOM hydraulic checks; foundation and cap arithmetic; pier_stability_check biaxial (Item 24); skew_load_distribution and skew_reinforcement_note (Item 25); seismic zone factor and base shear (Item 26); pier_minimum_steel, pier_lateral_ties, bar_schedule_line, anchorage_capacity_check (Item 27) | Validated loads and combinations; complete IRC/IS review |
-| 5. Design modes | 3 / 3 | verify_trial_design — 6 independent checks (Item 28); propose_dimensions — Lacey + IRC rules (Item 29); optimise_span_arrangement — cost/hydraulic search (Item 30) | Independent engineering review of all proposals |
+| 5. Design modes | 3 / 3 | Trial checks (Item 28), preliminary dimension proposals (Item 29), and preliminary span and cost comparison (Item 30) | Complete governing load, foundation, structural and hydraulic checks before ranking or recommending an optimum |
 | 6. Deliverables | 7 / 7 | Review PDFs; XLSX/JSON/DXF/SVG exports; BOQ/BBS; design_linked_quantities with substructure lines (Item 31); generate_bar_schedule prelim (Item 32); pier_section/abutment_section/pier_cap_detail DXF+SVG (Item 33) | Verified structural drawings and quantities |
 | 7. Release verification | 5 / 5 | Pinned offline Windows install; automated workflow; test matrix; end-to-end SOM and SIRVAL cases under 30s (Item 34); REVIEW-GATE.md with 8-conflict checklist and app routes (Item 35) | Independent qualified review and PE stamp |
 
@@ -42,7 +42,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 **Item 29 — proposals.py**: `propose_dimensions(site)` using Lacey regime width, 0.4 m span increments, freeboard rules, pier width formula. `POST /propose` route added.
 
-**Item 30 — optimisation.py**: `optimise_span_arrangement(site, constraints)` varies n_spans 6–20, computes cost and hydraulic checks, returns feasible list and optimal. `POST /optimise` route added.
+**Item 30 — optimisation.py**. `POST /optimise` returns unranked preliminary span candidates, their available cost and hydraulic screens, and the governing checks blocking optimisation. The response carries no feasible designs or recommended optimum.
 
 **Item 31 — design_linked_quantities in takeoff.py**: 5 BOQ lines (deck, wearing coat, piers, pier caps, abutments) from BridgeProject. Marks preliminary estimates clearly.
 
@@ -57,8 +57,8 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 **Test results**: 115 tests in 31.8 seconds. All pass. SOM integration: 2258 matches, 33 reviews, 0 unresolved.
 
 
-- Saved preliminary geometry and SOM/SIRVAL workbook runs can feed a gross deck concrete line directly into the BOQ and rate analysis. The line retains its span count, centre spacing, width, thickness and provenance. The SOM example gives 665.28 m³ from 12 × 8.8 × 8.4 × 0.75 m and leaves the amount unpriced. The scope covers gross slab concrete; detailed deductions, substructure quantities and automatic reinforcement takeoff remain open. This advances an existing deliverables item and leaves the 17-of-35 total unchanged.
-- The [design options and drawing coordination plan](DESIGN-OPTIONS.md) adds an archive-backed path from saved alternatives to coordinated calculations, drawings, bar schedules and estimates. The first cases use SOM HFL alternatives and the BEDACH workbook, dispatched GAD and two BBS copies. Planning leaves release progress at 17 of 35 items.
+- Saved preliminary geometry and SOM/SIRVAL workbook runs can feed a gross deck concrete line directly into the BOQ and rate analysis. The line retains its span count, centre spacing, width, thickness and provenance. The SOM example gives 665.28 m³ from 12 × 8.8 × 8.4 × 0.75 m and leaves the amount unpriced. Detailed deductions and verification of substructure quantities and reinforcement takeoff remain open.
+- The [design options and drawing coordination plan](DESIGN-OPTIONS.md) adds an archive-backed path from saved alternatives to coordinated calculations, drawings, bar schedules and estimates. The first cases use SOM HFL alternatives and the BEDACH workbook, dispatched GAD and two BBS copies.
 
 - The browser now imports a four-sheet project intake (Project, Cross-sections, L-section and Unit Rates), validates the entries and saves both the original workbook and normalized project JSON. Fifteen project fields cover identity, bridge type, alignment and missing design context. The app accepts the four high-level/submersible and normal/skew combinations for intake. Missing design inputs appear as targeted questions. This advances central input handling; the new-project survey, alignment, abutment and geometry calculation bindings remain open.
 - Measured takeoffs can use a saved intake rate schedule. An explicit item code selects the latest revision effective on or before the estimate date. Matching project, currency and units are required, and the chosen rates and sources are retained in the saved takeoff. Rate selection uses supplied measurements for quantities. All 43 unit tests passed, including all four intake combinations and the date-specific rate test.

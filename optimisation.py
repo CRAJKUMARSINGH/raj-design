@@ -1,8 +1,8 @@
-"""Mode C — Constrained span arrangement optimisation. Not certified for construction use."""
+"""Preliminary span and cost comparison pending complete design checks."""
 
 from __future__ import annotations
 
-from math import isfinite, sqrt
+from math import sqrt
 
 
 def _scour(q: float, n: int, s: float, pw: float, f: float) -> float:
@@ -16,7 +16,7 @@ def _scour(q: float, n: int, s: float, pw: float, f: float) -> float:
 
 def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
     """
-    Vary n_spans from 6 to 20 and evaluate cost vs hydraulic feasibility.
+    Vary n_spans from 6 to 20 and show available screening calculations.
 
     site keys: hfl_m, bed_level_m, discharge_m3s, road_width_m, bridge_type,
                silt_factor (default 1.0), afflux_m (default 0).
@@ -24,8 +24,7 @@ def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
                       rate_deck_m3, rate_pier_each,
                       max_total_cost (optional), deck_thickness_m (optional).
 
-    Returns {feasible, optimal, search_space}.
-    Not certified for construction use.
+    Recommendations stay blocked until all governing design checks can run.
     """
     required_site = {"hfl_m", "bed_level_m", "discharge_m3s", "road_width_m", "bridge_type"}
     missing = required_site - set(site.keys())
@@ -46,7 +45,6 @@ def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
     afflux = float(site.get("afflux_m", 0.0))
 
     min_fb = float(constraints["min_freeboard_m"])
-    sbc = float(constraints["sbc_kpa"])
     min_span = float(constraints["min_span_m"])
     max_span = float(constraints["max_span_m"])
     rate_deck = float(constraints["rate_deck_m3"])
@@ -61,7 +59,7 @@ def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
         deck_level = hfl + 1.5
     freeboard = deck_level - hfl
 
-    feasible = []
+    candidates = []
     for n in range(6, 21):
         regime_w = 4.8 * sqrt(q)  # Lacey  # Assumed
         span = regime_w / n
@@ -89,7 +87,7 @@ def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
             notes.append(f"Freeboard {freeboard:.3f} m < min {min_fb} m.")
         if max_cost is not None and total_cost > max_cost:
             notes.append(f"Cost {total_cost:.0f} > max {max_cost:.0f}.")
-        feasible.append({
+        candidates.append({
             "n_spans": n,
             "span_m": span_r,
             "pier_width_m": pier_w,
@@ -99,21 +97,22 @@ def optimise_span_arrangement(site: dict, constraints: dict) -> dict:
             "total_cost": round(total_cost, 2),
             "freeboard_m": round(freeboard, 3),
             "freeboard_ok": fb_ok,
-            "notes": "; ".join(notes) if notes else "Within constraints.",
+            "notes": "; ".join(notes) if notes else "Freeboard and cost screens passed.",
         })
 
-    # Filter to only those passing all mandatory constraints
-    passing = [f for f in feasible if f["freeboard_ok"]
-               and (max_cost is None or f["total_cost"] <= max_cost)]
-
-    # Optimal: minimum cost among passing solutions
-    optimal = min(passing, key=lambda x: x["total_cost"]) if passing else None
-
     return {
-        "feasible": feasible,
-        "passing": passing,
-        "optimal": optimal,
-        "search_space": len(feasible),
+        "status": "blocked",
+        "candidates": candidates,
+        "feasible": [],
+        "passing": [],
+        "optimal": None,
+        "search_space": len(candidates),
+        "blocking_checks": [
+            "Governing load combinations, including applicable skew and seismic effects",
+            "Foundation bearing, sliding and overturning under governing cases",
+            "Structural resistance, reinforcement and serviceability",
+            "Applicable hydraulic and scour criteria",
+        ],
         "disclaimer": (
             "Cost assumptions are user-supplied. Engineering quantities require verified design. "
             "Not certified for construction use. Assumed — requires engineering confirmation."

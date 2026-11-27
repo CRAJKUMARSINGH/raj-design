@@ -118,17 +118,16 @@ class TestOptimisation(unittest.TestCase):
             "rate_deck_m3": 5000.0, "rate_pier_each": 500000.0,
         }
 
-    def test_feasible_non_empty(self):
+    def test_candidates_non_empty(self):
         from optimisation import optimise_span_arrangement
         result = optimise_span_arrangement(self._site(), self._constraints())
-        self.assertIn("feasible", result)
-        self.assertGreater(len(result["feasible"]), 0)
+        self.assertGreater(len(result["candidates"]), 0)
 
     def test_som_case_included(self):
-        """Feasible solutions include the SOM 12-span case."""
+        """Preliminary candidates include the 12-span option."""
         from optimisation import optimise_span_arrangement
         result = optimise_span_arrangement(self._site(), self._constraints())
-        n_spans_found = {f["n_spans"] for f in result["feasible"]}
+        n_spans_found = {candidate["n_spans"] for candidate in result["candidates"]}
         self.assertIn(12, n_spans_found)
 
     def test_missing_constraints(self):
@@ -136,11 +135,15 @@ class TestOptimisation(unittest.TestCase):
         with self.assertRaises(ValueError):
             optimise_span_arrangement(self._site(), {"min_freeboard_m": 0.2})
 
-    def test_optimal_exists(self):
+    def test_optimisation_blocked_even_when_preliminary_screens_pass(self):
         from optimisation import optimise_span_arrangement
         result = optimise_span_arrangement(self._site(), self._constraints())
-        if result["passing"]:
-            self.assertIsNotNone(result["optimal"])
+        self.assertTrue(any(candidate["freeboard_ok"] for candidate in result["candidates"]))
+        self.assertEqual(result["status"], "blocked")
+        self.assertTrue(result["blocking_checks"])
+        self.assertEqual(result["feasible"], [])
+        self.assertEqual(result["passing"], [])
+        self.assertIsNone(result["optimal"])
 
 
 class TestDesignLinkedQuantities(unittest.TestCase):
