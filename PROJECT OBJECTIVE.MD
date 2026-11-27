@@ -29,6 +29,32 @@ The latest combined Windows unit run passed **131 tests**. The two SOM regenerat
 
 Parallel contributions are checked at their shared interfaces. The combined review corrected report-index numbering, recovered worksheet superscripts and subscripts, and replaced the synthetic SOM test geometry with archived SOM workbook geometry. Compatibility between intake, saved projects, trial modes, report, quantities and drawings remains a measured acceptance requirement.
 
+### Gate scorecard and parallel work
+
+| Gate | Coverage | Release state | Work that can advance now | Evidence needed to close |
+| --- | ---: | --- | --- | --- |
+| 1. Output fidelity | 5/5 | Open | Compare whole reports against the workbook print, including page order, active values and attachments. | Reviewed differences and the applicable approved annexures, including the SOM geotechnical record. |
+| 2. Computational fidelity | 5/5 | Open | Reconcile the 33 SOM review cells and audit the dependency changes behind the modified inputs. | Independent dispositions for the restored links, source conflicts and governing code provisions. |
+| 3. Central inputs | 4/4 | Open | Extend save, reload and input-change checks from the browser through drawings, quantities and reports. | A verified consumer map and revision tests across project types, materials and alignments. |
+| 4. Engineering modules | 6/6 | Open | Benchmark available hydraulic, bearing and reinforcement computations against the supplied references. | Independently checked governing cases for skew, seismic, foundations, serviceability and detailing. |
+| 5. Design modes | 3/3 | Open | Test trial failure paths, proposal inputs and the condition that withholds optimisation. | Validated engineering checks and cost assumptions before any optimum is issued. |
+| 6. Deliverables | 7/7 | Open | Reconcile workbook dims, PDF, drawings, nominal slab quantities and each dated rate used. | Coordinated approved drawings, measured quantities, rate analysis and BBS. |
+| 7. Release verification | 5/5 | Open | Run the Windows unit, browser and package tests against the merged build. | One frozen candidate with clean install evidence and all gate decisions recorded. |
+
+Run report comparisons, formula benchmarks, input and interface tests, and drawing and estimate checks in parallel. Use one case ID, project revision and unit convention for comparisons at shared boundaries. Join the evidence before accepting the engineering modules or ranking alternatives. Final package verification runs after the source, dependency list and generated outputs are fixed. When a change lands during verification, rerun the affected checks against the new revision.
+
+The Windows loopback run verified intake, saved geometry, BOQ, legacy report generation for SOM, SIRVAL and both BEDACH variants, and download and validation routes. The first run encountered a Windows file lock during the SIRVAL request. A sequential retry passed. The cause of that lock remains unconfirmed.
+
+## Work the due gates in parallel
+
+| Workstream | Gates served | Next output that moves acceptance | Evidence needed to close |
+| --- | --- | --- | --- |
+| Archive and publication | 1, 2, 6 | Regenerate all four canonical SOM samples with the 76-page reference crosswalk and annexure register. Carry the BEDACH spacing discrepancy into the drawing issue record. | Visual and cell-level comparison, confirmed geotechnical and detail sources, and a recorded revision decision. |
+| Inputs and engineering calculations | 2, 3, 4, 5 | Route the same confirmed project revision, units and overrides through the available design modes. Exercise each changed input and label withheld checks where a dependency is missing. | Authoritative standards and verified site records, plus independent hydraulic, load, structural and quantity benchmarks. |
+| Application integration and release | 1–7 | Run the common model/HTTP/artifact tests on the frozen Windows candidate. Reopen saved projects and compare outputs linked to the same inputs and revision. | Clean offline installation of that exact ZIP, reproducible results, and a recorded disposition for every affected gate. |
+
+Work on each row proceeds while other rows await evidence. Changes to a common input, calculation or source file trigger retests of every affected output. When reporting progress, update implementation coverage, actual verification results and release acceptance separately. A test count, report page count or newly added feature does not by itself change the release acceptance percentage.
+
 ## The 35-item register
 
 Items 01–17 follow the order of the earlier review-build checklist. Items 18–35 retain their existing identifiers. The evidence column records the current implementation and the extent of verification. The last column records the condition for acceptance. A closed gate requires every applicable due condition in its group to be addressed.
@@ -77,5 +103,11 @@ Items 01–17 follow the order of the earlier review-build checklist. Items 18�
 2. Give the reviewer the source-to-output crosswalk, unexplained differences, withheld checks and the project's input and revision records. Retest affected calculations and artifacts after each disposition.
 3. For each gate, record the candidate, evidence, reviewer, date, findings and decision. Keep gates open while their criteria remain unmet.
 4. Release V1.0 after all seven gates close. Process project-specific engineering approval separately against the actual project's evidence.
+
+For each gate, the maintainer assembles the evidence and runs the checks. The appointed reviewer records which criteria the evidence satisfies and signs off the engineering findings within their remit. Keep one decision record per gate tied to the candidate SHA-256.
+
+| Gate | Candidate commit and ZIP SHA-256 | Evidence references | Findings and disposition | Reviewer and date | Decision |
+| --- | --- | --- | --- | --- | --- |
+| 1–7, one record per gate | Record at freeze | Link to the comparison, output or test | Record corrections and retest results | Enter on review | Open until accepted |
 
 [Implementation mandate](AGENTS.md) · [Current project status](STATUS.md) · [Detailed acceptance procedure](REVIEW-GATE.md)
