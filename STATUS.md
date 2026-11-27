@@ -54,7 +54,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 **Item 35 — REVIEW-GATE.md**: 8-conflict table, PE/IRC review criteria, specific cell list, disclaimer, 20-item checklist. `GET /review-gate` (HTML) and `GET /review-gate.md` (text/markdown) routes added.
 
-**Test results**: 115 tests in 31.8 seconds. All pass. SOM integration: 2258 matches, 33 reviews, 0 unresolved.
+**Test results.** All 115 tests passed in 40.985 seconds on Windows using `.venv\Scripts\python.exe -m unittest discover`, including the optimisation guard and linked deck takeoff. The earlier SOM integration recorded 2,258 matches, 33 review items and zero unresolved formulas.
 
 
 - Saved preliminary geometry and SOM/SIRVAL workbook runs can feed a gross deck concrete line directly into the BOQ and rate analysis. The line retains its span count, centre spacing, width, thickness and provenance. The SOM example gives 665.28 m³ from 12 × 8.8 × 8.4 × 0.75 m and leaves the amount unpriced. Detailed deductions and verification of substructure quantities and reinforcement takeoff remain open.
