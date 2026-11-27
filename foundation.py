@@ -1,11 +1,62 @@
 """Uniaxial rectangular footing contact under a linear compression model."""
 
-from math import isfinite
+from math import isclose, isfinite
 
 from design import footing
 
 
 SOM_PIER_STRESS_ROWS = ((213, 222), (239, 248), (267, 276), (295, 309), (329, 343))
+
+
+def legacy_shear_strip(width_m, projection_m, edge_kpa, depth_mm, bar_mm, steel_mpa):
+    """Reproduce SOM E56:E68 for a one-metre strip and a zero B21 link."""
+    values = (width_m, projection_m, edge_kpa, depth_mm, bar_mm, steel_mpa)
+    if any(finite_number(value) is None for value in values):
+        raise ValueError("Footing shear sensitivity requires finite worksheet inputs.")
+    if min(width_m, depth_mm, bar_mm, steel_mpa) <= 0 or edge_kpa < 0:
+        raise ValueError("Footing shear sensitivity requires positive dimensions and steel stress, and nonnegative pressure.")
+    if not 0 <= projection_m <= width_m:
+        raise ValueError("The shear projection must lie inside the interpolation width.")
+    section_kpa = edge_kpa * (1 - projection_m / width_m)
+    average_kpa = (edge_kpa + section_kpa) / 2
+    shear_kn = average_kpa * projection_m
+    bar_area_mm2 = 3.14 * bar_mm ** 2 / 4  # Workbook approximation in E67.
+    return {
+        "E56": section_kpa, "E57": average_kpa, "E58": shear_kn,
+        "E60": shear_kn / depth_mm, "E67": bar_area_mm2,
+        "E68": 2 * bar_area_mm2 * steel_mpa * depth_mm / (1000 * shear_kn) if shear_kn else None,
+    }
+
+
+def review_som_shear_width(book, replay, ayad=None):
+    """Compare source widths with active loads held fixed."""
+    if replay["B21"] != 0 or (ayad and ayad["B21"] != 0):
+        raise ValueError("The width-only review requires zero B21 in both sources.")
+    widths = [("SOM replay", replay["D18"]),
+              ("SOM pier drawing / stability F53", book["STABILITY CHECK FOR PIER"]["F53"].value)]
+    if ayad:
+        widths.append(("Named Ayad source", ayad["D18"]))
+    sections = []
+    for name, steel_cell in (("FOOTING DESIGN", "E29"), ("ABUTMENT FOOTING DESIGN", "E30")):
+        sheet = book[name]
+        addresses = ("E54", "E55", "E53", "E66", steel_cell)
+        inputs = {cell: sheet[cell].value for cell in addresses}
+        scenarios = [{"source": source, "width_m": width,
+                      "outputs": legacy_shear_strip(width, *inputs.values())}
+                     for source, width in widths]
+        baseline = scenarios[0]["outputs"]
+        comparison = {}
+        for cell, named in baseline.items():
+            worksheet = finite_number(sheet[cell].value)
+            comparison[cell] = {
+                "worksheet": worksheet,
+                "named": named,
+                "matches": worksheet is not None and named is not None
+                           and isclose(worksheet, named, rel_tol=1e-10, abs_tol=1e-10),
+            }
+        sections.append({"sheet": name, "inputs": inputs, "scenarios": scenarios,
+                         "baseline_comparison": comparison})
+    return {"status": "engineering_review_required", "sections": sections}
 
 
 def review_som_bearing(book):
