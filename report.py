@@ -50,7 +50,7 @@ def build(path,out,overrides,baseline=None,*,replayed=None):
   for row in s.iter_rows():
    labels=[str(c.value).strip() for c in row if c.data_type!='f' and isinstance(c.value,str) and len(c.value.strip())>2 and not c.value.startswith('=')]
    fs=[(c,c.value if isinstance(c.value,str) else getattr(c.value,'text',None))
-       for c in row if c.data_type=='f']
+       for c in row if c.data_type=='f' or (s.title,c.coordinate) in replayed]
    fs=[(c,formula) for c,formula in fs if formula]
    if labels: context=' | '.join(dict.fromkeys(labels))
    if not fs:

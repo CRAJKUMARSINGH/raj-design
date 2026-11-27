@@ -5,14 +5,44 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from bedach import review_footings
-from foundation import review_som_bearing, uniaxial_contact
-from template_report import text_value
+from foundation import legacy_shear_strip, review_som_bearing, review_som_shear_width, uniaxial_contact
+from template_report import text_value, withheld_check_keys
 from integration import BEDACH_SOURCES, SOM
 from unresolved import linked_filenames, source_dependency, write_unresolved
 from workbook import load_source_workbook
 
 
 class FoundationTests(unittest.TestCase):
+    def test_legacy_strip_widths_and_workbook_results(self):
+        book = load_source_workbook(SOM, data_only=True)
+        review = review_som_shear_width(book, {"D18": 3.6, "B21": 0}, {"D18": 4.2, "B21": 0})
+        for section, expected in zip(review["sections"], (125.4534972207495, 157.84964761904763)):
+            self.assertTrue(all(item["matches"] for item in section["baseline_comparison"].values()))
+            baseline, drawing, ayad = section["scenarios"]
+            self.assertEqual([row["width_m"] for row in section["scenarios"]], [3.6, 3.8, 4.2])
+            self.assertAlmostEqual(ayad["outputs"]["E56"], expected, places=5)
+            self.assertGreater(ayad["outputs"]["E58"], drawing["outputs"]["E58"])
+            self.assertLess(ayad["outputs"]["E68"], baseline["outputs"]["E68"])
+        self.assertIsNone(legacy_shear_strip(3.6, 0, 100, 800, 16, 200)["E68"])
+        with self.assertRaises(ValueError):
+            legacy_shear_strip(3.6, 3.7, 100, 800, 16, 200)
+        with self.assertRaises(ValueError):
+            review_som_shear_width(book, {"D18": 3.6, "B21": 0.1})
+
+    def test_footing_shear_publication_uses_active_values(self):
+        sheet = load_source_workbook(SOM, data_only=True)["FOOTING DESIGN"]
+        archived = sheet["D65"].value
+        for demand, comparison in (
+            (.05, "Shear below worksheet limit"),
+            (.23, "Shear equals worksheet limit"),
+            (.25, "Shear exceeds worksheet limit"),
+            (-.19, "Shear sign requires review"),
+            ("#REF!", "Shear comparison withheld"),
+        ):
+            sheet["E60"] = demand
+            self.assertEqual(text_value(sheet["D65"]), comparison)
+        self.assertEqual(sheet["D65"].value, archived)
+
     def test_anchorage_publication_withholds_unresolved_verdict(self):
         sheet = load_source_workbook(SOM, data_only=True)["Deck Anchorage"]
         self.assertEqual(text_value(sheet["H16"]), sheet["H16"].value)
@@ -20,6 +50,12 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(text_value(sheet["H16"]), "Check withheld")
         sheet["H36"] = 2
         self.assertEqual(text_value(sheet["H37"]), "Archived threshold failed")
+        withheld = withheld_check_keys(["Deck Anchorage!H16", "Deck Anchorage!H37"])
+        self.assertEqual(withheld, {("Deck Anchorage", "H16"), ("Deck Anchorage", "H37")})
+        self.assertEqual(text_value(sheet["H16"], withheld),
+                         "Check withheld: reconstructed inputs require engineering review")
+        self.assertEqual(text_value(sheet["H37"], withheld),
+                         "Check withheld: reconstructed inputs require engineering review")
 
     def test_som_bearing_follows_active_capacity_and_exposes_peak_adjustment(self):
         book = load_source_workbook(SOM, data_only=True)

@@ -16,9 +16,11 @@ from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
+from archive_drawings import available_drawings, merge_archive_drawings
 from bedach import ESTIMATE_SHEETS, numeric
 from drawings import elevation, plan
 from project import CASE_LABELS, GeometryProject
+from reinforcement import SHEAR_CELLS, review_legacy_shear
 from worksheet_assets import EMU_PER_POINT, archived_sheet_images, load_assets, paint_chart, paint_shape
 
 
@@ -75,11 +77,12 @@ BOTTOM = 35
 INK = colors.HexColor("#18364b")
 RULE = colors.HexColor("#d4dfe6")
 TEAL = colors.HexColor("#156d73")
+RECONSTRUCTED_CHECK_MESSAGE = "Check withheld: reconstructed inputs require engineering review"
 
 
 class ReviewCanvas(Canvas):
     def __init__(self, path, case):
-        super().__init__(str(path), pagesize=landscape(A4))
+        super().__init__(path if isinstance(path, BytesIO) else str(path), pagesize=landscape(A4))
         self.case = case
 
 
@@ -97,8 +100,18 @@ def header(pdf, section, title):
     pdf.drawRightString(PAGE_W - MARGIN, 19, str(pdf.getPageNumber()))
 
 
-def text_value(cell):
+def withheld_check_keys(checks):
+    return {tuple(item.rsplit("!", 1)) if isinstance(item, str) else item for item in checks}
+
+
+def text_value(cell, withheld_checks=()):
+    if (cell.parent.title, cell.coordinate) in withheld_checks:
+        return RECONSTRUCTED_CHECK_MESSAGE
     value = cell.value
+    if isinstance(value, str):
+        for cells in SHEAR_CELLS.get(cell.parent.title, ()):
+            if cell.coordinate == cells[0] and "actual shear stress" in value.casefold():
+                return review_legacy_shear(cell.parent, *cells)["comparison"]
     if cell.parent.title == "Deck Anchorage" and isinstance(value, str) and "hence" in value.casefold():
         checks = {"H16": ("H15", lambda result: result < 0), "H37": ("H36", lambda result: result > 2)}
         if cell.coordinate in checks:
@@ -143,7 +156,7 @@ def sheet_size(sheet, assets):
     return last_column, last_row
 
 
-def prepare_rows(sheet, assets):
+def prepare_rows(sheet, assets, withheld_checks=()):
     columns, rows = sheet_size(sheet, assets)
     default = sheet.sheet_format.defaultColWidth or 8.43
     widths = [(default * 7 + 5) * .75] * columns
@@ -180,7 +193,7 @@ def prepare_rows(sheet, assets):
                 available = max(1, span - 4)
                 font = "Helvetica-Bold" if cell.font.bold else "Helvetica"
                 size = max(4.6, min(13, (cell.font.sz or 10) * scale))
-                value = text_value(cell)
+                value = text_value(cell, withheld_checks)
                 if cell.data_type == "s" or cell.data_type == "str":
                     lines = [line for para in value.splitlines()
                              for line in (simpleSplit(para, font, size, available) or [""])]
@@ -215,8 +228,9 @@ def page_limits(sheet, ys, assets):
         start = stop
 
 
-def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_level=0):
-    xs, ys, content, scale = prepare_rows(sheet, assets)
+def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_level=0,
+                withheld_checks=()):
+    xs, ys, content, scale = prepare_rows(sheet, assets, withheld_checks)
     for start, stop in page_limits(sheet, ys, assets):
         if bookmark is not None:
             pdf.bookmarkPage(bookmark)
@@ -283,7 +297,7 @@ def point(marker, xs, ys, scale, offset):
     return xs[col] + dx / EMU_PER_POINT * scale, offset - ys[row] - dy / EMU_PER_POINT * scale
 
 
-def print_index(pdf, sections, book, has_arrangement):
+def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, archive_sections=()):
     if pdf.case == "som":
         subtitle = "Kherwara - Jawas - Suveri Road | Km 9/000"
         title = "Design of submersible bridge across SOM River"
@@ -323,7 +337,7 @@ def print_index(pdf, sections, book, has_arrangement):
         pdf.drawRightString(MARGIN + 20, y, str(number))
         pdf.setFont("Helvetica", 9)
         pdf.drawString(MARGIN + 30, y, title)
-        if sheets or number == 1 or (number == 11 and has_arrangement):
+        if sheets or number == 1 or (number == 11 and has_arrangement) or number in archive_sections:
             pdf.linkRect("", f"section-{number}", (MARGIN, y - 3, 355, y + 9), relative=0)
         note = AVAILABILITY.get(number) if pdf.case == "som" else None
         if pdf.case == "sirval" and not sheets and number != 1:
@@ -332,6 +346,14 @@ def print_index(pdf, sections, book, has_arrangement):
             note = "Available bed slope worksheet. Original complete survey unavailable."
         if number == 11 and has_arrangement:
             note = "Schematic plan and elevation from workbook geometry."
+        if number in archive_sections:
+            note = {
+                9: "Workbook charts and original SOM survey profiles.",
+                11: "Workbook geometry and archived arrangement drawings.",
+                12: "Archived pier section and foundation plan.",
+                16: "Worksheet calculation and archived slab anchorage detail.",
+                17: "Worksheet calculations and archived abutment drawings.",
+            }[number]
         if is_bedach:
             note = {
                 8: "Archived footing inputs and cantilever/return wall checks.",
@@ -348,6 +370,66 @@ def print_index(pdf, sections, book, has_arrangement):
     pdf.setFillColor(INK)
     pdf.drawString(MARGIN, 130, "Workbook-derived tables and drawings. Original worksheet prose may contain historical values.")
     pdf.drawString(MARGIN, 113, "UNRESOLVED indicates that a formula could not be evaluated with the available evidence.")
+    pdf.drawString(MARGIN, 96, "Shear comparisons use worksheet limits. Reinforcement and detailing require separate review.")
+    if reconstructed:
+        pdf.drawString(MARGIN, 79, "Recovered links are listed on the formula reconstruction evidence page; acceptance checks are withheld.")
+    pdf.showPage()
+
+
+def print_reconstruction_evidence(pdf, evidence):
+    if not evidence:
+        return
+    header(pdf, "Formula reconstruction evidence", "Recovered worksheet links")
+    pdf.bookmarkPage("reconstruction-evidence")
+    pdf.addOutlineEntry("Formula reconstruction evidence", "reconstruction-evidence")
+    columns = (("Cell", 100), ("Original", 205), ("Replayed formula", 150),
+               ("Local source evidence", 165), ("Basis", 160))
+    xs = list(accumulate((width for _, width in columns), initial=MARGIN))
+    y = TOP - 18
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(MARGIN, y, "Reconstructed links are computational aids, not independently validated design conclusions.")
+    y -= 18
+    pdf.drawString(MARGIN, y, "Related acceptance statements remain subject to qualified engineering review.")
+    y -= 24
+    for x, (label, _) in zip(xs, columns):
+        pdf.setFont("Helvetica-Bold", 7.2)
+        pdf.drawString(x + 4, y, label)
+    y -= 10
+    for index, item in enumerate(evidence):
+        sources = "; ".join(
+            f"{source} = {value:g}" if type(value) in (int, float) else f"{source} = {value}"
+            for source, value in zip(item["source_cells"], item["source_values"].values())
+        )
+        basis = item["basis"]
+        if "archived_value" in item:
+            archived = item["archived_value"]
+            value = f"{archived:g}" if type(archived) in (int, float) else str(archived)
+            basis = f"{basis.rstrip('.')}. Archived result {value}"
+        values = (f"{item['sheet']}!{item['cell']}", item["original"],
+                  item["replayed_formula"], sources, basis)
+        lines = []
+        for value, (_, width) in zip(values, columns):
+            lines.append(simpleSplit(str(value), "Helvetica", 7.2, width - 8) or [""])
+        height = max(24, max(map(len, lines)) * 8.6 + 8)
+        if y - height < BOTTOM:
+            pdf.showPage()
+            header(pdf, "Formula reconstruction evidence | Continued", "Recovered worksheet links")
+            y = TOP - 18
+            for x, (label, _) in zip(xs, columns):
+                pdf.setFont("Helvetica-Bold", 7.2)
+                pdf.drawString(x + 4, y, label)
+            y -= 10
+        if index % 2 == 0:
+            pdf.setFillColor(colors.HexColor("#eef4f4"))
+            pdf.rect(MARGIN, y - height, PAGE_W - MARGIN * 2, height, fill=1, stroke=0)
+        pdf.setFillColor(INK)
+        for x, wrapped in zip(xs, lines):
+            pdf.setFont("Helvetica", 7.2)
+            for line_index, line in enumerate(wrapped):
+                pdf.drawString(x + 4, y - 10 - line_index * 8.6, line)
+        pdf.setStrokeColor(RULE)
+        pdf.line(MARGIN, y - height, PAGE_W - MARGIN, y - height)
+        y -= height
     pdf.showPage()
 
 
@@ -424,6 +506,47 @@ def bedach_review_summary(pdf, number, review):
 
 def display_number(value, *, decimals=2):
     return f"{value:,.{decimals}f}" if numeric(value) else "Unavailable"
+
+
+def print_shear_width_review(pdf, review):
+    title = "Footing shear arithmetic | Source width comparison"
+    pdf.bookmarkPage("som-shear-width")
+    pdf.addOutlineEntry(title, "som-shear-width")
+    header(pdf, "5. Design of Pier Footing | Section 8 abutment included", title)
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(MARGIN, TOP - 18, "Each row varies the legacy stress interpolation width and holds the active worksheet inputs fixed.")
+    if "sections" not in review:
+        pdf.drawString(MARGIN, TOP - 40, review["reason"])
+        pdf.showPage()
+        return
+    columns = ((MARGIN, "Width evidence"), (270, "Width (m)"), (362, "Stress (kN/m²)"),
+               (480, "Shear (kN)"), (590, "Shear (N/mm²)"), (706, "Spacing (mm)"))
+    y = TOP - 58
+    for section in review["sections"]:
+        pdf.setFont("Helvetica-Bold", 10)
+        pdf.drawString(MARGIN, y, section["sheet"])
+        y -= 23
+        pdf.setFont("Helvetica-Bold", 9)
+        for x, label in columns:
+            pdf.drawString(x, y, label)
+        pdf.setFont("Helvetica", 9)
+        for scenario in section["scenarios"]:
+            y -= 22
+            values = scenario["outputs"]
+            for (x, _), value in zip(columns, (
+                scenario["source"], f"{scenario['width_m']:.2f}", display_number(values["E56"], decimals=3),
+                display_number(values["E58"], decimals=3), display_number(values["E60"], decimals=5),
+                display_number(values["E68"], decimals=1),
+            )):
+                pdf.drawString(x, y, value)
+        passed = sum(row["matches"] for row in section["baseline_comparison"].values())
+        count = len(section["baseline_comparison"])
+        y -= 25
+        pdf.drawString(MARGIN, y, f"Active replay cross-check | {passed} of {count} worksheet values match.")
+        y -= 34
+    pdf.drawString(MARGIN, y, "Spacing is the result of worksheet formula E68. Detailing limits and applicability require review.")
+    pdf.drawString(MARGIN, y - 17, "The pier drawing and Ayad widths are sensitivity inputs. Adopted geometry requires approval.")
+    pdf.showPage()
 
 
 def print_som_bearing_review(pdf, cases):
@@ -627,48 +750,13 @@ def print_reference_plates(pdf):
         pdf.showPage()
 
 
-def print_reference_profiles(pdf):
-    profiles = (
-        ("River longitudinal section", 43, (0, 25, 50, 75, 100, 125, 130, 135, 160, 185, 210, 235),
-         (94.505, 94.315, 94.280, 94.195, 94.055, 93.305, 95.290, 92.220,
-          91.570, 91.490, 91.290, 90.850)),
-        ("Road longitudinal section", 53, tuple(range(0, 191, 10)),
-         (99.490, 98.400, 97.590, 96.990, 96.610, 96.270, 96.160, 95.920, 95.600,
-          95.270, 95.290, 95.240, 95.490, 95.940, 96.330, 97.050, 98.070, 98.750,
-          99.170, 99.350)),
-    )
-    for title, page, chainages, levels in profiles:
-        header(pdf, f"9. Archived profile | Untitled.pdf, physical page {page}", title)
-        left, right, bottom, top = MARGIN + 35, PAGE_W - MARGIN, 185, TOP - 25
-        low, high = min(levels) - .25, max(levels) + .25
-        pdf.setFont("Helvetica", 8)
-        pdf.drawString(MARGIN, TOP - 12, "Archived ground levels (m). Transcribed from the printed longitudinal section.")
-        for i in range(6):
-            fraction = i / 5
-            yy = bottom + (top - bottom) * fraction
-            pdf.setStrokeColor(RULE)
-            pdf.line(left, yy, right, yy)
-            pdf.drawRightString(left - 4, yy - 3, f"{low + (high - low) * fraction:.1f}")
-        line = pdf.beginPath()
-        for i, (chainage, level) in enumerate(zip(chainages, levels)):
-            xx = left + (right - left) * chainage / chainages[-1]
-            yy = bottom + (top - bottom) * (level - low) / (high - low)
-            (line.moveTo if i == 0 else line.lineTo)(xx, yy)
-        pdf.setStrokeColor(colors.HexColor("#a94432"))
-        pdf.setLineWidth(1.4)
-        pdf.drawPath(line)
-        pdf.setFont("Helvetica", 8)
-        for i, (chainage, level) in enumerate(zip(chainages, levels)):
-            xx = MARGIN + 60 + (i % 10) * 70
-            yy = 142 - (i // 10) * 43
-            pdf.drawString(xx, yy, f"{chainage} m")
-            pdf.drawString(xx, yy - 12, f"RL {level:.3f}")
-        pdf.showPage()
-
-
-def render(source, output, *, case="som", estimate=None, review=None):
+def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=()):
     book = load_workbook(source, data_only=True)
-    pdf = ReviewCanvas(output, case)
+    withheld_checks = withheld_check_keys(withheld_checks)
+    evidence = (review or {}).get("reconstruction_evidence", ())
+    archive = available_drawings() if case == "som" else ()
+    report_buffer = BytesIO() if archive else None
+    pdf = ReviewCanvas(report_buffer if archive else output, case)
     pdf.setTitle(f"{CASE_LABELS[case]} bridge | Workbook-derived legacy review")
     with ZipFile(source) as package:
         assets = load_assets(package)
@@ -680,9 +768,13 @@ def render(source, output, *, case="som", estimate=None, review=None):
         for number, (title, sheets) in enumerate(labels, 1)
     ]
     arrangement = (review or {}).get("drawing_geometry")
-    print_index(pdf, sections, book, bool(arrangement))
+    archive_sections = {drawing.section for drawing in archive}
+    print_index(pdf, sections, book, bool(arrangement), reconstructed=bool(evidence),
+                archive_sections=archive_sections)
+    print_reconstruction_evidence(pdf, evidence)
     if not is_bedach:
         (print_preamble if case == "som" else print_sirval_preamble)(pdf, book)
+    placements = []
     for number, (title, sheets) in enumerate(sections, 1):
         custom_summary = is_bedach and number in (8, 19)
         if custom_summary:
@@ -693,17 +785,40 @@ def render(source, output, *, case="som", estimate=None, review=None):
                 f"section-{number}" if index == 0 and not custom_summary else None
             )
             print_sheet(pdf, book, book[name], assets[name], f"{number}. {title}",
-                        bookmark, outline_level=int(child))
+                        bookmark, outline_level=int(child), withheld_checks=withheld_checks)
         if is_bedach and number == 10:
             print_sbc_exhibits(pdf, source)
         if case == "som" and number == 2:
             print_hydraulic_summary(pdf, book)
         if case == "som" and number == 5 and review and "bearing_review" in review:
             print_som_bearing_review(pdf, review["bearing_review"])
-        if case == "som" and number == 9:
-            print_reference_profiles(pdf)
+            if "shear_width_review" in review:
+                print_shear_width_review(pdf, review["shear_width_review"])
         if arrangement and number == 11:
             print_arrangement(pdf, arrangement)
+        archive_bookmark = not sheets and not (arrangement and number == 11)
+        for drawing in archive:
+            if drawing.section != number:
+                continue
+            bookmark = f"section-{number}" if archive_bookmark else drawing.filename
+            archive_bookmark = False
+            pdf.bookmarkPage(bookmark)
+            pdf.addOutlineEntry(drawing.title, bookmark)
+            header(pdf, f"{number}. {title} | Archive reference", drawing.title)
+            pdf.setFont("Helvetica", 9)
+            pdf.drawString(MARGIN, TOP - 13, f"Embedded original file | {drawing.filename}")
+            for i, note in enumerate(drawing.notes, 1):
+                pdf.drawString(MARGIN, TOP - 13 - 14 * i, note)
+            reserved = 53
+            if number == 11:
+                pier = book["STABILITY CHECK FOR PIER"]
+                hfl = display_number(pier["E8"].value, decimals=3)
+                deck = display_number(pier["E21"].value, decimals=3)
+                pdf.drawString(MARGIN, TOP - 55, f"Active worksheet levels | HFL {hfl} m | Deck RL {deck} m")
+                reserved += 16
+            placements.append((pdf.getPageNumber() - 1, drawing,
+                               (MARGIN, BOTTOM, PAGE_W - 2 * MARGIN, TOP - BOTTOM - reserved)))
+            pdf.showPage()
     if case == "som":
         print_reference_plates(pdf)
     if estimate:
@@ -716,4 +831,7 @@ def render(source, output, *, case="som", estimate=None, review=None):
                         "estimate" if index == 0 else None)
     page_count = pdf.getPageNumber() - 1
     pdf.save()
+    if archive:
+        report_buffer.seek(0)
+        merge_archive_drawings(report_buffer, output, placements)
     return page_count

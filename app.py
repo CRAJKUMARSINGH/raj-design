@@ -2,6 +2,8 @@
 
 from dataclasses import asdict
 from contextlib import closing
+from email import policy
+from email.parser import BytesParser
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -11,10 +13,12 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
+from casebook import load_casebook
 from drawings import export
 from integration import ROOT, audit
+from intake import apply_intake_rates, read_intake, review_questions, template_bytes
 from project import BINDINGS, CASE_LABELS, GeometryProject, LegacyProject
-from takeoff import calculate as calculate_takeoff, export_takeoff
+from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_takeoff
 
 
 RUNS = ROOT / "output" / "projects"
@@ -24,6 +28,7 @@ SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL",
                  "takeoff-demo": "BOQ and BBS example"}
 ARTIFACTS = {
     "project.json": "Project JSON",
+    "project-intake.xlsx": "Uploaded intake workbook",
     "plan.svg": "Plan SVG",
     "plan.dxf": "Plan DXF",
     "elevation.svg": "Elevation SVG",
@@ -40,6 +45,7 @@ ARTIFACTS = {
     "boq.csv": "Measured BOQ CSV",
     "bar-schedule.csv": "Bar bending schedule CSV",
     "takeoff-summary.json": "Takeoff summary JSON",
+    "rate-analysis.csv": "Unit-rate build-up CSV",
     "audit.json": "Provenance and results JSON",
 }
 GEOMETRY_LABELS = {
@@ -102,6 +108,19 @@ def links(folder, route):
                    for name, label in ARTIFACTS.items() if (folder / name).is_file())
 
 
+def deck_from_run(kind, inputs, drawing, run_id):
+    if kind == "geometry":
+        return inputs, f"Saved geometry run {run_id}"
+    if kind == "legacy" and drawing:
+        sources = drawing["sources"]
+        refs = "; ".join(f"{key} {sources[key]}" for key in ("n", "span", "width", "thickness"))
+        geometry = dict(drawing["inputs"])
+        for key in ("span", "width", "thickness"):
+            geometry[key] = float(f"{geometry[key]:.15g}")
+        return geometry, f"{CASE_LABELS[inputs['case']]} workbook run {run_id}. {refs}"
+    return None
+
+
 def table(values, labels):
     cells = []
     for key, value in values.items():
@@ -150,9 +169,13 @@ def bedach_results(results):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/intake-template.xlsx":
+            return self.send_download("project-intake.xlsx", template_bytes())
         if path == "/":
             self.page()
             return
+        if path in ("/casebook", "/casebook.json"):
+            return self.casebook(as_json=path.endswith(".json"))
         items = path.strip("/").split("/")
         if len(items) in (2, 3):
             collection, key, *artifact = items
@@ -171,7 +194,47 @@ class Handler(BaseHTTPRequestHandler):
                 return self.download(SAMPLE_RUNS / key, artifact[0])
         self.send_error(404)
 
+    def casebook(self, *, as_json):
+        try:
+            records = load_casebook()
+        except (OSError, KeyError, ValueError) as error:
+            self.log_error("%r", error)
+            return self.send_error(503, "Casebook evidence could not be verified.")
+        if as_json:
+            return self.respond(json.dumps(records, indent=2, ensure_ascii=False), "application/json")
+        sections = []
+        for record in records:
+            rows = []
+            for item in record["readings"]:
+                value = f'{item["value"]:.8g} {item["unit"]}'
+                fields = (item["quantity"], value, item["reference"], item["unit_reference"])
+                rows.append("<tr>" + "".join(f"<td>{escape(field)}</td>" for field in fields) + "</tr>")
+            sections.append(f"""
+<section><h2>{escape(record["case"])}</h2>
+<p>{escape(record["file"])}</p>
+<details><summary>Source identity</summary><p>{escape(record["readings"][0]["worksheet_title"])}</p>
+<p>SHA-256 <code>{record["sha256"]}</code></p></details>
+<table><thead><tr><th>Quantity</th><th>Archived value</th><th>Worksheet cell</th>
+<th>Unit cell</th></tr></thead><tbody>{"".join(rows)}</tbody></table></section>""")
+        return self.respond(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design casebook | RAJ-DESIGN</title>
+<style>
+body{{max-width:1050px;margin:auto;padding:24px;background:#eef3f5;color:#173449;font:16px system-ui,sans-serif}}
+section{{background:white;border:1px solid #cfdee5;padding:20px;margin:16px 0;border-radius:8px;overflow:auto}}
+h2{{margin:0}} th,td{{text-align:left;padding:6px 16px 6px 0;border-bottom:1px solid #e5edf1}}
+a{{color:#0b647c}} code{{overflow-wrap:anywhere}}
+</style>
+<nav aria-label="RAJ-DESIGN"><a href="/">Project workspace</a></nav>
+<main><h1>Design casebook</h1>
+<p>Values are read from the archived workbook copies. Confirm survey datums before comparing elevations and
+confirm load cases and footing geometry before comparing stresses.</p>
+<p><a href="/casebook.json" download>Download casebook JSON</a></p>{"".join(sections)}</main></html>""",
+                            "text/html")
+
     def do_POST(self):
+        if self.path == "/intake":
+            return self.import_intake()
         if self.path not in ("/geometry", "/legacy", "/takeoff", "/import"):
             return self.send_error(404)
         try:
@@ -194,6 +257,28 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Select a valid project type.")
             if kind == "takeoff":
                 inputs = json.loads(data["project_json"][0])
+                geometry_run = data.get("geometry_run", [""])[0]
+                source = None
+                if geometry_run:
+                    with closing(database()) as db:
+                        record = db.execute(
+                            "SELECT kind, inputs, results FROM project_runs WHERE id=? AND kind IN ('geometry','legacy')",
+                            (geometry_run,),
+                        ).fetchone()
+                    source = deck_from_run(record[0], json.loads(record[1]),
+                                           json.loads(record[2]).get("drawing_geometry"),
+                                           geometry_run) if record else None
+                    if source is None:
+                        raise ValueError("Choose a saved run that contains deck geometry.")
+                inputs = expand_deck_volume(inputs, source=source)
+                rate_intake = data.get("rate_intake", [""])[0]
+                if rate_intake:
+                    with closing(database()) as db:
+                        record = db.execute("SELECT inputs FROM project_runs WHERE id=? AND kind='intake'",
+                                            (rate_intake,)).fetchone()
+                    if not record:
+                        raise ValueError("Select a saved intake for the rate schedule.")
+                    inputs = apply_intake_rates(inputs, json.loads(record[0]))
                 takeoff = calculate_takeoff(inputs)
             elif kind == "geometry":
                 inputs = {name: float(data[name][0]) for name in GEOMETRY_LABELS}
@@ -225,10 +310,51 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Location", f"/runs/{run_id}")
         self.end_headers()
 
+    def import_intake(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            content_type = self.headers.get("Content-Type", "")
+            if not 0 < length <= 2 * 1024 * 1024 or not content_type.startswith("multipart/form-data;"):
+                raise ValueError("Upload a single intake workbook under 2 MB.")
+            message = BytesParser(policy=policy.default).parsebytes(
+                b"Content-Type: " + content_type.encode("ascii") + b"\r\n\r\n" + self.rfile.read(length))
+            parts = [part for part in message.iter_parts()
+                     if part.get_param("name", header="content-disposition") == "workbook"]
+            if len(parts) != 1:
+                raise ValueError("Select one intake workbook.")
+            payload = parts[0].get_payload(decode=True)
+            inputs = read_intake(payload)
+            project = inputs["project"]
+            results = {
+                "Project": project["name"], "Bridge type": project["bridge_type"],
+                "Alignment": project["alignment"] or "Awaiting confirmation",
+                "Cross-sections": len(inputs["cross_sections"]),
+                "Longitudinal profiles": len(inputs["longitudinal_profiles"]),
+                "Effective rate items": len(inputs["effective_rates"]),
+            }
+            if project["estimate_date"]:
+                results["Rates as of"] = project["estimate_date"]
+        except (ValueError, TypeError, UnicodeError) as error:
+            return self.send_error(400, explain=str(error))
+        run_id = uuid4().hex
+        folder = RUNS / run_id
+        try:
+            folder.mkdir(parents=True)
+            (folder / "project-intake.xlsx").write_bytes(payload)
+            save_run("intake", inputs, results, folder, run_id)
+        except (OSError, sqlite3.Error) as error:
+            self.log_error("%r", error)
+            return self.send_error(500, "The intake could not be saved. See the console log.")
+        self.send_response(303)
+        self.send_header("Location", f"/runs/{run_id}")
+        self.end_headers()
+
     def download(self, folder, name):
         if name not in ARTIFACTS or not (folder / name).is_file():
             return self.send_error(404)
-        payload = (folder / name).read_bytes()
+        return self.send_download(name, (folder / name).read_bytes())
+
+    def send_download(self, name, payload):
         self.send_response(200)
         self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
         self.send_header("Content-Disposition", f'attachment; filename="{name}"')
@@ -253,6 +379,14 @@ class Handler(BaseHTTPRequestHandler):
             result_html = (f'<section><h2>Saved run</h2>{table(values, RESULT_LABELS)}'
                            f'<ul>{links(folder, route)}</ul></section>'
                            f'{som_bearing_results(results)}{bedach_results(results)}')
+        if kind == "intake":
+            questions = review_questions(inputs)
+            prompts = "".join(f"<li>{escape(question)}</li>" for question in questions)
+            result_html += (
+                '<section><h2>Design readiness</h2><p>Intake saved. The workbook replay uses archived project '
+                'cases. Survey, alignment and abutment inputs still need verified design bindings for new projects.</p>'
+                f'{f"<ul>{prompts}</ul>" if prompts else ""}</section>'
+            )
         sample_links = "".join(
             f"<h3>{label}</h3><ul>{links(SAMPLE_RUNS / key, '/samples/' + key)}</ul>"
             for key, label in SAMPLE_LABELS.items()
@@ -262,6 +396,27 @@ class Handler(BaseHTTPRequestHandler):
             history = db.execute(
                 "SELECT id, kind, inputs FROM project_runs ORDER BY rowid DESC LIMIT 12"
             ).fetchall()
+            intakes = db.execute(
+                "SELECT id, inputs FROM project_runs WHERE kind='intake' ORDER BY rowid DESC"
+            ).fetchall()
+            geometry_runs = db.execute(
+                "SELECT id, kind, inputs, json_extract(results, '$.drawing_geometry') FROM project_runs "
+                "WHERE kind='geometry' OR (kind='legacy' AND json_type(results, '$.drawing_geometry')='object') "
+                "ORDER BY rowid DESC"
+            ).fetchall()
+        rate_options = "".join(
+            f'<option value="{run_id}">{escape(record["project"]["name"])} | '
+            f'{escape(record["project"]["estimate_date"])}</option>'
+            for run_id, data in intakes if (record := json.loads(data))["effective_rates"]
+        )
+        deck_options = []
+        for run_id, run_kind, saved_inputs, saved_drawing in geometry_runs:
+            project_inputs = json.loads(saved_inputs)
+            deck, _ = deck_from_run(run_kind, project_inputs, json.loads(saved_drawing) if saved_drawing else None,
+                                    run_id)
+            name = "Preliminary geometry" if run_kind == "geometry" else CASE_LABELS[project_inputs["case"]]
+            label = f"{name} | {deck['n']:g} spans × {deck['span']:g} m | {deck['width']:g} m wide"
+            deck_options.append(f'<option value="{run_id}">{escape(label)}</option>')
         history_links = []
         for run_id, run_kind, data in history:
             project_inputs = json.loads(data)
@@ -269,6 +424,8 @@ class Handler(BaseHTTPRequestHandler):
                 label = f"Geometry | {project_inputs['n']:g} spans, {project_inputs['skew']:g}° skew"
             elif run_kind == "takeoff":
                 label = f"Takeoff | {project_inputs['project']}"
+            elif run_kind == "intake":
+                label = f"Intake | {project_inputs['project']['name']}"
             else:
                 label = CASE_LABELS[project_inputs["case"]]
                 if "hfl" in project_inputs:
@@ -293,6 +450,12 @@ li{{margin:4px 0}}
 </style>
 <header><h1>RAJ-DESIGN</h1><p>Offline bridge design review and workbook replay</p></header>
 <main>{result_html}
+<nav aria-label="Precedents"><p><a href="/casebook">Design casebook</a></p></nav>
+<section><h2>Bridge project intake</h2>
+<p><a href="/intake-template.xlsx">Download four-sheet Excel template</a></p>
+<form action="/intake" method="post" enctype="multipart/form-data">
+<label>Completed intake workbook<input type="file" name="workbook" accept=".xlsx" required></label>
+<p><button>Validate and save intake</button></p></form></section>
 <section><h2>Legacy workbook verification</h2>
 <p>SOM accepts the mapped overrides below. Blank fields use source values. SIRVAL and BEDACH use source values.
 All results require engineering review before construction.</p>
@@ -305,7 +468,14 @@ The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.
 <button>Calculate and save geometry</button></form></section>
 <section><h2>Measured BOQ and bar bending schedule</h2>
 <p>Use measured dimensions, drawing references, supplied cut lengths, unit masses and optional rates.</p>
-<form action="/takeoff" method="post"><label>Takeoff project JSON
+<form action="/takeoff" method="post"><label>Deck geometry
+<select name="geometry_run"><option value="">Use measured quantities or inline geometry</option>{"".join(deck_options)}</select></label>
+<p>To add concrete from a saved geometry run, select it and add a <code>deck</code> object with an <code>item</code>
+and optional pricing to the takeoff JSON. The volume uses gross centre-to-centre dimensions.</p>
+<label>Dated rate schedule
+<select name="rate_intake"><option value="">Use rates entered in takeoff</option>{rate_options}</select></label>
+<p>To apply a scheduled rate, enter its item code as <code>rate_item</code> on a measured line. Use m3 for volume items and kg for bars.</p>
+<label>Takeoff project JSON
 <textarea name="project_json" rows="6" required>{takeoff_text}</textarea></label>
 <p><button>Calculate and save takeoff</button></p></form></section>
 <section><h2>Open a project</h2>
@@ -316,9 +486,12 @@ The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.
 </div><button>Load inputs</button></form>
 {f'<h3>Recent runs</h3><ul>{"".join(history_links)}</ul>' if history_links else ''}</section>
 {f'<section><h2>Example output</h2>{sample_links}</section>' if sample_links else ''}</main></html>"""
+        self.respond(body, "text/html")
+
+    def respond(self, body, media_type):
         content = body.encode("utf-8")
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", f"{media_type}; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)

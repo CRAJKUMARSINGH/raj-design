@@ -19,10 +19,19 @@ class ArchiveDrawing:
     notes: tuple[str, ...]
     crop: tuple[float, float, float, float]
     rotate_left: bool = False
+    reference_page: int | None = None
 
 
 # Trim only the blank border of each reviewed A4 source, in top-left fractions.
 SOM_DRAWINGS = (
+    ArchiveDrawing(9, "SOM archive river longitudinal section.pdf", "River longitudinal section", (
+        "Kherwara SOM survey print. Matches the vector profile on physical page 43 of Untitled.pdf.",
+        "The title ends at chainage 210. The plotted table extends to 235.",
+    ), (.031, .047, .969, .952), reference_page=43),
+    ArchiveDrawing(9, "SOM archive road longitudinal section.pdf", "Road longitudinal section", (
+        "Kherwara SOM survey print. Matches the vector profile on physical page 53 of Untitled.pdf.",
+        "The title ends at chainage 180. The plotted table extends to 190.",
+    ), (.031, .047, .969, .952), reference_page=53),
     ArchiveDrawing(11, "SOM archive GAD CAD plot.pdf", "Archived CAD arrangement plot", (
         "Both deck labels show RL 101.600 m. The plot shows HFL 100.600 m and 8.8 m bays.",
         "These values agree with the archived workbook. The alternate arrangement print carries a conflicting label.",

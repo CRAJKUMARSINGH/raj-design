@@ -6,9 +6,10 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from bedach import review_estimate, review_footings, review_measurements
-from integration import BEDACH_SOURCES, SIRVAL
+from integration import BEDACH_SOURCES, SIRVAL, SOM
 from openpyxl import load_workbook
-from repair import bedach_load_summary_repairs, bedach_title_array
+from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
+                    bedach_title_array, deck_anchorage_repairs)
 from workbook import load_source_workbook, write_workbook
 
 
@@ -56,6 +57,46 @@ class BedachTests(unittest.TestCase):
         self.assertEqual(len(by_cell), 60)
         self.assertEqual(by_cell["A5"], "LLOAD!I31")
         self.assertEqual(by_cell["C17"], "LLOAD!H273+LLOAD!H274")
+
+    def test_anchorage_reconstruction_uses_local_afflux_evidence(self):
+        for case, source in (("sirval", SIRVAL), *BEDACH_SOURCES.items()):
+            with self.subTest(case=case):
+                changes, evidence = deck_anchorage_repairs(source, case, SOM)
+                self.assertEqual(len(changes), 6)
+                self.assertEqual(len(evidence), 6)
+                self.assertEqual({item["cell"] for item in evidence},
+                                 {"L6", "D7", "F9", "E20", "I24", "F26"})
+                self.assertTrue(all(item["status"] == "reconstructed_requires_engineering_review"
+                                    for item in evidence))
+                velocity = next(item for item in evidence if item["cell"] == "E20")
+                if case == "sirval":
+                    self.assertEqual(velocity["source_cells"],
+                                     ["afflux calculation!C13", "afflux calculation!C83"])
+                else:
+                    self.assertEqual(len(velocity["source_cells"]), 1)
+
+    def test_literal_anchorage_errors_become_formulas_in_generated_copy(self):
+        source = BEDACH_SOURCES["bedach-submersible"]
+        changes, _ = deck_anchorage_repairs(source, "bedach-submersible", SOM)
+        values = {cell: index + 1 for index, (_, cell, _, _) in enumerate(changes)}
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "review.xlsx"
+            write_workbook(source, output, {}, computed={
+                ("Deck Anchorage", cell): value for cell, value in values.items()
+            }, repairs=changes)
+            formulas = load_workbook(output)["Deck Anchorage"]
+            cached = load_workbook(output, data_only=True)["Deck Anchorage"]
+            self.assertEqual(formulas["D7"].data_type, "f")
+            self.assertEqual(formulas["D7"].value, "='afflux calculation'!B87")
+            self.assertEqual(cached["D7"].value, values["D7"])
+
+    def test_stress_diagram_links_match_sirval_drawing_and_archive(self):
+        changes, evidence = bedach_stress_diagram_repairs(BEDACH_SOURCES["bedach-high"], SIRVAL)
+        self.assertEqual(len(changes), 3)
+        self.assertEqual({item["cell"] for item in evidence}, {"B8", "F8", "D18"})
+        self.assertEqual([item["archived_value"] for item in evidence], [1, 1, 6.45])
+        self.assertTrue(all(item["status"] == "reconstructed_requires_engineering_review"
+                            for item in evidence))
 
     def test_native_array_and_print_metadata(self):
         high = BEDACH_SOURCES["bedach-high"]

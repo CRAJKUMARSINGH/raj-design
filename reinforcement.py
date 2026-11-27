@@ -9,6 +9,48 @@ CAP_OUTPUT_ROWS = {
     "area_per_bar_mm2": 39, "flexure_only_spacing_mm": 40,
 }
 
+# Values are the worksheet's recalculated stresses in N/mm².
+SHEAR_CELLS = {
+    "FOOTING DESIGN": (("D65", "E60", "E64"),),
+    "ABUTMENT FOOTING DESIGN": (("D65", "E60", "E64"),),
+    "CAN-ABUTMENT FOOTING DESIGN": (("D65", "E60", "E64"),),
+    "CAN-RETURN FOOTING DESIGN": (("D67", "E62", "E66"),),
+    "Pier Cap": (("D87", "E82", "E86"), ("D105", "E100", "E104")),
+    "Abutment Cap": (("D89", "E84", "E88"), ("D107", "E102", "E106")),
+}
+
+
+def review_legacy_shear(sheet, conclusion, actual, limit):
+    demand, threshold = (sheet[address].value for address in (actual, limit))
+    demand = demand if type(demand) in (int, float) and isfinite(demand) else None
+    threshold = threshold if type(threshold) in (int, float) and isfinite(threshold) else None
+    if demand is None or threshold is None or threshold <= 0:
+        result = "Shear comparison withheld"
+    elif demand < 0:
+        result = "Shear sign requires review"
+    elif demand > threshold:
+        result = "Shear exceeds worksheet limit"
+    elif demand == threshold:
+        result = "Shear equals worksheet limit"
+    else:
+        result = "Shear below worksheet limit"
+    return {
+        "sheet": sheet.title,
+        "conclusion_cell": conclusion,
+        "actual_cell": actual,
+        "limit_cell": limit,
+        "actual_mpa": demand,
+        "limit_mpa": threshold,
+        "archived_statement": sheet[conclusion].value,
+        "comparison": result,
+    }
+
+
+def workbook_shear_review(book):
+    return [review_legacy_shear(book[name], *cells)
+            for name, groups in SHEAR_CELLS.items() if name in book
+            for cells in groups]
+
 
 def legacy_cap_flexure(moment_knm, strip_width_mm, concrete_stress_mpa, steel_stress_mpa,
                        depth_mm, cover_mm, bar_diameter_mm):

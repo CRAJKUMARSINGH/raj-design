@@ -9,14 +9,17 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 
 from anchorage import review_som_anchorage
+from archive_drawings import available_drawings
 from bedach import review_estimate, review_footings, review_measurements
 from drawings import export_legacy_geometry
 from engine import calculate, sheet_values
-from foundation import review_som_bearing
+from foundation import review_som_bearing, review_som_shear_width
 from hydraulics import compare_som_afflux, compare_som_hydraulics
 from project import LegacyProject
-from reinforcement import compare_som_caps
-from repair import bedach_load_summary_repairs, bedach_title_array, plan_repairs
+from reinforcement import compare_som_caps, workbook_shear_review
+from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
+                    bedach_title_array, compare_named_ayad_footing, deck_anchorage_repairs, plan_repairs,
+                    som_external_source_repairs)
 from report import build
 from template_report import render
 from unresolved import write_unresolved
@@ -31,10 +34,13 @@ BEDACH_SOURCES = {
     "bedach-high": ROOT / "CODE-JUNCTION" / "plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx",
     "bedach-submersible": ROOT / "CODE-JUNCTION" / "plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx",
 }
+SOM_TROUGH = ROOT / "CODE-JUNCTION" / "AQUEDUCT ACROSS SOM RIVER 181205.xlsx"
+SOM_FOOTING = ROOT / "CODE-JUNCTION" / "design of Pier Footing SOM 060905.xlsx"
+AYAD_FOOTING_COMPARISON = ROOT / "CODE-JUNCTION" / "Ayad footing Excel comparison.xlsx"
 
 
 def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconstructed=(),
-                 array_values=None, restore_deck_heading=False):
+                 reconstruction_evidence=(), array_values=None, restore_deck_heading=False):
     start = perf_counter()
     changes = [*plan_repairs(source, som=som, restore_deck_heading=restore_deck_heading), *reconstructed]
     with TemporaryDirectory() as temp:
@@ -61,6 +67,7 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
         "overrides": overrides,
         "repairs": changes,
         "reconstructed_formula_cells": [cell for _, cell, _, _ in reconstructed],
+        "reconstruction_evidence": list(reconstruction_evidence),
         "invalid_print_names_removed": print_metadata,
         "comparison": statuses,
         "unresolved_categories": unresolved,
@@ -75,11 +82,37 @@ def audit(out, project):
     with TemporaryDirectory(prefix=".run-", dir=out) as temp:
         stage = Path(temp)
         if project.case == "som":
-            metadata = run_workbook(SOM, stage, project.overrides, som=True)
+            reconstructed, evidence = som_external_source_repairs(SOM, SOM_TROUGH, SOM_FOOTING)
+            footing = next((item for item in evidence if item["source_workbook"] == SOM_FOOTING.name), None)
+            ayad = None
+            if footing and AYAD_FOOTING_COMPARISON.is_file():
+                ayad = compare_named_ayad_footing(AYAD_FOOTING_COMPARISON, footing["source_values"])
+                if ayad["status"] == "source_conflict_requires_engineering_review":
+                    width = ayad["named_source_values"]["D18"]
+                    for item in evidence:
+                        if item["source_workbook"] == SOM_FOOTING.name:
+                            item["basis"] = ("SOM footing values used for archived replay. "
+                                             f"Named Ayad source D18 = {width:.2f} m conflicts.")
+            metadata = run_workbook(SOM, stage, project.overrides, som=True,
+                                    reconstructed=reconstructed, reconstruction_evidence=evidence)
+            if ayad:
+                metadata["ayad_footing_comparison"] = ayad
             workbook = stage / "recalculated.xlsx"
             calculated = load_workbook(workbook, data_only=True)
+            metadata["shear_review"] = workbook_shear_review(calculated)
             metadata["bearing_review"] = review_som_bearing(calculated)
+            if footing:
+                try:
+                    metadata["shear_width_review"] = review_som_shear_width(
+                        calculated, footing["source_values"], ayad["named_source_values"] if ayad else None)
+                except ValueError as error:
+                    metadata["shear_width_review"] = {"status": "comparison_unavailable", "reason": str(error)}
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
+            metadata["archive_drawings"] = [
+                {"section": drawing.section, "filename": drawing.filename, "notes": drawing.notes,
+                 "compiled_reference_page": drawing.reference_page}
+                for drawing in available_drawings()
+            ]
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
                                                review=metadata)
             for key, review in (("hydraulic_comparison", compare_som_hydraulics),
@@ -91,36 +124,50 @@ def audit(out, project):
                 except (ValueError, TypeError) as error:
                     metadata[f"{key}_unavailable"] = str(error)
         elif project.case == "sirval":
-            metadata = run_workbook(SIRVAL, stage, {}, restore_deck_heading=True)
+            anchorage, evidence = deck_anchorage_repairs(SIRVAL, "sirval", SOM)
+            metadata = run_workbook(SIRVAL, stage, {}, reconstructed=anchorage,
+                                    reconstruction_evidence=evidence, restore_deck_heading=True)
+            metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             metadata["estimate"] = run_workbook(ESTIMATE, stage, {}, stem="estimate")
             calculated = load_workbook(stage / "recalculated.xlsx", data_only=True)
+            metadata["shear_review"] = workbook_shear_review(calculated)
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
             metadata["drawing_geometry"]["design_notes_span_cc_m"] = 10.8
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
-                                               case="sirval", estimate=stage / "estimate.xlsx", review=metadata)
+                                               case="sirval", estimate=stage / "estimate.xlsx", review=metadata,
+                                               withheld_checks=metadata["withheld_checks"])
         else:
             source = BEDACH_SOURCES[project.case]
             high_level = project.case == "bedach-high"
-            reconstructed = () if high_level else bedach_load_summary_repairs(
+            anchorage, evidence = deck_anchorage_repairs(source, project.case, SOM)
+            stress = bedach_stress_diagram_repairs(source, SIRVAL) if high_level else ([], [])
+            load_summary = () if high_level else bedach_load_summary_repairs(
                 source, BEDACH_SOURCES["bedach-high"], SIRVAL)
+            reconstructed = (*anchorage, *stress[0], *load_summary)
             title_array = bedach_title_array(source) if high_level else None
-            metadata = run_workbook(source, stage, {}, reconstructed=reconstructed, array_values=title_array,
-                                    restore_deck_heading=high_level)
+            metadata = run_workbook(source, stage, {}, reconstructed=reconstructed,
+                                    reconstruction_evidence=[*evidence, *stress[1]],
+                                    array_values=title_array, restore_deck_heading=high_level)
+            metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             if title_array:
                 metadata["replayed_array"] = {
                     "destination": "Tech Report!D3:K3", "source": "afflux calculation!A4:H4"
                 }
             archived = load_source_workbook(source, data_only=True)
+            calculated = load_workbook(stage / "recalculated.xlsx", data_only=True)
+            metadata["shear_review"] = workbook_shear_review(calculated)
             metadata["abutment_review"] = review_footings(archived)
             metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
             metadata["measurement_review"] = review_measurements(archived, stage / "measurements.csv")
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
-                                               case=project.case, review=metadata)
+                                               case=project.case, review=metadata,
+                                               withheld_checks=metadata["withheld_checks"])
         metadata["project"] = project.to_dict()
         metadata["status"] = "engineering_review_required"
         metadata["limitations"] = (
             "Workbook comparison uses original caches. Some worksheet statements are fixed "
-            "historical text. Formula repairs and design assumptions require engineering review."
+            "historical text. Reconstructed links are listed with source evidence and are not "
+            "independently validated; related acceptance statements are withheld for engineering review."
         )
         (stage / "audit.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         for artifact in stage.iterdir():

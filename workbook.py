@@ -99,10 +99,17 @@ def write_workbook(source, destination, overrides, computed=None, repairs=(), *,
                         cache.text = str(values[reference])
                         changed = True
                     key = (sheets[name], reference)
-                    if formula is None and key not in array_values:
+                    repair = formula_repairs.get((name, reference))
+                    if formula is None and key not in array_values and repair is None:
                         continue
-                    if (name, reference) in formula_repairs:
-                        formula.text = formula_repairs[name, reference]
+                    if repair is not None:
+                        if formula is None:
+                            formula = ET.Element(f"{{{ET.QName(cell).namespace}}}f")
+                            if cache is None:
+                                cell.append(formula)
+                            else:
+                                cell.insert(cell.index(cache), formula)
+                        formula.text = repair
                         changed = True
                     if computed is not None:
                         if cache is None:
@@ -196,6 +203,8 @@ def inventory_sources(sources, output, *, additional=()):
                          "formula_range", "formula", "direct_reference_tokens", "original_cache",
                          "raw_ooxml_cache", "visible_to_openpyxl"))
         for source in sorted((*sources.glob("*.xlsx"), *additional)):
+            if source.name.startswith("~$"):
+                continue
             inventory(source, output / f"{source.stem}.json", writer)
 
 

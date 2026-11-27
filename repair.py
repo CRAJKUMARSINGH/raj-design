@@ -1,7 +1,7 @@
 """Compatibility edits applied only to generated workbook copies."""
 
 import re
-from math import isclose
+from math import isclose, isfinite
 from zipfile import ZipFile
 
 from lxml import etree as ET
@@ -60,6 +60,33 @@ def heading_intersection(match):
     return first if re.search(r"\d+$", first)[0] == match[2] else match[0]
 
 
+def compare_named_ayad_footing(source, reconstruction_values):
+    """Audit the workbook actually named by the SOM relationships."""
+    book = load_source_workbook(source)
+    footing = book["FOOTING DESIGN"]
+    diagram = book["STRESS DIAGRAM"]
+    width, offset = (footing[cell].value for cell in ("D13", "D22"))
+    if (diagram["D18"].value, diagram["B21"].value, footing["E23"].value) != (
+        "='FOOTING DESIGN'!D13", "='FOOTING DESIGN'!E23", "=D13*D22"
+    ) or not all(type(value) in (float, int) for value in (width, offset)):
+        raise ValueError("Unexpected formula chain in the Ayad footing comparison copy.")
+    fresh = {"D18": width, "B21": width * offset}
+    converted = load_source_workbook(source, data_only=True)["STRESS DIAGRAM"]
+    if any(converted[cell].value != value for cell, value in fresh.items()):
+        raise ValueError("The Ayad footing comparison copy disagrees with its recalculated values.")
+    differences = {cell: fresh[cell] - value for cell, value in reconstruction_values.items()}
+    return {
+        "linked_workbook": "design of Pier Footing ayad bridge.xls",
+        "comparison_copy": source.name,
+        "sheet": diagram.title,
+        "named_source_values": fresh,
+        "som_reconstruction_values": reconstruction_values,
+        "differences": differences,
+        "status": "source_conflict_requires_engineering_review" if any(differences.values())
+                  else "source_values_agree",
+    }
+
+
 def prepare(source, dest):
     changes = plan_repairs(source)
     write_workbook(source, dest, {}, repairs=changes)
@@ -106,3 +133,190 @@ def bedach_title_array(source):
         return {}
     return {(sheet.title, f"{column}3"): cell.value if cell.value is not None else 0
             for column, cell in zip("DEFGHIJK", cells)}
+
+
+def excel_literal(value):
+    if isinstance(value, str):
+        return '"' + value.replace('"', '""') + '"'
+    if type(value) in (int, float) and isfinite(value):
+        return format(value, ".15g")
+    raise ValueError(f"Unsupported source literal: {value!r}")
+
+
+def som_external_source_repairs(source, trough_source, footing_source):
+    """Localize SOM links only when the supplied source cells corroborate the archive."""
+    if not trough_source or not footing_source or not trough_source.exists() or not footing_source.exists():
+        return [], []
+    book = load_source_workbook(source)
+    cached = load_source_workbook(source, data_only=True)
+    trough = load_source_workbook(trough_source)
+    footing = load_source_workbook(footing_source)
+    footing_cached = load_source_workbook(footing_source, data_only=True)
+    if "TROUGH" not in trough.sheetnames or "STRESS DIAGRAM" not in footing.sheetnames:
+        raise ValueError("The supplied SOM source workbooks lack the required sheets")
+    if footing["STRESS DIAGRAM"]["D18"].value != "='FOOTING DESIGN'!D13":
+        raise ValueError("Unexpected STRESS DIAGRAM D18 formula")
+    if footing["STRESS DIAGRAM"]["B21"].value != "='FOOTING DESIGN'!E23":
+        raise ValueError("Unexpected STRESS DIAGRAM B21 formula")
+    if footing["FOOTING DESIGN"]["E23"].value != "=D13*D22":
+        raise ValueError("Unexpected footing tension-area formula")
+    width = footing["FOOTING DESIGN"]["D13"].value
+    offset = footing["FOOTING DESIGN"]["D22"].value
+    if type(width) not in (int, float) or type(offset) not in (int, float):
+        raise ValueError("Footing source inputs must be numeric")
+    stress_values = {"D18": width, "B21": width * offset}
+    for cell, value in stress_values.items():
+        if not isclose(value, footing_cached["STRESS DIAGRAM"][cell].value, rel_tol=1e-12, abs_tol=1e-12):
+            raise ValueError(f"Footing source cache does not corroborate {cell}")
+    with ZipFile(source) as package:
+        parts = dict(sheet_parts(package))
+    changes, evidence = [], []
+    for sheet_name in ("STEEL IN FLARED  PIER BASE ", "STEEL IN PIER"):
+        sheet = book[sheet_name]
+        for row in sheet.iter_rows():
+            for cell in row:
+                match = re.fullmatch(r"=\[1\]TROUGH!([A-Z]+\d+)", str(cell.value), flags=re.I)
+                if not match:
+                    continue
+                reference = match[1].upper()
+                source_cell = trough["TROUGH"][reference]
+                value = source_cell.value
+                if source_cell.data_type in {"f", "e"} or value is None:
+                    raise ValueError(f"TROUGH source is not a literal at {reference}")
+                archived = cached[sheet_name][cell.coordinate].value
+                same = (isclose(value, archived, rel_tol=1e-12, abs_tol=1e-12)
+                        if type(value) in (int, float) and type(archived) in (int, float)
+                        else value == archived)
+                if not same:
+                    raise ValueError(f"TROUGH source does not corroborate {sheet_name}!{cell.coordinate}")
+                formula = excel_literal(value)
+                changes.append((parts[sheet_name], cell.coordinate, str(cell.value)[1:], formula))
+                evidence.append({
+                    "sheet": sheet_name, "cell": cell.coordinate, "original": cell.value,
+                    "replayed_formula": "=" + formula, "source_workbook": trough_source.name,
+                    "source_cells": [f"TROUGH!{reference}"], "source_values": {reference: value},
+                    "archived_value": archived,
+                    "basis": "Supplied TROUGH literal; SOM external-link cache corroborates",
+                    "status": "reconstructed_requires_engineering_review",
+                })
+    for sheet_name, index in (("FOOTING DESIGN", 2), ("ABUTMENT FOOTING DESIGN", 7)):
+        cell = book[sheet_name]["E56"]
+        original = str(cell.value)
+        pattern = rf"'\[{index}\]STRESS DIAGRAM'!(D18|B21)"
+        if not re.search(pattern, original, flags=re.I):
+            raise ValueError(f"Unexpected external stress link at {sheet_name}!E56")
+        formula = re.sub(pattern, lambda match: excel_literal(stress_values[match[1].upper()]),
+                         original, flags=re.I)
+        changes.append((parts[sheet_name], "E56", original[1:], formula[1:]))
+        evidence.append({
+            "sheet": sheet_name, "cell": "E56", "original": original,
+            "replayed_formula": formula, "source_workbook": footing_source.name,
+            "source_cells": ["STRESS DIAGRAM!D18", "STRESS DIAGRAM!B21"],
+            "source_values": stress_values,
+            "source_formulas": {key: footing["STRESS DIAGRAM"][key].value for key in stress_values},
+            "archived_value": cached[sheet_name]["E56"].value,
+            "basis": "Supplied footing formulas freshly evaluated; SOM external-link caches corroborate",
+            "status": "reconstructed_requires_engineering_review",
+        })
+    return changes, evidence
+
+
+ANCHORAGE_LINKS = {
+    "sirval": {
+        "L6": ("'afflux calculation'!C86", ("C86",), "Afflux flood level"),
+        "D7": ("'afflux calculation'!B84", ("B84",), "Afflux"),
+        "F9": ("'afflux calculation'!C17", ("C17",), "Number of spans"),
+        "E20": ("'afflux calculation'!C13/'afflux calculation'!C83", ("C13", "C83"),
+                "Obstructed velocity derived as discharge divided by net flow area"),
+        "I24": ("D24+'afflux calculation'!B84", ("B84",), "HFL plus afflux"),
+        "F26": ("'afflux calculation'!B84", ("B84",), "Afflux"),
+    },
+    "bedach-high": {
+        "L6": ("'afflux calculation'!C92", ("C92",), "Afflux flood level"),
+        "D7": ("'afflux calculation'!B86", ("B86",), "Afflux"),
+        "F9": ("'afflux calculation'!C19", ("C19",), "Number of spans"),
+        "E20": ("'afflux calculation'!C90", ("C90",), "Obstructed velocity"),
+        "I24": ("D24+'afflux calculation'!B86", ("B86",), "HFL plus afflux"),
+        "F26": ("'afflux calculation'!B86", ("B86",), "Afflux"),
+    },
+    "bedach-submersible": {
+        "L6": ("'afflux calculation'!C93", ("C93",), "Afflux flood level"),
+        "D7": ("'afflux calculation'!B87", ("B87",), "Afflux"),
+        "F9": ("'afflux calculation'!B21", ("B21",), "Number of spans"),
+        "E20": ("'afflux calculation'!C91", ("C91",), "Obstructed velocity"),
+        "I24": ("D24+'afflux calculation'!B87", ("B87",), "HFL plus afflux"),
+        "F26": ("'afflux calculation'!B87", ("B87",), "Afflux"),
+    },
+}
+
+
+def deck_anchorage_repairs(source, case, reference):
+    """Recover broken links only where the common SOM template and local data agree."""
+    links = ANCHORAGE_LINKS.get(case)
+    if not links:
+        return [], []
+    book = load_source_workbook(source)
+    cached = load_source_workbook(source, data_only=True)
+    template = load_source_workbook(reference)["Deck Anchorage"]
+    sheet = book["Deck Anchorage"]
+    for row in sheet.iter_rows():
+        for cell in row:
+            if cell.data_type != "f" or "#REF!" in str(cell.value) or cell.coordinate == "A2":
+                continue
+            expected = template[cell.coordinate].value
+            if not isinstance(expected, str) or cell.value.casefold() != expected.casefold():
+                raise ValueError(f"Deck Anchorage template differs at {cell.coordinate}")
+    with ZipFile(source) as package:
+        part = dict(sheet_parts(package))["Deck Anchorage"]
+    changes, evidence = [], []
+    for coordinate, (formula, references, basis) in links.items():
+        cell = sheet[coordinate]
+        if cell.data_type != "e" and "#REF!" not in str(cell.value):
+            continue
+        values = {ref: cached["afflux calculation"][ref].value for ref in references}
+        if not all(type(value) in (int, float) and isfinite(value) for value in values.values()):
+            raise ValueError(f"Anchorage source evidence is not numeric at {coordinate}")
+        original = str(cell.value)
+        changes.append((part, coordinate, original.removeprefix("="), formula))
+        evidence.append({
+            "sheet": sheet.title, "cell": coordinate, "original": original,
+            "replayed_formula": "=" + formula, "source_cells": [
+                f"afflux calculation!{ref}" for ref in references
+            ], "source_values": values, "basis": basis,
+            "status": "reconstructed_requires_engineering_review",
+        })
+    return changes, evidence
+
+
+def bedach_stress_diagram_repairs(source, sirval):
+    """Localize three links corroborated by the supplied SIRVAL drawing and caches."""
+    book = load_source_workbook(source)
+    cached = load_source_workbook(source, data_only=True)
+    drawing = load_source_workbook(sirval, data_only=True)["AbutMENT Drawing"]
+    sheet_name = "Abut Footing STRESS DIAGRAM (2)"
+    expected = {
+        "B8": "='[9]CANTILEVER AbutMENT Drawing'!K7/1000",
+        "F8": "='[9]CANTILEVER AbutMENT Drawing'!K8/1000",
+        "D18": "='[9]CANTILEVER AbutMENT Drawing'!M33/1000",
+    }
+    with ZipFile(source) as package:
+        part = dict(sheet_parts(package))[sheet_name]
+    changes, evidence = [], []
+    for coordinate, source_cell in (("B8", "K7"), ("F8", "K8"), ("D18", "M33")):
+        if book[sheet_name][coordinate].value != expected[coordinate]:
+            raise ValueError(f"Unexpected stress-diagram link at {coordinate}")
+        value = drawing[source_cell].value
+        archived = cached[sheet_name][coordinate].value
+        if type(value) not in (int, float) or not isclose(value / 1000, archived, rel_tol=1e-9):
+            raise ValueError(f"Stress-diagram source does not corroborate {coordinate}")
+        formula = f"{value:g}/1000"
+        changes.append((part, coordinate, expected[coordinate][1:], formula))
+        evidence.append({
+            "sheet": sheet_name, "cell": coordinate, "original": expected[coordinate],
+            "replayed_formula": "=" + formula,
+            "source_cells": [f"AbutMENT Drawing!{source_cell}"],
+            "source_values": {source_cell: value}, "archived_value": archived,
+            "basis": "Supplied SIRVAL drawing value divided by 1000; archived BEDACH result corroborates",
+            "status": "reconstructed_requires_engineering_review",
+        })
+    return changes, evidence

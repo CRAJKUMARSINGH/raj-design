@@ -8,6 +8,8 @@ from math import isfinite
 from pathlib import Path
 import re
 
+from project import GeometryProject
+
 
 def label(value, name):
     if not isinstance(value, str) or not value.strip():
@@ -119,7 +121,43 @@ def records(payload, key, row_type):
     return result
 
 
+def expand_deck_volume(payload, *, source=None):
+    """Convert a selected geometry into one nominal gross deck quantity line."""
+    if not isinstance(payload, dict):
+        raise ValueError("Expected a takeoff project object.")
+    if "deck" not in payload and source is None:
+        return payload
+    deck = payload.get("deck")
+    if not isinstance(deck, dict) or deck.keys() - {
+        "item", "geometry", "reference", "rate_per_m3", "rate_components", "rate_item"
+    }:
+        raise ValueError("Deck takeoff needs an item and a geometry source with optional pricing.")
+    if source is None:
+        source = deck.get("geometry"), deck.get("reference")
+    elif "geometry" in deck or "reference" in deck:
+        raise ValueError("Use the saved geometry or inline geometry with a reference.")
+    values, reference = source
+    if not isinstance(values, dict) or not {"n", "span", "width", "thickness"} <= values.keys():
+        raise ValueError("Deck geometry requires a span count, centre spacing, width and slab thickness.")
+    geometry = GeometryProject(**values)
+    reference = label(reference, "Deck geometry source")
+    pricing = {key: deck[key] for key in ("rate_per_m3", "rate_components", "rate_item") if key in deck}
+    volumes = payload.get("volumes", [])
+    if not isinstance(volumes, list):
+        raise ValueError("volumes must be a list.")
+    result = {key: value for key, value in payload.items() if key != "deck"}
+    result["volumes"] = [*volumes, {
+        "item": label(deck.get("item"), "Deck item"),
+        "description": "Nominal gross deck slab concrete",
+        "reference": f"{reference}. Centre-to-centre length × deck width × slab thickness.",
+        "count": int(geometry.n), "length_m": geometry.span, "width_m": geometry.width,
+        "depth_m": geometry.thickness, **pricing,
+    }]
+    return result
+
+
 def calculate(payload):
+    payload = expand_deck_volume(payload)
     if not isinstance(payload, dict) or payload.keys() - {"project", "currency", "rate_basis", "volumes", "bars"}:
         raise ValueError("Expected a takeoff project object with project, currency, rate_basis, volumes and bars.")
     project = label(payload.get("project"), "Project")

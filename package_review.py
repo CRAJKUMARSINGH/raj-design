@@ -1,6 +1,7 @@
-"""Package the tracked review build, pinned wheels and verified sample outputs."""
+"""Package the review source, pinned wheels and verified sample outputs."""
 
 from pathlib import Path
+import hashlib
 import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -21,17 +22,43 @@ def build_package():
     if any(not any(wheel.name.lower().startswith(prefix) for wheel in wheels) for prefix in needed):
         raise SystemExit("Download the pinned Windows Python 3.12 wheels into wheelhouse first.")
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode("utf-8").split("\0")
-    tracked = {ROOT / name for name in files if name}
+    tracked = {ROOT / name for name in files if name and (ROOT / name).is_file()}
+    root_code = {path for path in ROOT.glob("*.py") if path.is_file()}
+    documentation = {ROOT / "CASEBOOK.md", ROOT / "DESIGN-OPTIONS.md"}
     samples = {file for name in SAMPLE_RUNS for file in (OUTPUT / "verified" / name).glob("*")
                if file.is_file()}
+    sample_inputs = set((ROOT / "samples").rglob("*.json"))
     inventory = {file for file in (OUTPUT / "source-inventory").glob("*") if file.is_file()}
+    code_junction = {
+        file for file in (ROOT / "CODE-JUNCTION").iterdir()
+        if file.is_file() and file.suffix.lower() in {".xls", ".xlsx", ".pdf", ".txt"}
+        and not file.name.startswith("~$")
+    }
+    source_checks = {
+        file for folder in (
+            OUTPUT / "verified" / "code-junction",
+            OUTPUT / "verified" / "bridge-archive",
+        )
+        for file in folder.rglob("*")
+        if file.is_file() and file.suffix.lower() in {".json", ".png", ".log"}
+    }
     path = OUTPUT / "RAJ-DESIGN-Windows-Review.zip"
-    with ZipFile(path, "w", compression=ZIP_DEFLATED, compresslevel=1) as archive:
-        for file in sorted(tracked | samples | wheels | inventory):
+    candidate = path.with_suffix(".zip.tmp")
+    with ZipFile(candidate, "w", compression=ZIP_DEFLATED, compresslevel=1) as archive:
+        for file in sorted(tracked | root_code | documentation | sample_inputs | samples | wheels | inventory
+                           | code_junction | source_checks):
             archive.write(file, Path("RAJ-DESIGN") / file.relative_to(ROOT))
-    with ZipFile(path) as archive:
+    with ZipFile(candidate) as archive:
         if archive.testzip() is not None:
             raise ValueError("Review archive integrity check failed.")
+        names = archive.namelist()
+        assert not any(Path(name).name.startswith("~$") for name in names)
+        for line in (ROOT / "SOURCE-SHA256.txt").read_text(encoding="utf-8").splitlines():
+            expected, relative = line.split(maxsplit=1)
+            member = (Path("RAJ-DESIGN") / relative).as_posix()
+            assert member in names, relative
+            assert hashlib.sha256(archive.read(member)).hexdigest() == expected, relative
+    candidate.replace(path)
     print(path)
 
 

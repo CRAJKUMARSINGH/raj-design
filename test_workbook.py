@@ -12,10 +12,10 @@ from openpyxl import load_workbook
 from drawings import export
 from engine import excel_roundup
 from hydraulics import compare_som_afflux, compare_som_hydraulics, som_afflux, som_river_section
-from integration import SOM
+from integration import SOM, SOM_FOOTING, SOM_TROUGH
 from project import LegacyProject
 from reinforcement import compare_som_caps, legacy_cap_flexure
-from repair import plan_repairs
+from repair import plan_repairs, som_external_source_repairs
 from workbook import sheet_parts, write_workbook
 
 
@@ -41,6 +41,20 @@ class WorkbookTests(unittest.TestCase):
             self.assertEqual(book["HYDRAULICS"]["F4"].value, 101.0)
             self.assertEqual(book["HYDRAULICS"]["C29"].value, 554.8)
             self.assertEqual(book["HYDRAULICS"]["C35"].value, "#N/A")
+
+    def test_som_external_sources_resolve_all_direct_links(self):
+        changes, evidence = som_external_source_repairs(SOM, SOM_TROUGH, SOM_FOOTING)
+        self.assertEqual(len(changes), 42)
+        self.assertEqual(len(evidence), 42)
+        records = {(item["sheet"], item["cell"]): item for item in evidence}
+        self.assertEqual(records["STEEL IN PIER", "B16"]["replayed_formula"], '="CONCRETE MIX"')
+        self.assertEqual(records["STEEL IN PIER", "F17"]["source_values"], {"F22": 415})
+        for sheet in ("FOOTING DESIGN", "ABUTMENT FOOTING DESIGN"):
+            record = records[sheet, "E56"]
+            self.assertEqual(record["source_values"], {"D18": 3.6, "B21": 0})
+            self.assertNotIn("STRESS DIAGRAM", record["replayed_formula"])
+        self.assertTrue(all(item["status"] == "reconstructed_requires_engineering_review"
+                            for item in evidence))
 
     def test_named_results_against_som_source_and_perturbation(self):
         original = load_workbook(SOM, data_only=True)
