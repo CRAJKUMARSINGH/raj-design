@@ -1,0 +1,81 @@
+# RAJ-DESIGN project objective
+
+Build one offline Windows application that carries a bridge project from survey and design inputs through calculations, engineering checks, drawings, quantities, a bar bending schedule and the complete design report. Use the owner's archived SOM and SIRVAL workbooks as the source for legacy calculations and use the BEDACH workbooks and drawings to extend the abutment, skew and estimate workflows.
+
+The SOM Excel workbook is both the calculation specification and the publishing template. Preserve its original sources and follow the 18-section index, retaining the calculation sequence, engineering narrative, units, tables and diagrams. Generate the report from the active calculation results. Keep the formula inventory and cell comparison beside the report as supporting evidence. Record all reconstructions, competing source values and unverified assumptions.
+
+Support high-level and submersible bridges on square and skew alignments. Provide trial verification, semi-automatic dimension proposals and constrained optimisation. Recommendations depend on completion of their governing engineering checks. Distinguish the archived design method from any contemporary IRC/IS method whose editions and applicability have been independently confirmed.
+
+## Build in structural order
+
+| Stage | Work and handoff |
+| --- | --- |
+| 1. Preserve and read the sources | Hash the six owner originals and the relevant CODE-JUNCTION sources. Map workbook sheets, formula types, links, print metadata and report sections. Keep the original files available for comparison. |
+| 2. Build the project record | Register type, alignment, datum, survey, HFL, flow inputs, geometry, materials, foundation, loads and trial dimensions with units and provenance. Save revisions in JSON and SQLite. |
+| 3. Calculate and compare | Run M01–M05 for project setup, survey, hydraulics, afflux/scour and deck geometry. Run M06–M15 for live loads, combinations, pier stability and steel, footing, cap, abutment stability and footing, abutment cap/dirt wall and deck anchorage. Retain the workbook replay alongside independent checks. |
+| 4. Evaluate alternatives | Run trial and proposal modes against the same project revision. Report governing cases, withheld checks and missing inputs. Compare costs only on a stated quantity and rate basis. Enable optimisation when its engineering constraints can all be evaluated. |
+| 5. Publish coordinated outputs | Use M16–M18 for quantities, rates, BBS, drawings and the full landscape report. Export XLSX, PDF, JSON, DXF and SVG with traceable inputs, dimensions and revision references. |
+| 6. Verify the combined app | Use original SOM, SIRVAL and skew cases plus controlled changes to HFL, span, width, SBC, materials and skew. Compare figures and review statuses across the browser, workbook, PDF, drawings and estimate. Repeat the tests on a single frozen offline Windows candidate. |
+| 7. Accept the release | Close each gate on recorded evidence, with qualified independent review wherever engineering judgement is required. A project issued for use also needs approval of the actual site inputs, calculations and drawings. |
+
+## Progress recorded on 27 November 2026
+
+| Measure | Done | Due | What it measures |
+| --- | ---: | ---: | --- |
+| App implementation coverage | 35/35 · **100%** | 0/35 · **0%** | Checklist items with code or a review artifact. Some implementations have preliminary or limited scope. |
+| V1.0 release acceptance | 0/7 · **0%** | 7/7 · **100%** | Complete gates with their required evidence and disposition. |
+
+The latest combined Windows unit run passed **131 tests**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
+
+Parallel contributions are checked at their shared interfaces. The combined review corrected report-index numbering, recovered worksheet superscripts and subscripts, and replaced the synthetic SOM test geometry with archived SOM workbook geometry. Compatibility between intake, saved projects, trial modes, report, quantities and drawings remains a measured acceptance requirement.
+
+## The 35-item register
+
+Items 01–17 follow the order of the earlier review-build checklist. Items 18–35 retain their existing identifiers. The evidence column records the current implementation and the extent of verification. The last column records the condition for acceptance. A closed gate requires every applicable due condition in its group to be addressed.
+
+| Gate and item | Evidence in the review build | Acceptance work due |
+| --- | --- | --- |
+| **1 · 01 — Original sources** | The source hash manifest verifies. | Record the verified manifest with the frozen candidate. |
+| 1 · 02 — Preserved XLSX replay | The regenerated SOM workbook passed OOXML package and non-worksheet asset comparison. | Repeat across the release case matrix and document any intended compatibility changes. |
+| 1 · 03 — Indexed design report | SOM has 25 expected worksheets in a landscape report organised by the original index. | Verify complete narrative, active values and diagram coverage across supported cases. |
+| 1 · 18 — Print parity | The SOM audit maps all 76 reference pages. The afflux page was visually compared after restoring source script formatting. | Review cell content, layout, tables, diagrams and clipping across the entire output. |
+| 1 · 19 — Annexures | The SOM register follows all 18 original index sections. Eight attached archive files match their original bytes. | Obtain the missing geotechnical record and applicable approved details, and decide which archive revisions apply. |
+| **2 · 04 — Formula inventory** | Raw OOXML and ordinary-cell counts are reconciled, including shared formulas and merged ranges. | Confirm all applicable named, shared, array and external dependencies across the candidate. |
+| 2 · 05 — Cell comparison | Baseline SOM recorded 2,258 matches and 33 review items. | Verify intentional changed-input differences and independently disposition unresolved review findings. |
+| 2 · 06 — Workbook replay | Original, freshly computed and reconstructed values are distinguished in the audits. | Independently verify the source and applicability of each reconstruction. |
+| 2 · 20 — Named live-load and combination functions | Preliminary reaction and combination functions have automated checks. | Verify applicable IRC provisions, traffic cases and combinations against authoritative editions and a benchmark. |
+| 2 · 21 — Source conflicts | The review register records eight open conflicts, including SIRVAL span and SOM footing width. | Resolve each case on its own source evidence and record the decision. |
+| **3 · 07 — Project persistence** | Intake and project runs persist through JSON and SQLite and can be reloaded. | Verify migrations, revision identity and downstream invalidation across all modes. |
+| 3 · 08 — Legacy input bindings | SOM bindings include HFL, Manning roughness, silt factor, bearing capacity and embedment. | Verify all supported consumers and units across the release cases. |
+| 3 · 22 — Bridge-wide project data | Typed inputs and the intake survey review collect geometry, survey, foundation, material and load data. | Route a common confirmed project revision through all intended design modes and outputs. |
+| 3 · 23 — Sensitivity | Parameter screens identify supported computations and withhold unbound results. | Test coordinated propagation of span, width, SBC, materials and skew through calculations and artifacts. |
+| **4 · 09 — Hydraulics** | SOM hydraulic and afflux comparisons and intake cross-section calculations are available. | Confirm site datum, survey extent, governing discharge, roughness, slope and scour criteria. |
+| 4 · 10 — Footing and cap arithmetic | Source-checked SOM footing and cap arithmetic and footing-width scenarios are available. | Confirm the foundation basis, governing cases and structural checks; resolve the width conflict. |
+| 4 · 24 — Pier stability | Biaxial bearing arithmetic is available for the documented full-contact screen. | Verify loads, contact conditions and the complete bearing, sliding and overturning checks. |
+| 4 · 25 — Skew effects | Skew geometry and preliminary distribution are implemented. | Verify structural skew effects against independent benchmarks and applicable provisions. |
+| 4 · 26 — Seismic | Preliminary zone and base-shear calculations are available. | Confirm applicability, input parameters and the governing seismic analysis. |
+| 4 · 27 — Reinforcement and anchorage | Minimum-steel, tie and anchorage calculations are available at limited scope. | Complete demand, resistance and detailing checks for pier, abutment, caps, dirt wall and anchorage. |
+| **5 · 28 — Verification mode** | Trial geometry passes eligible checks and withholds foundation and other unverified conclusions. | Exercise complete governing checks and failures using verified project inputs. |
+| 5 · 29 — Proposal mode | Candidate dimensions are presented on a preliminary basis. | Verify the applicable rules and engineering override propagation. |
+| 5 · 30 — Optimisation mode | Unranked span and cost comparisons are available. The recommendation is withheld. | Complete required constraints and verify ranking and governing cases on a common cost basis. |
+| **6 · 11 — Review PDFs** | SOM, SIRVAL and both BEDACH variants regenerate. | Approve the complete report and reconcile it with the final calculations and drawings. |
+| 6 · 12 — Digital exports | Recalculated XLSX, JSON and schematic DXF/SVG are available. | Verify format, dimensions, units and provenance for the final supported scope. |
+| 6 · 13 — Archive estimates | BEDACH price and measurement comparisons exist. Historical rate seeds retain their source and date limitations. | Resolve estimate-total differences and establish the applicable dated rate schedule. |
+| 6 · 14 — Measured BOQ and BBS | Supplied measurements and bar data produce quantities and schedules. | Confirm measurement rules and reconcile the issued figures with the checked design. |
+| 6 · 31 — Design-linked quantities | Workbook-linked gross slab quantities and preliminary substructure quantities are available. | Verify deductions, foundation and abutment measurements, and itemised rate analysis. |
+| 6 · 32 — Model-driven bar schedule | A preliminary bar schedule is generated. | Validate design demand, bar shapes, bends, laps, cover, lengths and callouts against approved details. |
+| 6 · 33 — Drawing set | Schematic GAD and preliminary pier, abutment and cap details are available. | Complete and reconcile the working drawing set, including footing, anchorage and reinforcement details. |
+| **7 · 15 — Clean offline Windows install** | Pinned dependencies, local wheelhouse workflow and Windows launcher are available. | Install and run the exact frozen release candidate without internet access. |
+| 7 · 16 — Repeatable build | Package and verification scripts exist. | Build a fresh candidate from one committed tree and record the ZIP hash and test evidence. |
+| 7 · 17 — Release test matrix | Windows unit, artifact and route checks are available. | Run the complete matrix on the frozen candidate, including intentional boundary failures. |
+| 7 · 34 — Integrated design cases | Source-backed SOM/SIRVAL trial and export regressions pass. BEDACH issues have traceable comparisons. | Complete independently validated end-to-end cases across the supported bridge and alignment matrix. |
+| 7 · 35 — Independent acceptance | Gate criteria and conflict review requirements are recorded. | Qualified reviewers close applicable findings and record acceptance against the candidate. |
+
+## Acceptance record
+
+1. Freeze the candidate by commit and package SHA-256. Retain the source manifest, environment, installation evidence and test logs.
+2. Give the reviewer the source-to-output crosswalk, unexplained differences, withheld checks and the project's input and revision records. Retest affected calculations and artifacts after each disposition.
+3. For each gate, record the candidate, evidence, reviewer, date, findings and decision. Keep gates open while their criteria remain unmet.
+4. Release V1.0 after all seven gates close. Process project-specific engineering approval separately against the actual project's evidence.
+
+[Implementation mandate](AGENTS.md) · [Current project status](STATUS.md) · [Detailed acceptance procedure](REVIEW-GATE.md)
