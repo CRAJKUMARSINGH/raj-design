@@ -38,17 +38,80 @@ class TestPrintParityMissingFiles(unittest.TestCase):
             self.assertIn("status", updated["print_parity"])
 
 
+class TestWorksheetPageCoverage(unittest.TestCase):
+    def test_matching_titles_in_the_index_or_wrong_section_do_not_count(self):
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.pdfgen.canvas import Canvas
+        from print_parity import worksheet_page_coverage
+
+        sections = (("Hydraulics", ("Depth",)), ("Footing", ("Bearing", "Pressure")))
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "report.pdf"
+            pdf = Canvas(str(path), pagesize=landscape(A4))
+            for title, section, page_size in (
+                ("Index", "Depth Bearing Pressure", landscape(A4)),
+                ("Bearing", "1. Hydraulics", landscape(A4)),
+                ("Pressure", "2. Footing", A4),
+                ("Depth", "1. Hydraulics", landscape(A4)),
+            ):
+                pdf.setPageSize(page_size)
+                pdf.drawString(20, 250, title)
+                pdf.drawString(20, 230, section)
+                pdf.showPage()
+            pdf.save()
+            result = worksheet_page_coverage(path, sections)
+
+        self.assertEqual(result["status"], "review")
+        self.assertEqual(result["missing_worksheets"], ["Bearing"])
+        self.assertEqual(result["non_landscape_a4_pages"], [3])
+        self.assertFalse(result["worksheet_order_matches"])
+        self.assertEqual(result["worksheets"][0]["pages"], [4])
+
+    def test_equation_script_runs_survive_pdf_rendering(self):
+        from io import BytesIO
+        from openpyxl.cell.rich_text import CellRichText, TextBlock
+        from openpyxl.cell.text import InlineFont
+        from pypdf import PdfReader
+        from reportlab.pdfgen.canvas import Canvas
+        from template_report import script_paragraph
+
+        source = CellRichText(
+            "d", TextBlock(InlineFont(vertAlign="subscript"), "m"),
+            " < A", TextBlock(InlineFont(vertAlign="superscript"), "2/3"),
+        )
+        paragraph = script_paragraph(source, None, "Helvetica", 10)
+        paragraph.wrap(150, 100)
+        buffer = BytesIO()
+        pdf = Canvas(buffer)
+        paragraph.drawOn(pdf, 50, 50)
+        pdf.save()
+
+        page = PdfReader(buffer).pages[0]
+        self.assertIn("dm < A2/3", page.extract_text())
+        rises = [operands[0] for operands, operator in page.get_contents().operations
+                 if operator == b"Ts"]
+        self.assertTrue(any(value < 0 for value in rises))
+        self.assertTrue(any(value > 0 for value in rises))
+
+
 class TestAnnexureRegister(unittest.TestCase):
     def test_annexure_register_covers_all_sections(self):
-        """Item 19: annexure register covers all 18 sections."""
-        from annexures import annexure_register, annexure_summary
+        """The annexures use the original index's numbering and titles."""
+        import re
+        from pypdf import PdfReader
+        from annexures import annexure_register
+
         reg = annexure_register()
-        self.assertIsInstance(reg, list)
-        self.assertGreater(len(reg), 10)
-        sections = {item["section"] for item in reg}
-        # Must cover all 18 sections
-        for s in range(1, 19):
-            self.assertIn(s, sections, f"Section {s} missing from annexure register.")
+        source = Path(__file__).parent / "sources" / "01 INDEX.pdf"
+        text = PdfReader(source).pages[0].extract_text()
+        sections = {int(number): title.strip() for number, title in
+                    re.findall(r"^([0-9]+)\. +(.+)$", text, re.MULTILINE)}
+        self.assertEqual(len(sections), 18)
+        self.assertEqual({item["section"]: item["section_title"] for item in reg}, sections)
+        geotechnical = next(item for item in reg if item["name"] ==
+                            "Project geotechnical investigation")
+        self.assertEqual((geotechnical["section"], geotechnical["status"]), (10, "missing"))
+        self.assertFalse(any("SIRVAL" in item["name"] for item in reg))
 
     def test_annexure_entries_have_required_fields(self):
         from annexures import annexure_register

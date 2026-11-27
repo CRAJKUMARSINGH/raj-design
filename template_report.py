@@ -5,16 +5,21 @@ from io import BytesIO
 from itertools import accumulate
 import re
 from pathlib import Path
+from xml.sax.saxutils import escape
 from zipfile import ZipFile
 
 from openpyxl import load_workbook
+from openpyxl.cell.rich_text import CellRichText
 from openpyxl.utils import column_index_from_string
 from pypdf import PdfReader
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
+from reportlab.platypus import Paragraph
 
 from archive_drawings import available_drawings, merge_archive_drawings
 from bedach import ESTIMATE_SHEETS, numeric
@@ -107,7 +112,7 @@ def withheld_check_keys(checks):
 def text_value(cell, withheld_checks=()):
     if (cell.parent.title, cell.coordinate) in withheld_checks:
         return RECONSTRUCTED_CHECK_MESSAGE
-    value = cell.value
+    value = str(cell.value) if isinstance(cell.value, CellRichText) else cell.value
     if isinstance(value, str):
         for cells in SHEAR_CELLS.get(cell.parent.title, ()):
             if cell.coordinate == cells[0] and "actual shear stress" in value.casefold():
@@ -156,6 +161,30 @@ def sheet_size(sheet, assets):
     return last_column, last_row
 
 
+def script_paragraph(value, alignment, font, size):
+    """Render the OOXML superscript and subscript runs without changing their text."""
+    if not isinstance(value, CellRichText):
+        return None
+    markup = []
+    has_script = False
+    for run in value:
+        if isinstance(run, str):
+            markup.append(escape(run).replace("\n", "<br/>"))
+            continue
+        text = escape(run.text).replace("\n", "<br/>")
+        tag = {"superscript": "super", "subscript": "sub"}.get(run.font.vertAlign)
+        has_script |= tag is not None
+        markup.append(f"<{tag}>{text}</{tag}>" if tag else text)
+    if not has_script:
+        return None
+    style = ParagraphStyle(
+        "Cell script", fontName=font, fontSize=size, leading=size * 1.16, textColor=INK,
+        alignment={"center": TA_CENTER, "centerContinuous": TA_CENTER,
+                   "right": TA_RIGHT}.get(alignment, TA_LEFT),
+    )
+    return Paragraph("".join(markup), style)
+
+
 def prepare_rows(sheet, assets, withheld_checks=()):
     columns, rows = sheet_size(sheet, assets)
     default = sheet.sheet_format.defaultColWidth or 8.43
@@ -194,6 +223,14 @@ def prepare_rows(sheet, assets, withheld_checks=()):
                 font = "Helvetica-Bold" if cell.font.bold else "Helvetica"
                 size = max(4.6, min(13, (cell.font.sz or 10) * scale))
                 value = text_value(cell, withheld_checks)
+                script = None
+                if isinstance(cell.value, CellRichText) and value == str(cell.value):
+                    script = script_paragraph(cell.value, cell.alignment.horizontal, font, size)
+                if script:
+                    _, script_height = script.wrap(available, TOP - BOTTOM)
+                    height = max(height, script_height + 4)
+                    entries.append((cell, stop, script, font, size, 0))
+                    continue
                 if cell.data_type == "s" or cell.data_type == "str":
                     lines = [line for para in value.splitlines()
                              for line in (simpleSplit(para, font, size, available) or [""])]
@@ -263,6 +300,9 @@ def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_lev
                         pdf.line(*coordinates)
                 pdf.setFillColor(colors.HexColor("#a13d25") if cell.data_type == "e" else INK)
                 pdf.setFont(font, size)
+                if isinstance(lines, Paragraph):
+                    lines.drawOn(pdf, x + 2, top - lines.height - 2)
+                    continue
                 for i, line in enumerate(lines):
                     y = top - size - 2 - i * leading
                     alignment = cell.alignment.horizontal
@@ -312,7 +352,8 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
     is_bedach = pdf.case.startswith("bedach-")
     if is_bedach:
         note = book["TechNote"]
-        preamble_text = " ".join(cell.value for cell in note["A"] if isinstance(cell.value, str))
+        preamble_text = " ".join(str(cell.value) for cell in note["A"]
+                                 if isinstance(cell.value, (str, CellRichText)))
         spans = re.search(r"\b(\d+)\s+(?:Nos?\.?\s+of\s+)?spans\b", preamble_text, re.I)
         for index, (label, value) in enumerate((
             ("High flood level (m)", display_number(note["L8"].value, decimals=3)),
@@ -751,7 +792,7 @@ def print_reference_plates(pdf):
 
 
 def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=()):
-    book = load_workbook(source, data_only=True)
+    book = load_workbook(source, data_only=True, rich_text=True)
     withheld_checks = withheld_check_keys(withheld_checks)
     evidence = (review or {}).get("reconstruction_evidence", ())
     archive = available_drawings() if case == "som" else ()
@@ -822,7 +863,7 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
     if case == "som":
         print_reference_plates(pdf)
     if estimate:
-        estimate_book = load_workbook(estimate, data_only=True)
+        estimate_book = load_workbook(estimate, data_only=True, rich_text=True)
         with ZipFile(estimate) as package:
             estimate_assets = load_assets(package)
         for index, sheet in enumerate(estimate_book):

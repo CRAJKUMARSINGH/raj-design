@@ -257,3 +257,79 @@ def record_parity_in_audit(audit_path: str | Path, source_path: str | Path, pdf_
         data["print_parity"] = parity
         audit_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return parity
+
+
+def worksheet_page_coverage(pdf_path: str | Path, sections) -> dict:
+    """Find worksheet pages by their rendered title and section, excluding the index."""
+    expected = {
+        (name.strip(), f"{number}. {title}"): name
+        for number, (title, sheets) in enumerate(sections, 1)
+        for name in sheets
+    }
+    pages_by_header = {header: [] for header in expected}
+    non_landscape_pages = []
+    pdf = PdfReader(pdf_path)
+    for number, page in enumerate(pdf.pages, 1):
+        width, height = float(page.cropbox.width), float(page.cropbox.height)
+        if page.rotation % 180:
+            width, height = height, width
+        if abs(width - A4L_WIDTH_PT) > 0.5 or abs(height - A4L_HEIGHT_PT) > 0.5:
+            non_landscape_pages.append(number)
+        lines = (page.extract_text() or "").splitlines()
+        header = tuple(line.strip() for line in lines[:2])
+        if header in pages_by_header:
+            pages_by_header[header].append(number)
+    worksheets = [
+        {"sheet": name, "section": header[1], "pages": pages_by_header[header]}
+        for header, name in expected.items()
+    ]
+    missing = [item["sheet"] for item in worksheets if not item["pages"]]
+    first_pages = [item["pages"][0] for item in worksheets if item["pages"]]
+    in_order = first_pages == sorted(first_pages)
+    return {
+        "status": "review" if missing or non_landscape_pages or not in_order else "coverage_verified",
+        "pdf_pages": len(pdf.pages),
+        "worksheets": worksheets,
+        "missing_worksheets": missing,
+        "worksheet_order_matches": in_order,
+        "non_landscape_a4_pages": non_landscape_pages,
+        "scope": "Worksheet headings, section order and PDF page size. Cell and visual parity need separate checks.",
+    }
+
+
+def som_reference_crosswalk(reference_path: str | Path, coverage: dict) -> dict:
+    """Map physical pages in the original SOM print to worksheet or exhibit sources."""
+    known = {
+        1: "Original cover",
+        2: "SOM index",
+        17: "Abutment drawing labelled AR Chanawala in its source footer",
+        **dict.fromkeys(range(26, 31), "Archived standard slab drawing"),
+        **dict.fromkeys(range(31, 35), "SOM preamble"),
+        43: "River longitudinal section",
+        53: "Road longitudinal section",
+        59: "Blank reference page",
+    }
+    sheets = sorted(coverage["worksheets"], key=lambda item: len(item["sheet"].strip()), reverse=True)
+    pages = []
+    for number, page in enumerate(PdfReader(reference_path).pages, 1):
+        entry = {"physical_page": number}
+        if number in known:
+            pages.append({**entry, "source": known[number]})
+            continue
+        lines = (" ".join(line.split()) for line in (page.extract_text() or "").splitlines())
+        footers = [line for line in lines if re.match(r"^\d+/\{\d+\}", line)]
+        item = next((item for item in sheets if any(
+            footer.endswith(" " + " ".join(item["sheet"].split())) for footer in footers
+        )), None)
+        if item:
+            entry.update(sheet=item["sheet"], section=item["section"], generated_worksheet_pages=item["pages"])
+        else:
+            entry["source"] = "Unmapped reference page"
+        pages.append(entry)
+    return {
+        "reference": Path(reference_path).name,
+        "reference_pages": len(pages),
+        "pages": pages,
+        "unmapped_pages": [entry["physical_page"] for entry in pages
+                           if entry.get("source") == "Unmapped reference page"],
+    }

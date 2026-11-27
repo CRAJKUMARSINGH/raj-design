@@ -9,19 +9,21 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 
 from anchorage import review_som_anchorage
+from annexures import annexure_register
 from archive_drawings import available_drawings
 from bedach import review_estimate, review_footings, review_measurements
 from drawings import export_legacy_geometry
 from engine import calculate, sheet_values
 from foundation import review_som_bearing, review_som_shear_width
 from hydraulics import compare_som_afflux, compare_som_hydraulics
+from print_parity import som_reference_crosswalk, worksheet_page_coverage
 from project import LegacyProject
 from reinforcement import compare_som_caps, workbook_shear_review
 from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
                     bedach_title_array, compare_named_ayad_footing, deck_anchorage_repairs, plan_repairs,
                     som_external_source_repairs)
 from report import build
-from template_report import render
+from template_report import SECTIONS, render
 from unresolved import write_unresolved
 from workbook import load_source_workbook, sheet_parts, write_workbook
 
@@ -115,6 +117,13 @@ def audit(out, project):
             ]
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
                                                review=metadata)
+            metadata["worksheet_page_coverage"] = worksheet_page_coverage(
+                stage / "design-report.pdf", SECTIONS
+            )
+            metadata["reference_crosswalk"] = som_reference_crosswalk(
+                SOURCES / "Untitled.pdf", metadata["worksheet_page_coverage"]
+            )
+            metadata["annexures"] = annexure_register()
             for key, review in (("hydraulic_comparison", compare_som_hydraulics),
                                 ("afflux_comparison", compare_som_afflux),
                                 ("cap_flexure_comparison", compare_som_caps),

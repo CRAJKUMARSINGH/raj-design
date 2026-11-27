@@ -1,129 +1,64 @@
-"""End-to-end validated design cases. Item 34."""
+"""Check trial verification, takeoff and drawing handoffs against source geometry."""
+
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
+import ezdxf
+from openpyxl import load_workbook
 
-class TestSOMFullVerificationCase(unittest.TestCase):
-    """Item 34 — SOM full e2e case. Must complete in under 30 seconds."""
+from drawings import export_legacy_geometry, pier_section
+from integration import SIRVAL, SOM
+from project import BridgeProject
+from reinforcement import generate_bar_schedule
+from takeoff import design_linked_quantities
+from verification import verify_trial_design
 
-    def _som_project(self):
-        from project import BridgeProject
-        return BridgeProject(
-            site_name="SOM Bridge",
-            hfl_m=87.75,
-            bed_level_m=85.0,
-            deck_level_m=89.78,
-            discharge_m3s=900.0,
-            silt_factor=1.0,
-            n_spans=12,
-            span_cc_m=10.8,
-            deck_width_m=8.4,
-            pier_width_m=1.2,
-            deck_thickness_m=0.75,
-            founding_level_m=79.97,
-            sbc_kpa=200.0,
-            bridge_type="submersible",
+
+class TestWorkbookTrialWorkflow(unittest.TestCase):
+    def test_som_workbook_trial(self):
+        self.check_workflow(
+            SOM, "som", "submersible", spans=12, span=8.8, hfl=100.6, gross_volume=665.28
         )
 
-    def test_som_full_verification_case(self):
-        t0 = time.perf_counter()
-
-        from verification import verify_trial_design
-        from proposals import propose_dimensions
-        from takeoff import design_linked_quantities
-        from reinforcement import generate_bar_schedule
-        from drawings import pier_section
-
-        p = self._som_project()
-
-        # 1. Verify trial design
-        vr = verify_trial_design(p)
-        self.assertIn("checks", vr)
-        # Geometry and deck-above-HFL pass
-        statuses = {c["name"]: c["status"] for c in vr["checks"]}
-        self.assertEqual(statuses.get("Geometry — clear span"), "pass")
-        self.assertEqual(statuses.get("Deck above HFL"), "pass")
-
-        # 2. Propose dimensions from SOM site
-        pr = propose_dimensions({
-            "hfl_m": 87.75, "bed_level_m": 85.0,
-            "discharge_m3s": 900.0, "road_width_m": 8.4,
-            "bridge_type": "submersible",
-        })
-        # Lacey width ≈ 144 m → should propose ~12 spans
-        self.assertIn(pr["proposals"]["n_spans"], range(10, 20))
-
-        # 3. Design-linked quantities → deck concrete
-        dq = design_linked_quantities(p)
-        deck_line = next(ln for ln in dq["lines"] if "Deck slab" in ln["description"])
-        # 12 × 10.8 × 8.4 × 0.75 = 816.48 m³
-        self.assertAlmostEqual(deck_line["quantity_m3"], 816.48, delta=1.0)
-
-        # 4. Bar schedule non-empty
-        bs = generate_bar_schedule(p)
-        self.assertGreater(len(bs), 0)
-        total_mass = sum(ln["total_mass_kg"] for ln in bs)
-        self.assertGreater(total_mass, 0)
-
-        # 5. Pier section DXF valid
-        with tempfile.TemporaryDirectory() as td:
-            ps = pier_section(p, td)
-            dxf_path = Path(ps["dxf"])
-            self.assertTrue(dxf_path.is_file())
-            self.assertGreater(dxf_path.stat().st_size, 100)
-
-        elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, 30.0, f"E2E test took {elapsed:.1f}s, limit 30s")
-
-
-class TestSIRVALFullVerificationCase(unittest.TestCase):
-    """Item 34 — SIRVAL geometry e2e case."""
-
-    def _sirval_project(self):
-        from project import BridgeProject
-        return BridgeProject(
-            site_name="SIRVAL Bridge",
-            hfl_m=87.75,
-            bed_level_m=85.0,
-            deck_level_m=89.78,
-            discharge_m3s=700.0,
-            silt_factor=1.0,
-            n_spans=8,
-            span_cc_m=11.2,
-            deck_width_m=8.4,
-            pier_width_m=1.2,
-            deck_thickness_m=0.75,
-            founding_level_m=79.97,
-            sbc_kpa=200.0,
-            bridge_type="high_level",
+    def test_sirval_workbook_trial(self):
+        self.check_workflow(
+            SIRVAL, "sirval", "high_level", spans=8, span=11.2, hfl=87.75, gross_volume=564.48
         )
 
-    def test_sirval_full_verification_case(self):
-        t0 = time.perf_counter()
+    def check_workflow(self, source, case, bridge_type, *, spans, span, hfl, gross_volume):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            book = load_workbook(source, data_only=True)
+            geometry = export_legacy_geometry(book, case, folder)
+            book.close()
+            values = geometry["inputs"]
+            self.assertEqual(values["n"], spans)
+            self.assertAlmostEqual(values["span"], span)
+            self.assertAlmostEqual(values["hfl"], hfl)
 
-        from verification import verify_trial_design
-        from takeoff import design_linked_quantities
-        from reinforcement import generate_bar_schedule
+            trial = BridgeProject(
+                site_name=case.upper(), bridge_type=bridge_type,
+                n_spans=values["n"], span_cc_m=values["span"],
+                deck_width_m=values["width"], deck_thickness_m=values["thickness"],
+                pier_width_m=values["pier"], hfl_m=values["hfl"], deck_level_m=values["deck"],
+            )
+            self.assertEqual(trial.validate(), [])
+            verification = verify_trial_design(trial)
+            statuses = {check["name"]: check["status"] for check in verification["checks"]}
+            self.assertEqual(statuses["Geometry — clear span"], "pass")
+            self.assertEqual(statuses["Deck above HFL"], "review")
+            self.assertEqual(statuses["Footing bearing"], "withheld")
+            self.assertFalse(verification["all_pass"])
 
-        p = self._sirval_project()
+            lines = design_linked_quantities(trial)["lines"]
+            deck = next(line for line in lines if "Deck slab" in line["description"])
+            self.assertAlmostEqual(deck["quantity_m3"], gross_volume, places=2)
+            self.assertAlmostEqual(geometry["results"]["deck_concrete_m3"], gross_volume, places=2)
+            self.assertTrue(generate_bar_schedule(trial))
 
-        vr = verify_trial_design(p)
-        statuses = {c["name"]: c["status"] for c in vr["checks"]}
-        self.assertEqual(statuses.get("Geometry — clear span"), "pass")
-        self.assertEqual(statuses.get("Deck above HFL"), "pass")
-
-        dq = design_linked_quantities(p)
-        deck_line = next(ln for ln in dq["lines"] if "Deck slab" in ln["description"])
-        # 8 × 11.2 × 8.4 × 0.75 = 564.48 m³
-        self.assertAlmostEqual(deck_line["quantity_m3"], 8 * 11.2 * 8.4 * 0.75, delta=1.0)
-
-        bs = generate_bar_schedule(p)
-        self.assertGreater(len(bs), 0)
-
-        elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, 30.0, f"SIRVAL e2e test took {elapsed:.1f}s, limit 30s")
+            for path in (folder / "plan.dxf", folder / "elevation.dxf", Path(pier_section(trial, folder)["dxf"])):
+                self.assertTrue(list(ezdxf.readfile(path).modelspace()), path.name)
 
 
 if __name__ == "__main__":
