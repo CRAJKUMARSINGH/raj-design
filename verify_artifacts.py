@@ -255,6 +255,7 @@ def verify_unresolved(folder, result):
 
 
 def verify_som_source_recovery(result, book):
+    assert result["engineering_decisions"]["review_status"] == "engineering_review_required"
     width_review = result["shear_width_review"]
     assert width_review["status"] == "engineering_review_required"
     assert len(width_review["sections"]) == 2
@@ -333,6 +334,20 @@ def verify_som_archive(path, audit):
     ].indirect_reference for annotation in report.pages[0]["/Annots"])
 
 
+def verify_som_report_crosswalk(audit):
+    coverage = audit["worksheet_page_coverage"]
+    crosswalk = audit["reference_crosswalk"]
+    assert coverage["status"] == "coverage_verified"
+    assert coverage["pdf_pages"] == audit["report_pages"]
+    assert len(coverage["worksheets"]) == 25 and not coverage["missing_worksheets"]
+    assert crosswalk["reference_pages"] == 76 and not crosswalk["unmapped_pages"]
+    assert [entry["physical_page"] for entry in crosswalk["pages"]] == list(range(1, 77))
+    assert {entry["section"] for entry in audit["annexures"]} == set(range(1, 19))
+    assert any(entry["section"] == 10 and entry["status"] == "missing"
+               for entry in audit["annexures"])
+    assert audit["status"] == "engineering_review_required"
+
+
 def verify_legacy_drawings(folder, result, spans, span_cc, hfl):
     geometry = result["drawing_geometry"]
     assert geometry["inputs"]["n"] == spans
@@ -374,6 +389,7 @@ def verify(output):
         assert book["STABILITY CHECK ABUTMENT"]["E138"].value == sbc * 10
         verify_som_source_recovery(result, book)
         verify_som_archive(folder / "design-report.pdf", result)
+        verify_som_report_crosswalk(result)
         assert "should be provided" in book["FOOTING DESIGN"]["D65"].value
         assert all(math.isclose(x["named"], x["workbook"], rel_tol=1e-9)
                    for x in result["hydraulic_comparison"].values())
@@ -436,6 +452,7 @@ def verify(output):
     verify_pdf(folder / "design-report.pdf", result["report_pages"], ["0.036", "1.700"],
                shear_review=result["shear_review"])
     verify_som_archive(folder / "design-report.pdf", result)
+    verify_som_report_crosswalk(result)
     for case, source in BEDACH_SOURCES.items():
         folder = output / case
         result = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
