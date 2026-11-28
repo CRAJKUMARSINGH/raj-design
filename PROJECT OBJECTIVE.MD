@@ -1,10 +1,101 @@
 # RAJ-DESIGN project objective
 
-Build one offline Windows application that carries a bridge project from survey and design inputs through calculations, engineering checks, drawings, quantities, a bar bending schedule and the complete design report. Use the owner's archived SOM and SIRVAL workbooks as the source for legacy calculations and use the BEDACH workbooks and drawings to extend the abutment, skew and estimate workflows.
+Build one offline Windows application that carries a bridge project from survey and design inputs through calculations, engineering checks, drawings, quantities, a bar bending schedule and the complete design report. Use the owner's archived SOM and SIRVAL workbooks as the source for legacy calculations and use the BEDACH workbooks and drawings to extend the abutment, skew and estimate workflows. Use the Chitorgarh PWD project (BEDACH Bridge across Berruch River and Viroli Bridge) as the reference for multiple abutment types, wing wall design, and the base estimate framework.
 
 The SOM Excel workbook is both the calculation specification and the publishing template. Preserve its original sources and follow the 18-section index, retaining the calculation sequence, engineering narrative, units, tables and diagrams. Generate the report from the active calculation results. Keep the formula inventory and cell comparison beside the report as supporting evidence. Record all reconstructions, competing source values and unverified assumptions.
 
 Support high-level and submersible bridges on square and skew alignments. Provide trial verification, semi-automatic dimension proposals and constrained optimisation. Recommendations depend on completion of their governing engineering checks. Distinguish the archived design method from any contemporary IRC/IS method whose editions and applicability have been independently confirmed.
+
+## Archive leads for abutments and estimates
+
+### Abutment types from Chitorgarh PWD (BEDACH Bridge, Berruch and Viroli)
+
+These archive notes identify candidate precedents. Match each drawing, dimension and bar mark to the applicable project and issue before adopting it.
+
+| Type | Description | Key drawings |
+|------|-------------|--------------|
+| Gravity/reinforced concrete cantilever | BEDACH bridge abutment — stem height variable, footing 15.5 m × 7.85 m, return walls (wing walls) 4 steps × 2.5 m depth | ABUT_BEDACH01-04.pdf; cantilever abutment DETAILS 01-02.pdf |
+| Reinforced concrete with wing walls | Viroli bridge — 6-span version, abutment wall 12.0 m × 1.1 m × 3.75 m, with four return steps (0.5→2.5 m) | WINGWALL.pdf; CANTILEVER ABUTMENT BEDACH BRIDGE01.dwg |
+
+Details to verify against the cited sheets:
+- 16 mm TOR bars at 150 mm c/c (vertical main steel, footing bottom/top — ABUT_BEDACH02.pdf)
+- 12 mm TOR at 100 mm c/c both faces for dirt wall (DIRT WALL.pdf / ABUT_BEDACH04.pdf)
+- AC pipe weep holes 150 mm at 0.95 m spacing (abutment), 0.65 m (returns)
+- Footing shear stress 0.06 N/mm², Tc = 0.23 N/mm² (FOOTING REINFORCEMEN.pdf — same workbook method as SOM)
+- Footing: lf = 14.14 m, lb = 4.00 m, P = 6,531.48 kN, actual τ = 0.06 N/mm² (BERRUCH bridge)
+
+### Bar Bending Schedule (from BEDACH Bridge BBS, Chitorgarh)
+
+The BBS workbook `BAR BENDING SCHEDULE BEDACH BRIDGE.xls` records these archive bar designations for comparison:
+
+**Pier footing and pier:**
+| Mark | Shape | Dimensions (mm) | Location | Direction | Dia (mm) |
+|------|-------|-----------------|----------|-----------|----------|
+| J | Straight | 16225 × 750 | Footing bottom | Longitudinal | 20 |
+| K | Straight | 3900 × 750 | Footing bottom | Transverse | 25 |
+| L | Straight | 16225 × 750 | Footing top | Longitudinal | 12 |
+| M | Straight | 3900 × 750 | Footing top | Transverse | 12 |
+| N | Stirrup | 900 × 900 | Footing stirrups | Transverse | 16 |
+| O | Slant 45° | 2265+1000 | Pier flared bottom | Vertical | 25 |
+| P | Straight | 1250 + variable | Pier straight | Vertical | 25 |
+| Q | Lateral | 13750 × 1100 | Pier | Lateral | 12 |
+| R | Lateral | 13750+variable × 1100-4500 | Pier flared | Lateral | 12 |
+| S | Closed tie | 1160 × 1100 | Pier | Closed ties | 12 |
+| T | Open tie | 1100 | Pier | Open ties | 8 |
+
+**Abutment footing and abutment:**
+| Mark | Shape | Dimensions (mm) | Location | Direction | Dia (mm) |
+|------|-------|-----------------|----------|-----------|----------|
+| J1 | Straight | 15500 × 750 | Footing bottom | Longitudinal | 16 |
+| K1 | Straight | 7850 × 750 | Footing bottom | Transverse | 16 |
+| L1 | Straight | 15500 × 750 | Footing top | Longitudinal | 16 |
+| M1 | Straight | 3900 × 750 | Footing top | Transverse | 16 |
+| N1 | Stirrup | 900 × 900 | Footing stirrups | Transverse | 16 |
+| O1 | Slant 45° | 2265+1000 | Abutment flared bottom | Vertical | 16 |
+| P1 | Straight | 1250+variable | Abutment straight | Vertical | 16 |
+| Q1 | Lateral | 13750 × 1100 | Abutment | Lateral | 12 |
+| R1 | Lateral | 13750+variable | Abutment flared | Lateral | 12 |
+
+### Base Estimate Framework (Intali BHadsoda New.xlsx, Chitorgarh)
+
+The `Bridge Berrruch Revised` and `Bridge Viroli Revised` sheets provide a historical item-wise BOQ framework. The rate column requires an approved effective date for use in a new estimate. The source workbook SHA-256 is `7359b8fa3b1b130259138951da19ea09164ccf60541745a4ee973211a13d04b6`.
+
+| BSR Item | Description | Rate (₹/unit) | Unit |
+|----------|-------------|---------------|------|
+| 13.1.1.4 | Earthwork excavation ordinary soil ≤3m | 68 | Cum |
+| 13.1.1.5 | Earthwork excavation ordinary soil ≤5m | 80 | Cum |
+| 13.1.3.2 | Earthwork soft rock | 103 | Cum |
+| 13.1.4.1 | Earthwork hard rock | 364 | Cum |
+| 14.6.1.2 | PCC M-15 (foundation filling) | 3,863 | Cum |
+| 14.6.1.3 | PCC M-20 (blinding/levelling) | 4,356 | Cum |
+| 14.6.1.6 | RCC M-25 (foundation) | 4,708 | Cum |
+| 14.13.1 | HYSD reinforcement in foundation | 85,000 | t |
+| 15.5.1.1.1 | RCC M-25 substructure | 4,596 | Cum |
+| 15.9.1 | Steel in substructure | 85,000 | t |
+| 15.16 | AC pipe weep holes 150 mm | 129 | Rm |
+| 15.17.2 | Granular fill | 548 | Cum |
+| 15.18 | Filter media | 793 | Cum |
+| 16.1.1.3.1 | RCC superstructure (deck slab) | 5,625 | Cum |
+| 16.2 | HYSD bars in superstructure | 85,000 | MT (incl. anchorage) |
+| 16.4 | RCC wearing coat | 8,743 | Cum |
+
+**Berruch Bridge (12-span, 10.80m skew, 30°):**
+- Substructure RCC: 1,639.77 m³ at ₹4,596 → ₹75,36,383
+- Foundation PCC M-15: 1,213.74 m³ at ₹3,863, row 47. Foundation RCC M-25: 1,410.58 m³ at ₹4,708, row 60.
+- Deck-slab estimate line: 1,646.295 m³ at ₹5,625 → ₹92,60,409.38, row 103.
+- Steel at 1.5%: 166.1 MT foundation + 186.65 MT substructure
+
+**Viroli Bridge (6-span, 10.80m):**
+- Substructure RCC: 759.12 m³ at ₹4,596 → ₹34,88,916
+- Foundation PCC M-15: 574.41 m³ at ₹3,863, row 35. Foundation RCC M-25: 596.04 m³ at ₹4,708, row 48.
+- Deck slab: 719.17 m³ at ₹5,625 → ₹40,45,345
+- Anchorage bars (25 mm, 204 Nos.): 1.77 MT at ₹85,000 → ₹1,50,450
+
+The steel estimate uses 7,850 kg/m³ for quantity calculations and ₹85,000/t for pricing. See columns G and K in Berruch rows 63 and 83 and Viroli rows 51 and 71.
+
+### Workbook evidence
+
+Use the formula inventory for each exact workbook and revision. Record any cached-only variant separately and verify any reconstructed formula against project-specific source cells. `Intali BHadsoda New.xlsx` in `E:\BRIDGE DESIGN\CHITORGARH PWD` adds a historical BOQ reference. The app's dated rate selection continues to require an approved effective date.
 
 ## Build in structural order
 
@@ -18,7 +109,7 @@ Support high-level and submersible bridges on square and skew alignments. Provid
 | 6. Verify the combined app | Use original SOM, SIRVAL and skew cases plus controlled changes to HFL, span, width, SBC, materials and skew. Compare figures and review statuses across the browser, workbook, PDF, drawings and estimate. Repeat the tests on a single frozen offline Windows candidate. |
 | 7. Accept the release | Close each gate on recorded evidence, with qualified independent review wherever engineering judgement is required. A project issued for use also needs approval of the actual site inputs, calculations and drawings. |
 
-## Progress recorded on 27 November 2026
+## Progress recorded on 28 November 2026
 
 | Measure | Done | Due | What it measures |
 | --- | ---: | ---: | --- |
@@ -28,6 +119,15 @@ Support high-level and submersible bridges on square and skew alignments. Provid
 The combined Windows regression run on 27 November passed **133 tests in 55.868 seconds**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
 
 Parallel contributions are checked at their shared interfaces. The combined review corrected report-index numbering, recovered worksheet superscripts and subscripts, and replaced the synthetic SOM test geometry with archived SOM workbook geometry. Compatibility between intake, saved projects, trial modes, report, quantities and drawings remains a measured acceptance requirement.
+
+### Merge review on 28 November 2026
+
+| Seam checked | Finding and disposition |
+| --- | --- |
+| Decision record → browser and calculation audit | The repository records 27 selections. The browser conflict register and the SOM audit now retain independent review status for those selections. The footing comparison still runs the three source widths with the same active loads. |
+| Source choices → workbook and verified output | The selected SOM founding level is recorded as 88.19 m RL. The baseline replay gives 91.97 m RL at `STABILITY CHECK FOR PIER!E20`. Both records remain visible for geology and datum review. The packaging check also caught an incompatible footing-scenario order, which was restored to replay, pier-plan and Ayad. |
+| Archive estimate → price and quantity | Berruch and Viroli source rows identify 7,850 kg/m³ as a quantity input and ₹85,000/t as the archived steel rate. PCC M-15 and RCC M-25 have distinct quantities and rates. |
+| Untracked structural translation → app and package | The draft ran 17 tests. Three failed: Class A reaction, governing case naming and required hoop area. Some load scenarios return fixed archive values, which do not verify propagation when inputs change. The draft remains outside the committed app and review ZIP. |
 
 ### Gate scorecard and parallel work
 

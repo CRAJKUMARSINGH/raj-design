@@ -23,6 +23,7 @@ from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
                     bedach_title_array, compare_named_ayad_footing, deck_anchorage_repairs, plan_repairs,
                     som_external_source_repairs)
 from report import build
+from structural import compare_structural
 from template_report import SECTIONS, render
 from unresolved import write_unresolved
 from workbook import load_source_workbook, sheet_parts, write_workbook
@@ -45,7 +46,7 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
                  reconstruction_evidence=(), array_values=None, restore_deck_heading=False):
     start = perf_counter()
     changes = [*plan_repairs(source, som=som, restore_deck_heading=restore_deck_heading), *reconstructed]
-    with TemporaryDirectory() as temp:
+    with TemporaryDirectory(prefix=".calc-", dir=output) as temp:
         candidate = Path(temp) / source.name
         write_workbook(source, candidate, overrides, repairs=changes)
         raw = calculate(candidate, {}, typed=True)
@@ -95,21 +96,16 @@ def audit(out, project):
                         if item["source_workbook"] == SOM_FOOTING.name:
                             item["basis"] = (
                                 "SOM footing values used for archived replay (3.60 m). "
-                                f"Named Ayad source D18 = {width:.2f} m (different bridge, rejected). "
-                                "Confirmed design width is 3.80 m per DESIGN-DECISIONS.md Q9-A."
+                                f"Named Ayad source D18 = {width:.2f} m conflicts with the archived SOM replay. "
+                                "The 3.80 m pier-plan width is a separate review scenario."
                             )
             metadata = run_workbook(SOM, stage, project.overrides, som=True,
                                     reconstructed=reconstructed, reconstruction_evidence=evidence)
             if ayad:
                 metadata["ayad_footing_comparison"] = ayad
-            # Record the confirmed engineering decisions
-            metadata["confirmed_decisions"] = {
+            metadata["engineering_decisions"] = {
                 "decision_record": "DESIGN-DECISIONS.md",
-                "confirmed_date": "2026-11-27",
-                "conflicts_closed": 8,
-                "open_conflicts": 0,
-                "confirmed_footing_width_m": 3.80,
-                "confirmed_footing_width_source": "STABILITY CHECK FOR PIER!G52 and archived pier section drawing",
+                "review_status": "engineering_review_required",
             }
             workbook = stage / "recalculated.xlsx"
             calculated = load_workbook(workbook, data_only=True)
@@ -144,6 +140,10 @@ def audit(out, project):
                     metadata[key] = review(calculated)
                 except (ValueError, TypeError) as error:
                     metadata[f"{key}_unavailable"] = str(error)
+            try:
+                metadata["structural_comparison"] = compare_structural(calculated)
+            except (ValueError, TypeError, KeyError) as error:
+                metadata["structural_comparison_unavailable"] = str(error)
         elif project.case == "sirval":
             anchorage, evidence = deck_anchorage_repairs(SIRVAL, "sirval", SOM)
             metadata = run_workbook(SIRVAL, stage, {}, reconstructed=anchorage,

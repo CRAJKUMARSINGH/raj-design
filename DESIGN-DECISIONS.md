@@ -1,8 +1,11 @@
 # RAJ-DESIGN — Master Engineering Decision Record
 
-**Owner confirmation date:** 27 November 2026  
-**Confirmed by:** Project owner (all 27 Option A answers)  
-**Status:** CONFIRMED — locked into software. No recalculation required.  
+**Repository decision record date:** 27 November 2026
+
+**Recorded selection:** Option A for all 27 questions. The merge review verified the repository record. Original approval evidence and independent dispositions are due.
+
+**Status:** Recorded for review. The original workbook replay and alternative calculations retain their source provenance.
+
 **Reference workbook:** `Stability Analysis SUBMERSIBLE BRIDGE ACROSS SOM RIVER 1(1).xlsx`  
 SHA-256: `1de438cbc312c2924be015cc5264f62077ea1d3d0e695fc8acf5790700c36371`
 
@@ -20,7 +23,7 @@ Afflux sheet uses 902.15 m³/s (rounded) for downstream calculation. Both branch
 
 ### Q3 — SOM foundation condition
 **Selected: A — Founding on rock at 88.19 m RL, 1.5 m embedment**  
-Source: workbook STABILITY CHECK FOR PIER!E19–E20; preamble page 33.
+The merged replay gives 91.97 m RL at `STABILITY CHECK FOR PIER!E20` with 1.50 m embedment at `E19`. Reconcile the recorded 88.19 m RL against the original field investigation and survey datum.
 
 ### Q4 — SOM deck level
 **Selected: A — 101.60 m RL**  
@@ -52,7 +55,7 @@ Source: FOOTING DESIGN!D14. el/lf and eb/lb within middle-third → full contact
 Engineering note: Original workbook E56 used lb = 3.60 m from an external aqueduct source.  
 Corrected to 3.80 m per the pier footing plan and archived drawing.  
 Shear stress changes from 0.0504 → 0.0561 N/mm²; both are well below Tc = 0.23 N/mm².  
-ACTION REQUIRED IN CODE: update `review_som_shear_width` to report 3.80 m as the confirmed value.
+The software compares 3.80 m against the 3.60 m replay and 4.20 m Ayad scenarios. Accepting the applicable interpolation width requires independent review.
 
 ### Q10 — Abutment footing dimensions
 **Selected: A — 17.0 m × 8.05 m**  
@@ -149,22 +152,21 @@ INR 987.60 lakh figure in the technical report text is a stale draft value.
 
 ---
 
-## Conflict closure summary
+## Recorded choices for the eight conflicts
 
 | Conflict ID | Description | Decision |
 |---|---|---|
-| CONF-01 | SIRVAL span: 10.80 vs 11.20 m c/c | **CLOSED** — 11.20 m c/c (Q15-A) |
-| CONF-02 | SOM discharge: unrounded vs rounded | **CLOSED** — 899.93 m³/s governs (Q2-A) |
-| CONF-03 | Anchorage bar area coefficient | **CLOSED** — 0.785 coefficient retained (Q12-A) |
-| CONF-04 | Pier pressure −12 kN/m² deduction | **CLOSED** — net subgrade stress basis confirmed (Q7-A) |
-| CONF-05 | Shear conclusion legacy wording | **CLOSED** — 3.80 m footing confirmed; actual shear 0.056 N/mm² < 0.23 N/mm² (Q9-A) |
-| CONF-06 | Footing width 3.6 vs 3.8 vs 4.2 m | **CLOSED** — 3.80 m (Q9-A); original E56 used 3.60 m (external error, documented) |
-| CONF-07 | Estimate vs technical report total | **CLOSED** — general abstract totals govern (Q27-A) |
-| CONF-08 | IRC edition applicability | **CLOSED** — IRC:21-1987 / IRC:6-1966 / IRC:78-1983 basis (Q18-A) |
+| CONF-01 | SIRVAL span: 10.80 vs 11.20 m c/c | **RECORDED FOR REVIEW** — 11.20 m c/c (Q15-A) |
+| CONF-02 | SOM discharge: unrounded vs rounded | **RECORDED FOR REVIEW** — 899.93 m³/s governs (Q2-A) |
+| CONF-03 | Anchorage bar area coefficient | **RECORDED FOR REVIEW** — 0.785 coefficient retained (Q12-A) |
+| CONF-04 | Pier pressure −12 kN/m² deduction | **RECORDED FOR REVIEW** — net subgrade stress basis confirmed (Q7-A) |
+| CONF-05 | Shear conclusion legacy wording | **RECORDED FOR REVIEW** — 3.80 m footing confirmed; actual shear 0.056 N/mm² < 0.23 N/mm² (Q9-A) |
+| CONF-06 | Footing width 3.6 vs 3.8 vs 4.2 m | **RECORDED FOR REVIEW** — 3.80 m (Q9-A); original E56 used 3.60 m (external error, documented) |
+| CONF-07 | Estimate vs technical report total | **RECORDED FOR REVIEW** — general abstract totals govern (Q27-A) |
+| CONF-08 | IRC edition applicability | **RECORDED FOR REVIEW** — IRC:21-1987 / IRC:6-1966 / IRC:78-1983 basis (Q18-A) |
 
-**All 8 engineering conflicts resolved. No open conflicts remain.**
+**Independent disposition remains open for all eight conflicts.**
 
 ---
 
-*This document is the authoritative design decision record for RAJ-DESIGN V1.0.  
-It must be reviewed and approved by a qualified IRC-registered engineer before the design is used for construction.*
+See [the acceptance procedure](REVIEW-GATE.md) for evidence requirements and engineering sign-off.

@@ -16,7 +16,9 @@ from test_intake import filled_template, packed
 
 
 def verify():
-    with TemporaryDirectory() as directory:
+    scratch = app.ROOT / "output"
+    scratch.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix="http-test-", dir=scratch) as directory:
         root = Path(directory)
         with patch.object(app, "ROOT", root), patch.object(app, "RUNS", root / "projects"):
             with app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as server:
@@ -110,6 +112,15 @@ def check_routes(client):
     status, _, content = request("GET", "/")
     assert status == 200 and b"SIRVAL high-level" in content and b"BEDACH high-level skew" in content
     assert b'href="/casebook"' in content
+    assert b'href="/review-gate"' in content
+    status, _, content = request("GET", "/conflicts")
+    assert status == 200 and b"Recorded choice" in content and b"Independent review" in content
+    status, _, content = request("GET", "/conflicts.json")
+    assert status == 200
+    conflicts = json.loads(content)
+    assert len(conflicts) == 8 and all(
+        item["status"] == "open" and item["decision_status"] == "recorded_for_review" for item in conflicts
+    )
     check_intake(client, request)
     client.request("POST", "/verify", json.dumps({"alignment": "skew", "skew_deg": 20}),
                    {"Content-Type": "application/json"})

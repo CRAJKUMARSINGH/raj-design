@@ -18,14 +18,13 @@ class FoundationTests(unittest.TestCase):
         review = review_som_shear_width(book, {"D18": 3.6, "B21": 0}, {"D18": 4.2, "B21": 0})
         for section, expected_ayad in zip(review["sections"], (125.4534972207495, 157.84964761904763)):
             self.assertTrue(all(item["matches"] for item in section["baseline_comparison"].values()))
-            # Confirmed (3.80 m) is now first, replay (3.60 m) second, Ayad (4.20 m) third
-            confirmed, replay, ayad = section["scenarios"]
-            self.assertAlmostEqual(confirmed["width_m"], 3.8, places=5)
+            replay, pier_plan, ayad = section["scenarios"]
+            self.assertAlmostEqual(pier_plan["width_m"], 3.8, places=5)
             self.assertAlmostEqual(replay["width_m"], 3.6, places=5)
             self.assertAlmostEqual(ayad["width_m"], 4.2, places=5)
-            self.assertEqual([round(row["width_m"], 1) for row in section["scenarios"]], [3.8, 3.6, 4.2])
+            self.assertEqual([round(row["width_m"], 1) for row in section["scenarios"]], [3.6, 3.8, 4.2])
             self.assertAlmostEqual(ayad["outputs"]["E56"], expected_ayad, places=5)
-            self.assertGreater(ayad["outputs"]["E58"], confirmed["outputs"]["E58"])
+            self.assertGreater(ayad["outputs"]["E58"], pier_plan["outputs"]["E58"])
             self.assertLess(ayad["outputs"]["E68"], replay["outputs"]["E68"])
         self.assertIsNone(legacy_shear_strip(3.6, 0, 100, 800, 16, 200)["E68"])
         with self.assertRaises(ValueError):

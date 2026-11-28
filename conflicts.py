@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# Decision record: all 8 conflicts confirmed closed by project owner on 27 November 2026.
+# The decision record preserves selected options pending independent engineering review.
 # Full decision text is in DESIGN-DECISIONS.md.
 
 KNOWN_CONFLICTS: list[dict] = [
@@ -21,7 +21,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "11.20 m c/c (Option A — stability worksheet values govern)",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-02",
@@ -37,7 +38,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "899.93 m³/s governs (Option A); afflux sheet rounded branch retained for downstream use",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-03",
@@ -54,7 +56,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "0.785 coefficient retained (Option A) — 38.19 kN/bar, FOS = 34.59 confirmed",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-04",
@@ -74,7 +77,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "137.30 kN/m² (Option A) — net subgrade contact stress basis confirmed",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-05",
@@ -93,7 +97,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "Computed comparison published in report (Option A); legacy text retained in workbook",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-06",
@@ -114,7 +119,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "3.80 m (Option A) — confirmed by pier footing plan and archived drawing",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-07",
@@ -132,7 +138,8 @@ KNOWN_CONFLICTS: list[dict] = [
         ],
         "decision": "General abstract totals govern (Option A); 987.60 lakh is a stale draft figure",
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
     {
         "id": "CONF-08",
@@ -154,13 +161,14 @@ KNOWN_CONFLICTS: list[dict] = [
             "Seismic Zone II — wind governs. Live load: Class AA Tracked + Class A, one lane."
         ),
         "decision_date": "2026-11-27",
-        "status": "closed",
+        "status": "open",
+        "decision_status": "recorded_for_review",
     },
 ]
 
 
 def conflict_register() -> list[dict]:
-    """Return the list of known engineering conflicts (all closed as of 2026-11-27)."""
+    """Return conflict status alongside the recorded design decisions."""
     return list(KNOWN_CONFLICTS)
 
 

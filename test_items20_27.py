@@ -124,15 +124,15 @@ class TestConflictRegister(unittest.TestCase):
             for field in ("id", "location", "description", "evidence", "alternatives", "status"):
                 self.assertIn(field, c)
 
-    def test_all_conflicts_closed(self):
-        """All 8 conflicts confirmed closed by owner on 2026-11-27 (DESIGN-DECISIONS.md)."""
+    def test_recorded_choices_leave_independent_conflicts_open(self):
         from conflicts import conflict_register, all_closed, open_conflicts
         for c in conflict_register():
-            self.assertEqual(c["status"], "closed", f"{c['id']} still open")
+            self.assertEqual(c["status"], "open")
+            self.assertEqual(c["decision_status"], "recorded_for_review")
             self.assertIn("decision", c)
             self.assertIn("decision_date", c)
-        self.assertTrue(all_closed())
-        self.assertEqual(open_conflicts(), [])
+        self.assertFalse(all_closed())
+        self.assertEqual(len(open_conflicts()), 8)
 
 
 class TestBridgeProject(unittest.TestCase):

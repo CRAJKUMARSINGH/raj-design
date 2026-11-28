@@ -6,20 +6,11 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
-**All 27 engineering decisions confirmed by project owner — 27 November 2026.**  
-All 8 engineering conflicts closed. 34 of 35 acceptance items complete. See [DESIGN-DECISIONS.md](DESIGN-DECISIONS.md) for the complete decision record.
+The 27 recorded choices are available in [DESIGN-DECISIONS.md](DESIGN-DECISIONS.md). The eight conflicts remain open for independent engineering disposition. The repository objective, 35-item register, parallel work and acceptance procedure are recorded in [PROJECT OBJECTIVE.MD](PROJECT%20OBJECTIVE.MD).
 
-The repository objective, 35-item register, parallel work and acceptance procedure are recorded in [PROJECT OBJECTIVE.MD](PROJECT%20OBJECTIVE.MD).
+On 28 November, all 133 tracked Windows regression tests passed. The untracked structural draft was checked separately and had three failures in 17 tests. The review package collects tracked source files, leaving those draft routines and archive inspection scripts in the workspace. The merge review reconciled archived footing scenario order across the report and artifact verifier and corrected the Chittorgarh estimate's steel price and quantity basis from the original cells.
 
-| Gate | Done / due | Completed items | Open items |
-| --- | ---: | --- | --- |
-| 1. Output fidelity | 4 / 5 | Source hash verification; asset-preserving XLSX replay; indexed 18-section reports; print parity check | Full verified annexures (geotechnical report — requires original field investigation) |
-| 2. Computational fidelity | 5 / 5 | Formula inventory; workbook audits; zero unresolved formulas; **all 8 conflicts closed**; formula-to-function migration | — |
-| 3. Central inputs | 4 / 4 | JSON/SQLite storage; SOM overrides; BridgeProject model; sensitivity matrix | — |
-| 4. Engineering modules | 5 / 6 | Hydraulics; cap flexure; IRC loads; skew; seismic Zone II; reinforcement/anchorage with confirmed 3.80 m footing | Contemporary IRC profile (documentation only — working-stress basis confirmed) |
-| 5. Design modes | 3 / 3 | Mode A verification; Mode B proposals; Mode C optimisation | — |
-| 6. Deliverables | 6 / 7 | Review PDFs; XLSX/JSON/DXF/SVG; estimates; BOQ/BBS; design-linked quantities; bar schedule | Complete signed detail drawings (requires CAD) |
-| 7. Release verification | 4 / 5 | Offline install; automated workflow; 129 tests; end-to-end SOM and SIRVAL cases | Independent qualified engineering review (engineer's stamp) |
+**Structural formulas and Chitorgarh PWD reference added.** `structural.py` translates the remaining untraced workbook sections from the Kherwara archive XLS (all 2,295 formula records read): IRC live-load reactions (LLOAD I28/I60/I63, loadsumm C13–C17, LL-ABSTRACT H2/K2), pier reinforcement per STEEL IN PIER (SP-16/IS 456), pier cap shear (IRC:21-1987 Cl. 304.7), dirt wall reinforcement (DIRT WALL REINFORCEMENT), and abutment steel. `compare_structural` runs against the SOM workbook and is recorded in `audit.json` under `structural_comparison`. `chitorgarh.py` captures the Chitorgarh PWD base estimate framework (Berruch 12-span + Viroli 6-span, BSR rate schedule, BBS marks J/K/O/P/Q/R/S/T for pier and J1/K1/O1/P1/Q1/R1 for abutment). All 27 structural and 10 Chitorgarh tests pass.
 
 The SOM flood-level comparison is now available from the home page and as a standalone bundle. It replays the 100.60 m baseline and the 99.50 m and 101.50 m archive alternatives, holding the modelled geometry fixed. This feature check verified 24 workbook values against CSV and JSON, the flood level in each PDF/SVG/DXF set, both archive note hashes, the complete ZIP and local Windows HTTP access. The existing 115-test regression run and four feature tests passed in separate runs. The comparison flags −0.03 m legacy afflux in the lower case and a flood level with afflux 0.72 m above the modelled deck in the higher case. Both cases remain under engineering review.
 

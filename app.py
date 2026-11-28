@@ -389,7 +389,7 @@ confirm load cases and footing geometry before comparing stresses.</p>
                 results = audit(folder, project)
             save_run(kind, inputs, results, folder, run_id)
         except Exception as error:
-            self.log_error("%r", error)
+            self.log_error("%s", error)
             return self.send_error(500, "This project run failed. See the console log for details.")
         self.send_response(303)
         self.send_header("Location", f"/runs/{run_id}")
@@ -401,7 +401,8 @@ confirm load cases and footing geometry before comparing stresses.</p>
             return self.respond(json.dumps(conflicts, indent=2, ensure_ascii=False), "application/json")
         rows = "".join(
             f"<tr><td>{escape(c['id'])}</td><td>{escape(c['location'])}</td>"
-            f"<td>{escape(c['description'])}</td><td>{escape(c['status'])}</td></tr>"
+            f"<td>{escape(c['description'])}</td><td>{escape(c.get('decision', ''))}</td>"
+            f"<td>{escape(c['status'])}</td></tr>"
             for c in conflicts
         )
         body = (
@@ -409,7 +410,8 @@ confirm load cases and footing geometry before comparing stresses.</p>
             '<body style="font-family:sans-serif;max-width:1050px;margin:auto;padding:24px">'
             '<h1>Engineering Conflicts</h1>'
             '<table border="1" cellpadding="6" cellspacing="0">'
-            '<thead><tr><th>ID</th><th>Location</th><th>Description</th><th>Status</th></tr></thead>'
+            '<thead><tr><th>ID</th><th>Location</th><th>Description</th>'
+            '<th>Recorded choice</th><th>Independent review</th></tr></thead>'
             f'<tbody>{rows}</tbody></table>'
             '<p><a href="/conflicts.json">Download JSON</a> | <a href="/">Home</a></p></body></html>'
         )
