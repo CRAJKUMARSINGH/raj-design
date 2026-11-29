@@ -2,8 +2,20 @@
 
 **Owner:** Rajkumar Singh, Civil & Structural Engineer  
 **Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`  
-**Record date:** 28 November 2026  
+**Record date:** 29 November 2026  
 **Software version:** V1.0 (acceptance gates open — engineering review required before construction use)
+
+**Last independent verification (29 November 2026, `master`):**
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Full test suite | `.venv\Scripts\python.exe -m unittest discover` | **162 tests, OK** |
+| Structural + Chitorgarh suite | `.venv\Scripts\python.exe -m unittest test_structural` | **28 tests, OK** (the earlier 3 failures are closed) |
+| Browser end-to-end | `.venv\Scripts\python.exe verify_http.py` | **PASS** — intake, geometry, takeoff, SOM/SIRVAL/BEDACH, PDF/JSON/CSV download |
+| Source hashes + artifacts | `.venv\Scripts\python.exe verify_artifacts.py` | **PASS** — all manifests verified, 0 unresolved in all four baseline cases |
+| Release ZIP integrity | `zipfile.testzip()` on all `output/*.zip` | **PASS** — 5 archives, no corrupt entries |
+
+All checks were run locally on Windows x64 with CPython 3.12.14 against the merged checkout. These confirm the software and artifacts are green; they do **not** close the seven V1.0 acceptance gates, which require engineering evidence (see below).
 
 ---
 
@@ -93,6 +105,35 @@ Engineering review by an IRC-qualified engineer is required. See `REVIEW-GATE.md
 
 ---
 
+## Registered task — abutment types and estimation (Chitorgarh PWD, 29 November 2026)
+
+**Source:** `E:\BRIDGE DESIGN\CHITORGARH PWD`  
+**Purpose:** bring multiple real abutment types and the project's published estimate framework into the repo as first-class, traced references, using the same evidence discipline as the SOM primary workbook.
+
+The task is registered as a distinct acceptance item under Stages 4–6. It is partly implemented (`chitorgarh.py`, `read_chitorgarh.py`, 10 `test_structural.ChitorgarhAbutmentTests`) and partly open.
+
+| Sub-task | Scope | Status |
+|----------|-------|--------|
+| A1 Abutment type catalogue | Berruch cantilever RC + Viroli cantilever RC; footing plans, wall dims, return steps, bar dia/spacing from DISPATCH PDFs | ✅ recorded in `ABUTMENT_TYPES` |
+| A2 Bar bending schedule marks | Pier J/K/L/M/N/O/P/Q/R/S/T; abutment J1/K1/L1/M1/N1/O1/P1/Q1/R1, from `BAR BENDING SCHEDULE BEDACH BRIDGE.xls` | ✅ recorded in `PIER_BBS_MARKS`, `ABUTMENT_BBS_MARKS` |
+| A3 Base estimate framework | BSR Road 2022 rates (16 items) from `Intali BHadsoda New.xlsx` — Bridge Berrruch Revised + Bridge Viroli Revised | ✅ recorded in `BSR_RATES`, `estimate_substructure`, `estimate_foundation` |
+| A4 Reference quantities | Berruch 12-span 30° skew and Viroli 6-span square key quantities and BSR totals | ✅ recorded in `BERRUCH_BRIDGE_REF`, `VIROLI_BRIDGE_REF` |
+| A5 **Formula recovery from `plus*` workbooks** | `plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xls`, `plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx`, `plus Stability Analysis HIGH LEVEL BRIDGE - VIROLI.xls` are cache-only (devoid of live formulae). Recover each formula by **similitude**: take the pattern from the matching Kherwara/SIRVAL stability sheet, rebind every operand to the Chitorgarh workbook's own cells, units and load cases, and link the repaired heading to that workbook's own title cell | 🔲 Open — 3 workbooks queued |
+| A6 Latest estimate intake | The owner reports a newer estimate at `INITIAL BASE EXCEL SHARED\`. **This path was not present on this workstation** (`E:\`, `D:\`, `C:\Users\Rajkumar` searched 29 Nov 2026). Obtain the folder, then transcribe its rates/quantities with source cells like A3 | 🔲 Blocked — source not supplied |
+| A7 Dispatch PDF evidence | `DISPATCH 21 NOV 2025\` (gad, pier reinf, pier foundation, cantilever abutment 01/02, wingwall, dirt wall) and `DISPATCH 06 JAN 2026\` (ABUT_BEDACH01–04, FOOTING REINFORCEMEN, layout, standard slab set) | 🔲 Partly cited in prose; byte-level annexure capture due |
+
+### Tidbits captured from the Chitorgarh workbooks and drawings
+
+- **Berruch Bridge (submersible, 30° skew):** 12 spans at 10.80 m c/c, 11 piers, 2 abutments. Key quantities: hard-rock excavation 2,288.99 m³; RCC M-25 foundation 1,410.58 m³; RCC M-25 substructure 1,639.77 m³; deck-slab RCC 1,646.295 m³ (Bridge Berrruch Revised `I103`, cost `L103` = ₹92,60,409.375); steel foundation 166.10 MT, substructure 186.65 MT.
+- **Viroli Bridge (submersible, square):** 6 spans at 10.80 m c/c, 5 piers, 2 abutments. Abutment wall 12.0 × 1.1 × 3.75 m; 5 return steps (0.5–2.5 m) × 7.0 m long; footing 14.14 × 4.0 m; vertical load **P = 6,531.48 kN**; footing shear **τ = 0.06 N/mm² < Tc = 0.23 N/mm²**. Key quantities: soft-rock excavation 493.99 m³; hard-rock 1,039.17 m³; RCC foundation 596.04 m³; substructure 759.12 m³; deck slab 719.17 m³; anchorage bars 25 mm 1.77 MT.
+- **Abutment footing reinforcement:** Berruch footing 15.5 × 7.85 m (marks J1/K1, 16 mm TOR @ 150); Viroli footing per `FOOTING REINFORCEMEN.pdf` (14.14 × 4.0 m). Dirt wall / wing wall: 12 mm TOR @ 100 mm c/c both faces.
+- **BEDACH issue check:** the archived submersible workbook, arrangement drawing and bar schedule copies differ in **support spacing by 0.400 m** — flagged as `engineering_review_required` (see `output/bedach-issue/issue.json`).
+- **Rate base:** all BSR Road 2022 rates carry **no verified effective date** in the workbook; steel at ₹85,000/MT (foundation 14.13.1, substructure 15.9.1, superstructure 16.2). Steel percentages taken as foundation 1.50%, substructure 1.45%, superstructure 1.50%.
+
+Recorded in `chitorgarh.py`; tests in `test_structural.py::ChitorgarhAbutmentTests`.
+
+---
+
 ## Reference projects
 
 | Project | Type | Spans | Span c/c | Use in repo |
@@ -174,25 +215,35 @@ Engineering review by an IRC-qualified engineer is required. See `REVIEW-GATE.md
 
 ## Implementation percentage and acceptance
 
-### Implementation coverage: **100% (35/35 items have code)**
+Three different numbers matter, and they are not the same thing:
 
-Every one of the 35 checklist items has a working Python function, test, or verified artifact. No item is a stub without output.
+| Measure | Value | Meaning |
+|---------|------:|---------|
+| Code coverage | **95%** (37/39) | Every original item plus the Chitorgarh catalogue/estimate has a working function, test or verified artifact |
+| Register items verified complete | **85%** (33/39) | Items with automated evidence in place |
+| V1.0 acceptance gates closed | **0%** (0/7) | Gates close only on engineering evidence, not code |
 
-### V1.0 acceptance gates: **0/7 complete**
+> The register was 35 items; the 29 November Chitorgarh task added items 36–39 (abutment catalogue, BSR estimate, `plus*` formula recovery, latest-estimate intake). The per-gate table below counts the original 35 items; the Chitorgarh task is shown as its own row.
 
-Gates close on *evidence*, not on code existence. Each gate needs an engineer to confirm that the produced output is correct and complete for the specific site, not just that the software ran.
+### Per-gate progress: done vs due
 
-| Gate | Automated work ✅ | What closes it 🔲 |
-|------|-----------------|-------------------|
-| 1. Output fidelity | 29 source hashes, XLSX replay, 18-section PDF | Native Excel print parity; approved geotechnical annexure |
-| 2. Computational fidelity | 2,295 formulas traced, zero unresolved | Independent engineer validates recovered link values |
-| 3. Central inputs | BridgeProject, intake, 5 SOM overrides verified | Complete binding of all 18-module inputs |
-| 4. Engineering modules | M02–M15 workbook replay + named functions | Full IRC/IS code review; skew and seismic validation |
-| 5. Design modes | Trial, proposals, span sweep | Complete governing checks before any recommendation |
-| 6. Deliverables | PDF, XLSX, DXF, BOQ, BBS | Signed drawings; verified quantities from approved inputs |
-| 7. Release | 159 tests, clean install, browser workflow | Qualified engineer signs REVIEW-GATE.md checklist |
+`Done` = register items in that gate with automated evidence. `Due` = what still stops the gate closing. Every gate's numeric register work is essentially complete; the remainder is engineering evidence that software cannot supply.
 
-### Why acceptance is 0% even at 100% implementation
+| Gate | Items | Done | Due | What is still due |
+|------|------:|-----:|----:|-------------------|
+| 1. Output fidelity | 5 | **80%** (4/5) | **20%** | Native Excel print parity; approved geotechnical annexure |
+| 2. Computational fidelity | 5 | **100%** (5/5) | **0%** | Independent engineer validates recovered link values |
+| 3. Central inputs | 4 | **100%** (4/4) | **0%** | Independent review of module input bindings |
+| 4. Engineering modules | 7 | **86%** (6/7) | **14%** | Contemporary IRC profile; full skew + seismic validation |
+| 5. Design modes | 3 | **100%** (3/3) | **0%** | Complete governing checks before any recommendation |
+| 6. Deliverables | 6 | **83%** (5/6) | **17%** | Signed drawings; verified quantities from approved inputs |
+| 7. Release | 5 | **80%** (4/5) | **20%** | Qualified engineer signs the REVIEW-GATE.md checklist |
+| **Register total** | **35** | **89%** (31/35) | **11%** | — |
+| Abutment + estimation task (Chitorgarh) | 7 | **57%** (4/7) | **43%** | `plus*` formula recovery (A5), latest estimate source (A6), dispatch annexures (A7) |
+
+**Automated work already ✅ per gate** (unchanged): 1 — 29 source hashes, XLSX replay, 18-section PDF; 2 — 2,295 formulas traced, zero unresolved; 3 — BridgeProject, intake, 5 SOM overrides verified; 4 — M02–M15 workbook replay + named functions; 5 — trial, proposals, span sweep; 6 — PDF, XLSX, DXF, BOQ, BBS; 7 — 162 tests, clean install, browser workflow.
+
+### Why acceptance is 0% even at ~89% register completion
 
 The bridge design software produces calculations. A calculation is only valid when:  
 (a) the input data matches the actual site (survey, foundation investigation, alignment);  
@@ -203,7 +254,7 @@ No software can substitute for (c). The gate is there by design — it blocks th
 
 ---
 
-## Progress table (28 November 2026)
+## Progress table (29 November 2026)
 
 | # | Item | Gate | Status | Evidence |
 |---|------|------|--------|----------|
@@ -239,10 +290,14 @@ No software can substitute for (c). The gate is there by design — it blocks th
 | 30 | Complete signed drawing set M17 | 6 | 🔲 | CAD detail drawings and engineer's review |
 | 31 | Pinned offline Windows install | 7 | ✅ | Wheelhouse, `--no-index`, `pip check` OK |
 | 32 | Automated review workflow | 7 | ✅ | 7 integration runs, all pass |
-| 33 | Complete test matrix | 7 | ✅ | 159 tests pass |
-| 34 | End-to-end validated design cases | 7 | ✅ | SOM + SIRVAL cases, E2E under 30 s |
+| 33 | Complete test matrix | 7 | ✅ | 162 tests pass (28 structural + Chitorgarh) |
+| 34 | End-to-end validated design cases | 7 | ✅ | SOM + SIRVAL + BEDACH cases, browser E2E pass |
 | 35 | Independent qualified review | 7 | 🔲 | IRC-registered engineer signs REVIEW-GATE.md |
+| 36 | Abutment type catalogue (Chitorgarh) | 6 | ✅ | `ABUTMENT_TYPES`, 10 Chitorgarh tests |
+| 37 | Estimate framework (Chitorgarh/BSR) | 6 | ✅ | `BSR_RATES`, Berruch + Viroli references |
+| 38 | `plus*` formula recovery (Chitorgarh) | 4 | 🔲 | 3 cache-only stability workbooks queued for similitude recovery |
+| 39 | Latest estimate intake (INITIAL BASE EXCEL SHARED) | 6 | 🔲 | Source folder not found on workstation — to be supplied |
 
-**Checklist items complete: 31 / 35 (89%)**  
+**Checklist items complete: 33 / 39 (85%)**  
 **V1.0 release gates closed: 0 / 7**  
-**Open items: 5** — verified annexures, contemporary IRC profile, signed drawings, qualified review, full mode-C governing checks.
+**Open items: 6** — verified annexures, contemporary IRC profile, signed drawings, qualified review, `plus*` formula recovery, latest estimate intake.
