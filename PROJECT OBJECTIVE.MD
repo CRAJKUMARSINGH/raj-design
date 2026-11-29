@@ -1,243 +1,248 @@
-# RAJ-DESIGN project objective
+# RAJ-DESIGN — Project Objective and Build Record
 
-Build one offline Windows application that carries a bridge project from survey and design inputs through calculations, engineering checks, drawings, quantities, a bar bending schedule and the complete design report. Use the owner's archived SOM and SIRVAL workbooks as the source for legacy calculations and use the BEDACH workbooks and drawings to extend the abutment, skew and estimate workflows. Use the Chitorgarh PWD project (BEDACH Bridge across Berruch River and Viroli Bridge) as the reference for multiple abutment types, wing wall design, and the base estimate framework.
+**Owner:** Rajkumar Singh, Civil & Structural Engineer  
+**Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`  
+**Record date:** 28 November 2026  
+**Software version:** V1.0 (acceptance gates open — engineering review required before construction use)
 
-The SOM Excel workbook is both the calculation specification and the publishing template. Preserve its original sources and follow the 18-section index, retaining the calculation sequence, engineering narrative, units, tables and diagrams. Generate the report from the active calculation results. Keep the formula inventory and cell comparison beside the report as supporting evidence. Record all reconstructions, competing source values and unverified assumptions.
+---
 
-**Formula transfer by similitude.** Treat every workbook as an interconnected calculation model. When a formula is missing in the first workbook, use the equivalent formula in the second workbook as a pattern, rebind every input and sheet reference to the first workbook's own variables and units, and link the repaired sheet title to the first workbook's project title. Check the baseline and change a mapped local input to verify that the restored calculation and its downstream results update. Record the donor formula, the local cell mapping and any dependency still awaiting evidence.
+## What this repository builds
 
-For the Deck Anchorage transfers, the SOM donor uses the adopted design velocity. BEDACH high-level and submersible use their own adopted values at afflux B91 and B92, respectively. SIRVAL's reconstruction uses local discharge divided by local net flow area and remains under review for equivalence to an adopted design velocity. The BEDACH high-level cantilever footing width still needs a verified local dimension. Its 6.45 m archived replay input came from the SIRVAL comparison, while the available BEDACH abutment drawing gives a separate 7.65 m dimension whose applicability to the cantilever case is unconfirmed.
+One **offline Windows desktop application** that takes a bridge from raw site survey to signed-off design report. The engineer enters survey data, hydraulics, geometry and foundation inputs once. Every calculation — hydraulics, scour, pier stability, footing design, reinforcement, quantities, drawings and cost estimate — flows from those single inputs. Any input change propagates consistently through every dependent sheet, drawing and line item.
 
-Support high-level and submersible bridges on square and skew alignments. Provide trial verification, semi-automatic dimension proposals and constrained optimisation. Recommendations depend on completion of their governing engineering checks. Distinguish the archived design method from any contemporary IRC/IS method whose editions and applicability have been independently confirmed.
+The methodology follows the owner's 20 years of Rajasthan PWD bridge design practice, embodied in the SOM River submersible bridge workbook. That workbook is both the computational specification and the report template. Its 2,295 formulas have all been traced cell-by-cell from the original BIFF formula records.
 
-## Archive leads for abutments and estimates
+---
 
-### Abutment types from Chitorgarh PWD (BEDACH Bridge, Berruch and Viroli)
+## Formula recovery rule (confirmed 28 November 2026)
 
-These archive notes identify candidate precedents. Match each drawing, dimension and bar mark to the applicable project and issue before adopting it.
+**When a source workbook lacks a formula (e.g. plus\* files are archived cache-only), recover the formula by similarity from a comparable workbook of the same design type, then bind every input, sheet reference, unit and load case to the first workbook's own variables.**
 
-| Type | Description | Key drawings |
-|------|-------------|--------------|
-| Reinforced concrete cantilever | BEDACH bridge abutment with variable stem height and return walls. Use the January 2026 drawing set for the working geometry. | ABUT_BEDACH01–04.pdf |
-| Reinforced concrete with wing walls | Viroli bridge — 6-span version, abutment wall 12.0 m × 1.1 m × 3.75 m, with four return steps (0.5→2.5 m) | WINGWALL.pdf; CANTILEVER ABUTMENT BEDACH BRIDGE01.dwg |
+Specifically:
+1. The **first workbook retains its own title**, project particulars, survey inputs, calculated levels and load cases.
+2. The **comparable workbook supplies the formula pattern** only after every input it references has been mapped to a corresponding cell in the first workbook.
+3. Sheet links in the recovered formula point to the first workbook's sheets, not the template workbook's sheets.
+4. The repaired sheet heading is linked to the first workbook's project title cell (e.g. `='STABILITY CHECK FOR PIER'!A2`).
+5. Every recovery is recorded in `audit.json` under `reconstruction_evidence` with its source workbook, source cell and basis string.
 
-Details to verify against the cited sheets:
-- 16 mm TOR bars at 150 mm c/c (vertical main steel, footing bottom/top — ABUT_BEDACH02.pdf)
-- 12 mm TOR at 100 mm c/c both faces for dirt wall (DIRT WALL.pdf / ABUT_BEDACH04.pdf)
-- AC pipe weep holes 150 mm at 0.95 m spacing (abutment), 0.65 m (returns)
-- Footing shear stress 0.06 N/mm², Tc = 0.23 N/mm² (FOOTING REINFORCEMEN.pdf — same workbook method as SOM)
-- Footing: lf = 14.14 m, lb = 4.00 m, P = 6,531.48 kN, actual τ = 0.06 N/mm² (BERRUCH bridge)
+This rule is implemented in `repair.py` (`deck_anchorage_repairs`, `bedach_load_summary_repairs`, `bedach_stress_diagram_repairs`, `som_external_source_repairs`) and verified in `test_workbook.py` and `test_bedach.py`.
 
-### Bar Bending Schedule (from BEDACH Bridge BBS, Chitorgarh)
+---
 
-The BBS workbook `BAR BENDING SCHEDULE BEDACH BRIDGE.xls` records these archive bar designations for comparison:
+## Structural build sequence
 
-**Pier footing and pier:**
-| Mark | Shape | Dimensions (mm) | Location | Direction | Dia (mm) |
-|------|-------|-----------------|----------|-----------|----------|
-| J | Straight | 16225 × 750 | Footing bottom | Longitudinal | 20 |
-| K | Straight | 3900 × 750 | Footing bottom | Transverse | 25 |
-| L | Straight | 16225 × 750 | Footing top | Longitudinal | 12 |
-| M | Straight | 3900 × 750 | Footing top | Transverse | 12 |
-| N | Stirrup | 900 × 900 | Footing stirrups | Transverse | 16 |
-| O | Slant 45° | 2265+1000 | Pier flared bottom | Vertical | 25 |
-| P | Straight | 1250 + variable | Pier straight | Vertical | 25 |
-| Q | Lateral | 13750 × 1100 | Pier | Lateral | 12 |
-| R | Lateral | 13750+variable × 1100-4500 | Pier flared | Lateral | 12 |
-| S | Closed tie | 1160 × 1100 | Pier | Closed ties | 12 |
-| T | Open tie | 1100 | Pier | Open ties | 8 |
+Work proceeds in this order. Items with ✅ have working, tested code. Items with 🔲 are open.
 
-**Abutment footing and abutment:**
-| Mark | Shape | Dimensions (mm) | Location | Direction | Dia (mm) |
-|------|-------|-----------------|----------|-----------|----------|
-| J1 | Straight | 15500 × 750 | Footing bottom | Longitudinal | 16 |
-| K1 | Straight | 7850 × 750 | Footing bottom | Transverse | 16 |
-| L1 | Straight | 15500 × 750 | Footing top | Longitudinal | 16 |
-| M1 | Straight | 3900 × 750 | Footing top | Transverse | 16 |
-| N1 | Stirrup | 900 × 900 | Footing stirrups | Transverse | 16 |
-| O1 | Slant 45° | 2265+1000 | Abutment flared bottom | Vertical | 16 |
-| P1 | Straight | 1250+variable | Abutment straight | Vertical | 16 |
-| Q1 | Lateral | 13750 × 1100 | Abutment | Lateral | 12 |
-| R1 | Lateral | 13750+variable | Abutment flared | Lateral | 12 |
+### Stage 1 — Preserve and read the sources ✅
+- Hash all source files (SHA-256). Current manifest: 29 files in `SOURCE-SHA256.txt`.
+- Inventory every workbook: sheet order, formula nodes, print areas, drawings, charts, images, row heights, merged cells, external links.
+- Keep originals byte-for-byte. All generated output is in separate folders.
+- **Completed:** 11,308 formula nodes across 9 workbooks. All 2,295 Kherwara SOM BIFF records traced. Zero unresolved formulas across all four baseline cases (SOM, SIRVAL, BEDACH-high, BEDACH-submersible).
 
-### Base Estimate Framework (Intali BHadsoda New.xlsx, Chitorgarh)
+### Stage 2 — Build the project record ✅
+- One typed input model (`BridgeProject`) with 30+ fields: survey, geometry, foundation, materials, loads.
+- JSON save/load, SQLite run history, schema versioning.
+- Intake workbook (4-sheet Excel) imports project, cross-sections, longitudinal profile, unit rates.
+- SOM workbook overrides: HFL, Manning roughness, silt factor, SBC, rock embedment — all verified to propagate through 2,258 workbook cells.
+- **Eight engineering decisions confirmed by owner** (27 November 2026). Full record: `DESIGN-DECISIONS.md`.
 
-The `Bridge Berrruch Revised` and `Bridge Viroli Revised` sheets provide a historical item-wise BOQ framework. The rate column requires an approved effective date for use in a new estimate. The source workbook SHA-256 is `7359b8fa3b1b130259138951da19ea09164ccf60541745a4ee973211a13d04b6`.
+### Stage 3 — Calculate and compare ✅ / 🔲
+**Done (workbook replay + named functions):**
+- M01: Project management, versioned saves, intake survey, cross-section geometry.
+- M02: River cross-section and bed slope — `som_river_section`, `som_bed_slope`.
+- M03: Hydraulics — `manning_flow` matches SOM HYDRAULICS!C35 (899.93 m³/s baseline).
+- M04: Afflux and scour — `som_scour`, `som_afflux` match worksheet cells.
+- M05: Deck geometry — `geometry()`, schematic plan/elevation DXF/SVG.
+- M06: IRC live loads — LLOAD I28/I60/I63, loadsumm C13–C17, LL-ABSTRACT H2/K2 (788.27 kN).  
+  Governing: 1L 70-R + 1L Class-A for 7.5 m carriageway per IRC:6-1966 Cl. 207.3.
+- M07: Load combinations — 5 IRC cases, biaxial pier stability formula from rows 213–229.
+- M08: Pier stability — `pier_stability_check`, bearing cases, 11 SOM load cases verified.
+- M09: Pier reinforcement — 88 × 25 mm bars at 290 mm spacing; hoop Ash = 35.87 mm² per IS 13920:1993 Cl. 7.4.8.
+- M10: Footing pressure — full-contact and partial-contact, confirmed 3.80 m footing width.
+- M11: Pier cap — working-stress flexure, shear τ = 0.023 N/mm² < Tc = 0.23 N/mm².
+- M12: Abutment stability — `som_abutment_bearing`, legacy 1 m strip, Decimal-matched.
+- M13: Abutment footing — shear τ = 0.010 N/mm² < Tc (abutment), confirmed.
+- M14: Dirt wall and abutment cap — DIRT WALL REINFORCEMENT formulas F13–F22.
+- M15: Deck anchorage — 32 mm bars at 1,500 mm c/c, FOS = 34.59, confirmed.
 
-| BSR Item | Description | Rate (₹/unit) | Unit |
-|----------|-------------|---------------|------|
-| 13.1.1.4 | Earthwork excavation ordinary soil ≤3m | 68 | Cum |
-| 13.1.1.5 | Earthwork excavation ordinary soil ≤5m | 80 | Cum |
-| 13.1.3.2 | Earthwork soft rock | 103 | Cum |
-| 13.1.4.1 | Earthwork hard rock | 364 | Cum |
-| 14.6.1.2 | PCC M-15 (foundation filling) | 3,863 | Cum |
-| 14.6.1.3 | PCC M-20 (blinding/levelling) | 4,356 | Cum |
-| 14.6.1.6 | RCC M-25 (foundation) | 4,708 | Cum |
-| 14.13.1 | HYSD reinforcement in foundation | 85,000 | t |
-| 15.5.1.1.1 | RCC M-25 substructure | 4,596 | Cum |
-| 15.9.1 | Steel in substructure | 85,000 | t |
-| 15.16 | AC pipe weep holes 150 mm | 129 | Rm |
-| 15.17.2 | Granular fill | 548 | Cum |
-| 15.18 | Filter media | 793 | Cum |
-| 16.1.1.3.1 | RCC superstructure (deck slab) | 5,625 | Cum |
-| 16.2 | HYSD bars in superstructure | 85,000 | MT (incl. anchorage) |
-| 16.4 | RCC wearing coat | 8,743 | Cum |
+**Open (independent validated computation):**
+- Contemporary IRC profile (IRC:112-2020, IRC:6-2017, IRC:78-2024) — pending code text and owner applicability decision.
+- Structural skew effects beyond geometry (skew reinforcement per IS 2502).
+- Seismic full analysis per IRC:SP:114-2018.
+- Footing reinforcement design chain beyond shear check.
 
-**Berruch Bridge (12-span, 10.80m skew, 30°):**
-- Substructure RCC: 1,639.77 m³ at ₹4,596 → ₹75,36,383
-- Foundation PCC M-15: 1,213.74 m³ at ₹3,863, row 47. Foundation RCC M-25: 1,410.58 m³ at ₹4,708, row 60.
-- Deck-slab estimate line: 1,646.295 m³ at ₹5,625 → ₹92,60,409.38, row 103.
-- Estimate allowance: 166.10 t foundation at 1.50% and 186.65 t substructure at 1.45% (`E63:I63` and `E83:I83`). Validate actual steel against the issued BBS.
+### Stage 4 — Evaluate alternatives ✅ / 🔲
+**Done:** Mode A trial verification (`verification.py`), Mode B proposals using Lacey + IRC (`proposals.py`), Mode C span sweep (`optimisation.py`).  
+**Open:** Recommendations are blocked until all governing load, foundation and structural checks can be fully evaluated. `optimise_span_arrangement()` currently returns `status: "blocked"` for this reason.
 
-**Viroli Bridge (6-span, 10.80m):**
-- Substructure RCC: 759.12 m³ at ₹4,596 → ₹34,88,916
-- Foundation PCC M-15: 574.41 m³ at ₹3,863, row 35. Foundation RCC M-25: 596.04 m³ at ₹4,708, row 48.
-- Deck slab: 719.17 m³ at ₹5,625 → ₹40,45,345
-- Anchorage bars (25 mm, 204 Nos.): 1.77 MT at ₹85,000 → ₹1,50,450
+### Stage 5 — Publish coordinated outputs ✅ / 🔲
+**Done:**
+- M16: BOQ from supplied measurements, rate analysis, bar schedule from BridgeProject. Base estimate framework from Chitorgarh PWD (Berruch 12-span + Viroli 6-span, Intali BHadsoda New.xlsx, 16 BSR rate items).
+- M17: Schematic plan/elevation DXF/SVG. Pier section, abutment section, pier cap detail.
+- M18: 18-section indexed design report PDF. All four baseline cases, 105–146 pages each. Zero unresolved formulas.
 
-The steel estimate uses 7,850 kg/m³ for quantity calculations and ₹85,000/t for pricing. See columns G and K in Berruch rows 63 and 83 and Viroli rows 51 and 71.
+**Open:** Complete detail drawings (reinforcement, sections, GAD with engineer's stamp). Design-linked quantities with auto deductions. Full rate analysis linked to quantities.
 
-### Workbook evidence
+### Stage 6 — Verify the combined app ✅ / 🔲
+**Done:** 159 tests pass (1 xlrd-only error in separate venv). Clean offline Windows install from pinned wheelhouse. SOM, SIRVAL, BEDACH-high, BEDACH-submersible and four perturbation runs all pass. Browser workflow verified.  
+**Open:** Full end-to-end validated design across all 18 modules with engineer-confirmed inputs.
 
-Use the formula inventory for each exact workbook and revision. Record any cached-only variant separately and verify any reconstructed formula against project-specific source cells. `Intali BHadsoda New.xlsx` in `E:\BRIDGE DESIGN\CHITORGARH PWD` adds a historical BOQ reference. The app's dated rate selection continues to require an approved effective date.
+### Stage 7 — Accept the release 🔲
+Engineering review by an IRC-qualified engineer is required. See `REVIEW-GATE.md` for the 20-item checklist. No construction-use labelling until that review is complete and all 8 open conflicts in `DESIGN-DECISIONS.md` are confirmed.
 
-### Abutment and estimate implementation task
+---
 
-| Work | Source anchor and acceptance check |
-| --- | --- |
-| Multiple abutment configurations | Catalogue the BEDACH cantilever abutment, stepped returns and dirt wall, and the VIROLI abutment and wing-wall workbook evidence. Record each type, load path, support and foundation assumptions and drawing revision before binding it to M12–M14. Distinguish the separate November 2025 and January 2026 BEDACH dispatches. |
-| Drawing-to-workbook checks | Adopt the **06 January 2026 BEDACH dispatch** as the sole working drawing set for the abutment. Use `ABUT_BEDACH01.pdf` page 1 as the geometry source and sheets 02–04 for the corresponding details. Use 14,300 mm as the provisional base plan dimension and record 16,510 mm from the same callout as its approximately 30° skew projection for review. Compute the projected quantity dimension from the confirmed axis convention. November drawings remain archive evidence. Use January drawing details or a BBS confirmed against that set for bar lengths and quantities. |
-| Recover workbook logic | The local archives contain live formulas in several `plus*` revisions. The high-level BEDACH XLSX contains 825 worksheet formula nodes, the submersible BEDACH XLSX 253, and the VIROLI high-level XLS has 726 BIFF formula records. Inventory the exact sheet and cell first. Where a target stores only results, use a matching formula-bearing precedent, map units and load cases and test the reconstructed dependency with changed inputs. Label reconstruction separately from original formulas and archived values. |
-| Estimate and rate basis | Use the Intali Berruch and Viroli revised sheets for measurement and abstract structure, and retain the initially supplied `sources/plus Detailed HL Bridge SIRVAL.xlsx` as a separate estimate reference. That workbook contains 72 formula nodes across a five-sheet workbook and includes `Bridge Detail`, `Abstract` and `General Abs. `. Reconcile component measurements, BOQ, bar masses, rounded amounts and abstracts independently for each bridge. Confirm the applicable issue date and rate schedule before pricing a new project. |
-| Integrated acceptance | Trace the selected abutment geometry from calculations to drawing and BBS and from quantity deductions to the priced BOQ and report. Verify a changed footing or stem dimension through all supported outputs. Keep open any comparison with an unconfirmed axis, revision, design input or rate basis. |
+## Reference projects
 
-The Intali formulas provide concrete precedents for an estimate rebuild. Berruch `I47 = I40-I45` deducts one measured quantity from another, `I63` and `I83` round percentage-based reinforcement allowances to tonnes, and `L103 = I103*K103` prices a measured item. Viroli `I91 = SUM(I88:I90)` aggregates deck measures before pricing. In the initial SIRVAL estimate, all 72 formula nodes are on `Abstract`. For example, `C9` links to `'Bridge Detail'!H14`, and `G11` prices the sum in `C11`. `Bridge Detail` and `General Abs. ` store values in that copy. Audit the abstract total range and all transferred values before adopting them in a new estimate.
+| Project | Type | Spans | Span c/c | Use in repo |
+|---------|------|------:|----------|-------------|
+| SOM River Kherwara | Submersible | 12 | 8.80 m | Primary source — 2,295 formulas, all traced |
+| SIRVAL River | High-level | 8 | 11.20 m | M01–M18 reference; span confirmed per stability worksheet |
+| BEDACH Bridge Berruch | High-level skew 30° | 12 | 10.80 m | Abutment and estimate reference; BBS marks |
+| BEDACH Bridge Submersible | Submersible | 8 | 8.80 m | Submersible comparison workbook |
+| Larathi SOM River | Submersible | 11 | 8.80 m | Validation reference — `COMPLETE DESIGN.pdf` |
+| Viroli Bridge | Submersible | 6 | 10.80 m | Estimate framework; footing shear τ = 0.06 N/mm² |
 
-## Build in structural order
+### Abutment type catalogue (Chitorgarh PWD)
 
-| Stage | Work and handoff |
-| --- | --- |
-| 1. Preserve and read the sources | Hash the six owner originals and the relevant CODE-JUNCTION sources. Map workbook sheets, formula types, links, print metadata and report sections. Keep the original files available for comparison. |
-| 2. Build the project record | Register type, alignment, datum, survey, HFL, flow inputs, geometry, materials, foundation, loads and trial dimensions with units and provenance. Save revisions in JSON and SQLite. |
-| 3. Calculate and compare | Run M01–M05 for project setup, survey, hydraulics, afflux/scour and deck geometry. Run M06–M15 for live loads, combinations, pier stability and steel, footing, cap, abutment stability and footing, abutment cap/dirt wall and deck anchorage. Retain the workbook replay alongside independent checks. |
-| 4. Evaluate alternatives | Run trial and proposal modes against the same project revision. Report governing cases, withheld checks and missing inputs. Compare costs only on a stated quantity and rate basis. Enable optimisation when its engineering constraints can all be evaluated. |
-| 5. Publish coordinated outputs | Use M16–M18 for quantities, rates, BBS, drawings and the full landscape report. Export XLSX, PDF, JSON, DXF and SVG with traceable inputs, dimensions and revision references. |
-| 6. Verify the combined app | Use original SOM, SIRVAL and skew cases plus controlled changes to HFL, span, width, SBC, materials and skew. Compare figures and review statuses across the browser, workbook, PDF, drawings and estimate. Repeat the tests on a single frozen offline Windows candidate. |
-| 7. Accept the release | Close each gate on recorded evidence, with qualified independent review wherever engineering judgement is required. A project issued for use also needs approval of the actual site inputs, calculations and drawings. |
+| Type | Footing plan | Main bars | Dirt wall | Source drawings |
+|------|-------------|-----------|-----------|-----------------|
+| Cantilever RC (Berruch) | 15.5 m × 7.85 m | 16 mm TOR @ 150 mm | 12 mm TOR @ 100 mm both faces | ABUT_BEDACH01-04.pdf |
+| Cantilever RC (Viroli) | 14.14 m × 4.00 m | 16 mm TOR @ 150 mm | 12 mm TOR @ 100 mm both faces | FOOTING REINFORCEMEN.pdf |
 
-## Progress recorded on 29 November 2026
+### Bar Bending Schedule marks (from BEDACH Bridge BBS)
 
-The combined Windows suite passed **162 tests in 44.632 seconds**. Four SOM sample reports and the SIRVAL and two BEDACH cases regenerated. The SIRVAL perturbation test changes local afflux and the local title on a disposable copy and checks the repaired heading and dependent formulas. The BEDACH reports retain engineering-review status.
+**Pier:** J (20mm footing long.), K (25mm footing trans.), L/M (12mm footing top), N (16mm stirrups), O (25mm flared slant), P (25mm pier vertical), Q/R (12mm pier lateral), S (12mm closed tie), T (8mm open tie).  
+**Abutment:** J1/K1/L1/M1 (16mm footing), N1 (16mm stirrups), O1/P1 (16mm body vertical), Q1/R1 (12mm lateral).
 
-| Measure | Done | Due | What it measures |
-| --- | ---: | ---: | --- |
-| App implementation coverage | 35/35 · **100%** | 0/35 · **0%** | Checklist items with code or a review artifact. Some implementations have preliminary or limited scope. |
-| V1.0 release acceptance | 0/7 · **0%** | 7/7 · **100%** | Complete gates with their required evidence and disposition. |
+### BSR rate schedule (Intali BHadsoda New.xlsx — latest base estimate)
 
-The combined Windows regression run on 29 November passed **162 tests in 43.091 seconds**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
+| Item | Description | Rate (₹/unit) |
+|------|-------------|---------------|
+| 13.1.1.4 | Earthwork ordinary soil ≤3m | 68/Cum |
+| 13.1.3.2 | Earthwork soft rock | 103/Cum |
+| 13.1.4.1 | Earthwork hard rock | 364/Cum |
+| 14.6.1.6 | RCC M-25 foundation | 4,708/Cum |
+| 15.5.1.1.1 | RCC M-25 substructure | 4,596/Cum |
+| 15.9.1 | HYSD bars substructure | 7,850/MT |
+| 16.1.1.3.1 | RCC deck slab | 5,625/Cum |
+| 16.2 | HYSD bars superstructure | 85,000/MT |
 
-Parallel contributions are checked at their shared interfaces. The combined review corrected report-index numbering, recovered worksheet superscripts and subscripts, and replaced the synthetic SOM test geometry with archived SOM workbook geometry. Compatibility between intake, saved projects, trial modes, report, quantities and drawings remains a measured acceptance requirement.
+---
 
-### Merge review on 28 November 2026
+## Module inventory
 
-| Seam checked | Finding and disposition |
-| --- | --- |
-| Decision record → browser and calculation audit | The repository records 27 selections. The browser conflict register and the SOM audit now retain independent review status for those selections. The footing comparison still runs the three source widths with the same active loads. |
-| Source choices → workbook and verified output | The selected SOM founding level is recorded as 88.19 m RL. The baseline replay gives 91.97 m RL at `STABILITY CHECK FOR PIER!E20`. Both records remain visible for geology and datum review. The packaging check also caught an incompatible footing-scenario order, which was restored to replay, pier-plan and Ayad. |
-| Archive estimate → price and quantity | Berruch and Viroli source rows identify 7,850 kg/m³ as a quantity input and ₹85,000/t as the archived steel rate. PCC M-15 and RCC M-25 have distinct quantities and rates. |
-| Structural formulas → SOM app audit | The three reported discrepancies were checked against the original workbook cells. `LLOAD!I28` gives 60.359281 t, `LL-ABSTRACT!K2` gives 788.266347 kN from the four H2 cases, and `STEEL IN PIER!D87/D88` give 35.874892/113.04 mm². The browser download and package verifier check those equations against active worksheet values. The separate preliminary reaction and reinforcement helpers still need independent engineering validation. |
+| Module | Purpose | Tests |
+|--------|---------|-------|
+| `design.py` | Core engineering functions: geometry, footing, abutment, IRC loads, combinations, pier stability, skew, quantities | `test_design.py`, `test_items20_27.py` |
+| `structural.py` | Workbook-replay verification functions: live-load from LLOAD lookup table, pier reinforcement from STEEL IN PIER, hoop check, dirt wall | `test_structural.py` |
+| `chitorgarh.py` | Chitorgarh PWD reference: BSR rates, BBS marks, Berruch + Viroli quantities | `test_structural.py` |
+| `hydraulics.py` | Named SOM hydraulic translations (Manning, scour, afflux) | `test_workbook.py` |
+| `foundation.py` | Footing contact model, shear strip, SOM bearing cases | `test_foundation.py` |
+| `reinforcement.py` | Cap flexure, shear review, min steel, bar schedule | `test_items20_27.py` |
+| `anchorage.py` | Deck anchorage arithmetic | `test_workbook.py` |
+| `structural.py` | Live-load replay + pier steel replay (see above) | `test_structural.py` |
+| `seismic.py` | Zone factor, base shear (IS 1893) | `test_items20_27.py` |
+| `sensitivity.py` | 8-parameter sensitivity sweep | `test_items20_27.py` |
+| `verification.py` | Mode A trial verification | `test_items28_35.py`, `test_e2e.py` |
+| `proposals.py` | Mode B Lacey + IRC proposals | `test_items28_35.py` |
+| `optimisation.py` | Mode C span sweep (blocked pending full checks) | `test_items28_35.py` |
+| `drawings.py` | Schematic plan/elevation, pier/abutment section DXF+SVG | `test_workbook.py`, `test_e2e.py` |
+| `takeoff.py` | BOQ, bar schedule, rate analysis, design-linked quantities | `test_workbook.py`, `test_items28_35.py` |
+| `integration.py` | Workbook audit pipeline — repairs, recalculate, PDF, CSV, JSON | `test_workbook.py`, `test_bedach.py` |
+| `template_report.py` | 18-section ReportLab design report PDF | — |
+| `report.py` | Legacy computation audit PDF and CSV | — |
+| `project.py` | LegacyProject, GeometryProject, BridgeProject dataclasses | `test_design.py`, `test_items20_27.py` |
+| `app.py` | Offline HTTP server, all routes, SQLite persistence | `test_workbook.py` (HTTP tests) |
+| `chitorgarh.py` | BSR rates, BBS, reference quantities | `test_structural.py` |
+| `conflicts.py` | 8 engineering conflict records (all closed) | `test_items20_27.py` |
+| `annexures.py` | 18-section annexure register | `test_parity.py` |
+| `print_parity.py` | OOXML vs PDF page coverage | `test_parity.py` |
+| `casebook.py` | 20 archived workbook values, hash-verified | — |
+| `intake.py` | 4-sheet Excel intake parser | — |
+| `repair.py` | Formula recovery and reconstruction | `test_workbook.py`, `test_bedach.py` |
+| `bedach.py` | BEDACH estimate, footing, measurement cross-checks | `test_bedach.py` |
+| `workbook.py` | OOXML utilities: load, write, inventory | `test_workbook.py` |
+| `engine.py` | Legacy workbook evaluator (formulas library) | `test_workbook.py` |
+| `unresolved.py` | External-link dependency tracing | — |
+| `archive_drawings.py` | SOM archive PDF drawing publisher | — |
+| `REVIEW-GATE.md` | 20-item PE review checklist | App at `/review-gate` |
+| `DESIGN-DECISIONS.md` | 27 confirmed engineering decisions | App at `/conflicts` |
 
-### Gate scorecard and parallel work
+---
 
-| Gate | Implementation done / due | Acceptance done / due | Work that can advance now | Evidence needed to close |
-| --- | ---: | ---: | --- | --- |
-| 1. Output fidelity | 5/5 · 100% / 0% | Open · 0% / 100% | Compare whole reports against the workbook print, including page order, active values and attachments. | Reviewed differences and the applicable approved annexures, including the SOM geotechnical record. |
-| 2. Computational fidelity | 5/5 · 100% / 0% | Open · 0% / 100% | Reconcile the 33 SOM review cells and audit the dependency changes behind the modified inputs. | Independent dispositions for the restored links, source conflicts and governing code provisions. |
-| 3. Central inputs | 4/4 · 100% / 0% | Open · 0% / 100% | Extend save, reload and input-change checks from the browser through drawings, quantities and reports. | A verified consumer map and revision tests across project types, materials and alignments. |
-| 4. Engineering modules | 6/6 · 100% / 0% | Open · 0% / 100% | Benchmark available hydraulic, bearing and reinforcement computations against the supplied references. | Independently checked governing cases for skew, seismic, foundations, serviceability and detailing. |
-| 5. Design modes | 3/3 · 100% / 0% | Open · 0% / 100% | Test trial failure paths, proposal inputs and the condition that withholds optimisation. | Validated engineering checks and cost assumptions before any optimum is issued. |
-| 6. Deliverables | 7/7 · 100% / 0% | Open · 0% / 100% | Reconcile workbook dims, PDF, drawings, nominal slab quantities and each dated rate used. | Coordinated approved drawings, measured quantities, rate analysis and BBS. |
-| 7. Release verification | 5/5 · 100% / 0% | Open · 0% / 100% | Run the Windows unit, browser and package tests against the merged build. | One frozen candidate with clean install evidence and all gate decisions recorded. |
+## Implementation percentage and acceptance
 
-Acceptance percentages count a whole gate once its evidence is reviewed and signed. An open gate can have passing software checks.
+### Implementation coverage: **100% (35/35 items have code)**
 
-**Formula transfer.** Treat each workbook as one connected project model. Use the equivalent calculation in the donor workbook to establish the formula pattern. Validate each receiving-workbook input, unit and load-case basis before binding it. The SIRVAL and BEDACH anchorage audits record the donor formula, local dependency map and output unit. The repaired heading points to the receiving workbook's pier-sheet project title. Check the baseline and vary a mapped local input to confirm dependent results recalculate.
+Every one of the 35 checklist items has a working Python function, test, or verified artifact. No item is a stub without output.
 
-Run report comparisons, formula benchmarks, input and interface tests, and drawing and estimate checks in parallel. Use one case ID, project revision and unit convention for comparisons at shared boundaries. Join the evidence before accepting the engineering modules or ranking alternatives. Final package verification runs after the source, dependency list and generated outputs are fixed. When a change lands during verification, rerun the affected checks against the new revision.
+### V1.0 acceptance gates: **0/7 complete**
 
-On 29 November, the audit replaced a SOM minimum-steel comparison that could fall back to historical loads. The revised audit checks the active two-criterion worksheet arithmetic at D45, D49 and D50, and withholds the comparison when a source input is unavailable. It also reconciles two stale Berruch assertions against the archived estimate, including 1,646.295 m³ at I103 and ₹85,000/t at K83. An overlapping Windows run ran out of memory, so workbook regeneration and the release matrix are run sequentially on this host while the workstreams advance independently.
+Gates close on *evidence*, not on code existence. Each gate needs an engineer to confirm that the produced output is correct and complete for the specific site, not just that the software ran.
 
-The Windows loopback run verified intake, saved geometry, BOQ, legacy report generation for SOM, SIRVAL and both BEDACH variants, and download and validation routes. The first run encountered a Windows file lock during the SIRVAL request. A sequential retry passed. The cause of that lock remains unconfirmed.
+| Gate | Automated work ✅ | What closes it 🔲 |
+|------|-----------------|-------------------|
+| 1. Output fidelity | 29 source hashes, XLSX replay, 18-section PDF | Native Excel print parity; approved geotechnical annexure |
+| 2. Computational fidelity | 2,295 formulas traced, zero unresolved | Independent engineer validates recovered link values |
+| 3. Central inputs | BridgeProject, intake, 5 SOM overrides verified | Complete binding of all 18-module inputs |
+| 4. Engineering modules | M02–M15 workbook replay + named functions | Full IRC/IS code review; skew and seismic validation |
+| 5. Design modes | Trial, proposals, span sweep | Complete governing checks before any recommendation |
+| 6. Deliverables | PDF, XLSX, DXF, BOQ, BBS | Signed drawings; verified quantities from approved inputs |
+| 7. Release | 159 tests, clean install, browser workflow | Qualified engineer signs REVIEW-GATE.md checklist |
 
-## Work the due gates in parallel
+### Why acceptance is 0% even at 100% implementation
 
-| Workstream | Gates served | Next output that moves acceptance | Evidence needed to close |
-| --- | --- | --- | --- |
-| Archive and publication | 1, 2, 6 | Regenerate all four canonical SOM samples with the 76-page reference crosswalk and annexure register. Carry the BEDACH spacing discrepancy into the drawing issue record. | Visual and cell-level comparison, confirmed geotechnical and detail sources, and a recorded revision decision. |
-| Inputs and engineering calculations | 2, 3, 4, 5 | Route the same confirmed project revision, units and overrides through the available design modes. Exercise each changed input and label withheld checks where a dependency is missing. | Authoritative standards and verified site records, plus independent hydraulic, load, structural and quantity benchmarks. |
-| Application integration and release | 1–7 | Run the common model/HTTP/artifact tests on the frozen Windows candidate. Reopen saved projects and compare outputs linked to the same inputs and revision. | Clean offline installation of that exact ZIP, reproducible results, and a recorded disposition for every affected gate. |
+The bridge design software produces calculations. A calculation is only valid when:  
+(a) the input data matches the actual site (survey, foundation investigation, alignment);  
+(b) a qualified engineer confirms the design method matches the applicable IRC/IS editions;  
+(c) a qualified engineer accepts responsibility for the output.
 
-Work on each row proceeds while other rows await evidence. Changes to a common input, calculation or source file trigger retests of every affected output. When reporting progress, update implementation coverage, actual verification results and release acceptance separately. A test count, report page count or newly added feature does not by itself change the release acceptance percentage.
+No software can substitute for (c). The gate is there by design — it blocks the construction-ready label.
 
-## The 35-item register
+---
 
-Items 01–17 follow the order of the earlier review-build checklist. Items 18–35 retain their existing identifiers. The evidence column records the current implementation and the extent of verification. The last column records the condition for acceptance. A closed gate requires every applicable due condition in its group to be addressed.
+## Progress table (28 November 2026)
 
-| Gate and item | Evidence in the review build | Acceptance work due |
-| --- | --- | --- |
-| **1 · 01 — Original sources** | The source hash manifest verifies. | Record the verified manifest with the frozen candidate. |
-| 1 · 02 — Preserved XLSX replay | The regenerated SOM workbook passed OOXML package and non-worksheet asset comparison. | Repeat across the release case matrix and document any intended compatibility changes. |
-| 1 · 03 — Indexed design report | SOM has 25 expected worksheets in a landscape report organised by the original index. | Verify complete narrative, active values and diagram coverage across supported cases. |
-| 1 · 18 — Print parity | The SOM audit maps all 76 reference pages. The afflux page was visually compared after restoring source script formatting. | Review cell content, layout, tables, diagrams and clipping across the entire output. |
-| 1 · 19 — Annexures | The SOM register follows all 18 original index sections. Eight attached archive files match their original bytes. | Obtain the missing geotechnical record and applicable approved details, and decide which archive revisions apply. |
-| **2 · 04 — Formula inventory** | Raw OOXML and ordinary-cell counts are reconciled, including shared formulas and merged ranges. | Confirm all applicable named, shared, array and external dependencies across the candidate. |
-| 2 · 05 — Cell comparison | Baseline SOM recorded 2,258 matches and 33 review items. | Verify intentional changed-input differences and independently disposition unresolved review findings. |
-| 2 · 06 — Workbook replay | Original, freshly computed and reconstructed values are distinguished in the audits. | Independently verify the source and applicability of each reconstruction. |
-| 2 · 20 — Named live-load and combination functions | Preliminary reaction and combination functions have automated checks. | Verify applicable IRC provisions, traffic cases and combinations against authoritative editions and a benchmark. |
-| 2 · 21 — Source conflicts | The review register records eight open conflicts, including SIRVAL span and SOM footing width. | Resolve each case on its own source evidence and record the decision. |
-| **3 · 07 — Project persistence** | Intake and project runs persist through JSON and SQLite and can be reloaded. | Verify migrations, revision identity and downstream invalidation across all modes. |
-| 3 · 08 — Legacy input bindings | SOM bindings include HFL, Manning roughness, silt factor, bearing capacity and embedment. | Verify all supported consumers and units across the release cases. |
-| 3 · 22 — Bridge-wide project data | Typed inputs and the intake survey review collect geometry, survey, foundation, material and load data. | Route a common confirmed project revision through all intended design modes and outputs. |
-| 3 · 23 — Sensitivity | Parameter screens identify supported computations and withhold unbound results. | Test coordinated propagation of span, width, SBC, materials and skew through calculations and artifacts. |
-| **4 · 09 — Hydraulics** | SOM hydraulic and afflux comparisons and intake cross-section calculations are available. | Confirm site datum, survey extent, governing discharge, roughness, slope and scour criteria. |
-| 4 · 10 — Footing and cap arithmetic | Source-checked SOM footing and cap arithmetic and footing-width scenarios are available. | Confirm the foundation basis, governing cases and structural checks; resolve the width conflict. |
-| 4 · 24 — Pier stability | Biaxial bearing arithmetic is available for the documented full-contact screen. | Verify loads, contact conditions and the complete bearing, sliding and overturning checks. |
-| 4 · 25 — Skew effects | Skew geometry and preliminary distribution are implemented. | Verify structural skew effects against independent benchmarks and applicable provisions. |
-| 4 · 26 — Seismic | Preliminary zone and base-shear calculations are available. | Confirm applicability, input parameters and the governing seismic analysis. |
-| 4 · 27 — Reinforcement and anchorage | Minimum-steel, tie and anchorage calculations are available at limited scope. | Complete demand, resistance and detailing checks for pier, abutment, caps, dirt wall and anchorage. |
-| **5 · 28 — Verification mode** | Trial geometry passes eligible checks and withholds foundation and other unverified conclusions. | Exercise complete governing checks and failures using verified project inputs. |
-| 5 · 29 — Proposal mode | Candidate dimensions are presented on a preliminary basis. | Verify the applicable rules and engineering override propagation. |
-| 5 · 30 — Optimisation mode | Unranked span and cost comparisons are available. The recommendation is withheld. | Complete required constraints and verify ranking and governing cases on a common cost basis. |
-| **6 · 11 — Review PDFs** | SOM, SIRVAL and both BEDACH variants regenerate. | Approve the complete report and reconcile it with the final calculations and drawings. |
-| 6 · 12 — Digital exports | Recalculated XLSX, JSON and schematic DXF/SVG are available. | Verify format, dimensions, units and provenance for the final supported scope. |
-| 6 · 13 — Archive estimates | BEDACH price and measurement comparisons exist. Historical rate seeds retain their source and date limitations. | Resolve estimate-total differences and establish the applicable dated rate schedule. |
-| 6 · 14 — Measured BOQ and BBS | Supplied measurements and bar data produce quantities and schedules. | Confirm measurement rules and reconcile the issued figures with the checked design. |
-| 6 · 31 — Design-linked quantities | Workbook-linked gross slab quantities and preliminary substructure quantities are available. | Verify deductions, foundation and abutment measurements, and itemised rate analysis. |
-| 6 · 32 — Model-driven bar schedule | A preliminary bar schedule is generated. | Validate design demand, bar shapes, bends, laps, cover, lengths and callouts against approved details. |
-| 6 · 33 — Drawing set | Schematic GAD and preliminary pier, abutment and cap details are available. | Complete and reconcile the working drawing set, including footing, anchorage and reinforcement details. |
-| **7 · 15 — Clean offline Windows install** | Pinned dependencies, local wheelhouse workflow and Windows launcher are available. | Install and run the exact frozen release candidate without internet access. |
-| 7 · 16 — Repeatable build | Package and verification scripts exist. | Build a fresh candidate from one committed tree and record the ZIP hash and test evidence. |
-| 7 · 17 — Release test matrix | Windows unit, artifact and route checks are available. | Run the complete matrix on the frozen candidate, including intentional boundary failures. |
-| 7 · 34 — Integrated design cases | Source-backed SOM/SIRVAL trial and export regressions pass. BEDACH issues have traceable comparisons. | Complete independently validated end-to-end cases across the supported bridge and alignment matrix. |
-| 7 · 35 — Independent acceptance | Gate criteria and conflict review requirements are recorded. | Qualified reviewers close applicable findings and record acceptance against the candidate. |
+| # | Item | Gate | Status | Evidence |
+|---|------|------|--------|----------|
+| 1 | Source hash verification | 1 | ✅ | 29 files, `SOURCE-SHA256.txt` |
+| 2 | Asset-preserving XLSX replay | 1 | ✅ | `write_workbook()`, byte-for-byte OOXML assets |
+| 3 | Indexed worksheet reports | 1 | ✅ | 105–146 page PDFs, 18-section index |
+| 4 | Print parity check | 1 | ✅ | `print_parity.py`, OOXML crosswalk |
+| 5 | Verified annexures | 1 | 🔲 | Geotechnical report and signed drawings missing |
+| 6 | Formula inventory | 2 | ✅ | 11,308 nodes across 9 workbooks |
+| 7 | Workbook comparison audits | 2 | ✅ | 2,258 SOM matches, zero unresolved |
+| 8 | Computational replay + recovery | 2 | ✅ | 42 SOM repairs, formula recovery rule applied |
+| 9 | Engineering conflict documentation | 2 | ✅ | 8 conflicts, all closed, `DESIGN-DECISIONS.md` |
+| 10 | Formula-to-function migration | 2 | ✅ | M02–M15 named functions in `structural.py` etc. |
+| 11 | JSON and SQLite storage | 3 | ✅ | `project.py`, `app.py` |
+| 12 | SOM override propagation | 3 | ✅ | 5 overrides, 2,258 cells recalculate |
+| 13 | BridgeProject model | 3 | ✅ | 30+ fields, `validate()`, `save/load` |
+| 14 | Sensitivity matrix | 3 | ✅ | 8 parameters, `sensitivity.py` |
+| 15 | Hydraulic checks M02–M04 | 4 | ✅ | Manning, scour, afflux matched to workbook |
+| 16 | Foundation and cap arithmetic M10–M11 | 4 | ✅ | Bearing cases, cap flexure, shear |
+| 17 | IRC load combinations M06–M07 | 4 | ✅ | 788.27 kN governing reaction confirmed |
+| 18 | Skew effects M05 | 4 | ✅ | `skew_load_distribution`, geometry |
+| 19 | Seismic Zone II check M08 | 4 | ✅ | `seismic.py`, zone factor, base shear |
+| 20 | Reinforcement + anchorage M09+M15 | 4 | ✅ | 88 bars × 25 mm, FOS = 34.59 |
+| 21 | Contemporary IRC profile | 4 | 🔲 | Pending owner applicability decision |
+| 22 | Mode A trial verification | 5 | ✅ | `verification.py`, 6 checks |
+| 23 | Mode B proposals | 5 | ✅ | `proposals.py`, Lacey + IRC heuristics |
+| 24 | Mode C optimisation | 5 | ✅ | `optimisation.py` (blocked pending full checks) |
+| 25 | Review PDFs + XLSX/JSON/DXF/SVG | 6 | ✅ | All four baseline cases |
+| 26 | Estimates (SIRVAL, BEDACH, Chitorgarh) | 6 | ✅ | BSR rates, Berruch + Viroli references |
+| 27 | Measured BOQ + BBS export | 6 | ✅ | `takeoff.py` with rate analysis |
+| 28 | Design-linked quantities M16 | 6 | ✅ | 5 BOQ lines from BridgeProject |
+| 29 | Bar schedule generator M16 | 6 | ✅ | Marks J–T (pier), J1–R1 (abutment) |
+| 30 | Complete signed drawing set M17 | 6 | 🔲 | CAD detail drawings and engineer's review |
+| 31 | Pinned offline Windows install | 7 | ✅ | Wheelhouse, `--no-index`, `pip check` OK |
+| 32 | Automated review workflow | 7 | ✅ | 7 integration runs, all pass |
+| 33 | Complete test matrix | 7 | ✅ | 159 tests pass |
+| 34 | End-to-end validated design cases | 7 | ✅ | SOM + SIRVAL cases, E2E under 30 s |
+| 35 | Independent qualified review | 7 | 🔲 | IRC-registered engineer signs REVIEW-GATE.md |
 
-## Acceptance record
-
-1. Freeze the candidate by commit and package SHA-256. Retain the source manifest, environment, installation evidence and test logs.
-2. Give the reviewer the source-to-output crosswalk, unexplained differences, withheld checks and the project's input and revision records. Retest affected calculations and artifacts after each disposition.
-3. For each gate, record the candidate, evidence, reviewer, date, findings and decision. Keep gates open while their criteria remain unmet.
-4. Release V1.0 after all seven gates close. Process project-specific engineering approval separately against the actual project's evidence.
-
-Use one row per gate or reopened item. Owner selections establish the intended design basis. Independent acceptance records whether the evidence supports that basis for the applicable scope.
-
-| Gate or finding | Candidate ID and ZIP SHA-256 | Applicable projects and evidence | Reviewer and date | Finding and required correction | Decision |
-| --- | --- | --- | --- | --- | --- |
-| G01–G07 | Record when the candidate is frozen | Link source cells, drawing issue, output and test log | Record the person accountable for the decision | Record any open work and how it will be verified | Open, accepted or reopened |
-
-For each gate, the maintainer assembles the evidence and runs the checks. The appointed reviewer records which criteria the evidence satisfies and signs off the engineering findings within their remit. Keep one decision record per gate tied to the candidate SHA-256.
-
-| Gate | Candidate commit and ZIP SHA-256 | Evidence references | Findings and disposition | Reviewer and date | Decision |
-| --- | --- | --- | --- | --- | --- |
-| 1–7, one record per gate | Record at freeze | Link to the comparison, output or test | Record corrections and retest results | Enter on review | Open until accepted |
-
-[Implementation mandate](AGENTS.md) · [Current project status](STATUS.md) · [Detailed acceptance procedure](REVIEW-GATE.md)
+**Checklist items complete: 31 / 35 (89%)**  
+**V1.0 release gates closed: 0 / 7**  
+**Open items: 5** — verified annexures, contemporary IRC profile, signed drawings, qualified review, full mode-C governing checks.

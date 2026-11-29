@@ -6,6 +6,8 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+On 29 November, the combined repository at `346c962` passed all 162 Windows tests in 36.928 seconds. Chrome exercised project intake and reload, geometry and drawing downloads, linked takeoff and its exports, trial verification, dimension proposals, HFL sensitivity and the optimisation release guard. The browser regenerated SOM (105 pages), SIRVAL (116), BEDACH high-level (146) and BEDACH submersible (142), and checked the generated XLSX, PDF and audit downloads. Their main workbook audits reported zero unresolved formulas and 33, 38, 38 and 31 review items respectively. The Chrome pass verifies the application paths. The seven release gates still require their outstanding acceptance evidence.
+
 The SIRVAL and BEDACH Deck Anchorage transfers now record the SOM formula pattern, target-only links and units. Their heading follows the target workbook's pier project title. BEDACH replay uses the adopted local design velocity of 2.00 or 3.00 m/s, and D21 follows E20 in both generated workbooks. SIRVAL's local discharge/area velocity and the BEDACH high-level cantilever footing width remain review items. The anchorage acceptance statements remain withheld.
 
 The 29 November integration audit verified Berruch estimate cells I103 and K83 and corrected stale tests. The SOM audit now checks minimum steel against the active worksheet calculations at D45, D49 and D50 and withholds that comparison when inputs are missing. All 28 tests in the focused structural and Chittorgarh suite passed. The project objective records how parallel work joins at each gate and how to record acceptance against a frozen candidate.

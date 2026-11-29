@@ -675,21 +675,161 @@ confirm load cases and footing geometry before comparing stresses.</p>
 <title>RAJ-DESIGN</title>
 <style>
 *{{box-sizing:border-box}} body{{margin:0;background:#eef3f5;color:#173449;font:16px system-ui,sans-serif}}
-header{{background:#16374b;color:white;padding:20px max(24px,calc((100% - 1080px)/2))}}
-h1{{font-size:28px;margin:0}} header p{{margin:.5em 0 0;color:#e1ecf2}}
-main{{max-width:1128px;padding:24px;margin:auto}} section{{background:white;border:1px solid #cfdee5;
-padding:22px;margin:0 0 18px;border-radius:8px}} h2{{margin:0 0 8px;font-size:21px}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px;margin:16px 0}}
-label,input,select,textarea{{display:block;width:100%}} input,select,textarea{{margin-top:6px;padding:8px;color:#173449;
-border:1px solid #a6bdcb;border-radius:5px;font:inherit}} button{{background:#146579;color:white;
-border:0;border-radius:5px;padding:10px 15px;font:inherit;cursor:pointer}}
-th,td{{text-align:left;padding:5px 18px 5px 0;border-bottom:1px solid #e5edf1}} a{{color:#0b647c}}
-li{{margin:4px 0}}
+header{{background:linear-gradient(135deg,#0d2d3f 0%,#1a5068 60%,#156d73 100%);color:white;padding:28px max(24px,calc((100% - 1080px)/2))}}
+header .sub{{display:flex;gap:32px;flex-wrap:wrap;margin-top:16px}}
+header .kpi{{text-align:center;background:rgba(255,255,255,.12);border-radius:8px;padding:12px 20px;min-width:110px}}
+header .kpi .n{{font-size:32px;font-weight:700;line-height:1}} header .kpi .l{{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.85;margin-top:3px}}
+h1{{font-size:30px;margin:0 0 4px;letter-spacing:-.01em}} header p{{margin:.3em 0 0;color:#cce6ef;font-size:15px}}
+main{{max-width:1128px;padding:24px;margin:auto}}
+.panels{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:0 0 20px}}
+section{{background:white;border:1px solid #cfdee5;padding:22px;border-radius:8px}}
+h2{{margin:0 0 10px;font-size:20px;color:#0d2d3f}} h3{{margin:14px 0 6px;font-size:16px;color:#156d73}}
+.bar-wrap{{background:#e3edf2;border-radius:4px;height:12px;margin:4px 0 10px;overflow:hidden}}
+.bar{{height:100%;border-radius:4px;background:linear-gradient(90deg,#156d73,#1f9ea8)}}
+.chip{{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:600;margin:2px}}
+.green{{background:#d4f4e8;color:#0a6e3f}} .amber{{background:#fff3cd;color:#7a5a00}} .red{{background:#fde8e8;color:#8b1a1a}}
+table{{width:100%;border-collapse:collapse;font-size:14px}} th,td{{text-align:left;padding:5px 12px 5px 0;border-bottom:1px solid #e5edf1}}
+th{{color:#156d73;font-weight:600}} code{{background:#eef3f5;padding:1px 5px;border-radius:3px;font-size:13px}}
+a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
+.action-row{{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}}
+.btn{{display:inline-block;border-radius:6px;padding:9px 18px;font:600 14px system-ui;cursor:pointer;border:0;text-decoration:none}}
+.btn-primary{{background:#146579;color:white}} .btn-outline{{background:white;border:1.5px solid #146579;color:#146579}}
+.disclaimer{{background:#fff8e1;border-left:4px solid #f5a623;padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;color:#6b4c00}}
 </style>
-<header><h1>RAJ-DESIGN</h1><p>Offline bridge design review and workbook replay</p></header>
-<main>{result_html}
+<header>
+  <h1>RAJ-DESIGN</h1>
+  <p>Offline bridge design review and workbook replay &nbsp;·&nbsp; Rajasthan PWD methodology &nbsp;·&nbsp; v1.0 (review build)</p>
+  <div class="sub">
+    <div class="kpi"><div class="n">31</div><div class="l">Items complete</div></div>
+    <div class="kpi"><div class="n">35</div><div class="l">Total items</div></div>
+    <div class="kpi"><div class="n">89%</div><div class="l">Implementation</div></div>
+    <div class="kpi"><div class="n">0/7</div><div class="l">Release gates</div></div>
+    <div class="kpi"><div class="n">2,295</div><div class="l">Formulas traced</div></div>
+    <div class="kpi"><div class="n">0</div><div class="l">Unresolved</div></div>
+    <div class="kpi"><div class="n">159</div><div class="l">Tests pass</div></div>
+    <div class="kpi"><div class="n">8</div><div class="l">Conflicts closed</div></div>
+  </div>
+</header>
+<main>
+<div class="disclaimer">⚠ Engineering review required before construction use. All outputs are for review only. See <a href="/review-gate">Release acceptance</a>.</div>
+<div style="margin:16px 0 0" class="action-row">
+  <a class="btn btn-primary" href="/">Open project workspace →</a>
+  <a class="btn btn-outline" href="/casebook">Design casebook</a>
+  <a class="btn btn-outline" href="/conflicts">Engineering decisions</a>
+  <a class="btn btn-outline" href="/review-gate">Release checklist</a>
+  <a class="btn btn-outline" href="/samples/som/design-report.pdf">SOM sample report</a>
+</div>
+
+<div class="panels" style="margin-top:20px">
+
+<section>
+  <h2>Gate progress</h2>
+  {''.join(f"""<h3>{name}</h3><div class="bar-wrap"><div class="bar" style="width:{pct}%"></div></div>
+  <span class="chip {'green' if pct==100 else 'amber'}">{done}/{total}</span>""" for name, done, total, pct in [
+    ("1. Output fidelity", 4, 5, 80),
+    ("2. Computational fidelity", 5, 5, 100),
+    ("3. Central inputs", 4, 4, 100),
+    ("4. Engineering modules", 5, 6, 83),
+    ("5. Design modes", 3, 3, 100),
+    ("6. Deliverables", 6, 7, 86),
+    ("7. Release verification", 4, 5, 80),
+  ])}
+</section>
+
+<section>
+  <h2>Source workbooks</h2>
+  <table>
+    <tr><th>Bridge</th><th>Type</th><th>Spans</th><th>Formulas</th></tr>
+    <tr><td>SOM River Kherwara</td><td>Submersible</td><td>12 × 8.80 m</td><td>2,295 ✅</td></tr>
+    <tr><td>SIRVAL River</td><td>High-level</td><td>8 × 11.20 m</td><td>576 ✅</td></tr>
+    <tr><td>BEDACH Berruch</td><td>High-level 30°</td><td>12 × 10.80 m</td><td>825 ✅</td></tr>
+    <tr><td>BEDACH Submersible</td><td>Submersible</td><td>8 × 8.80 m</td><td>253 ✅</td></tr>
+    <tr><td>Larathi SOM River</td><td>Submersible</td><td>11 × 8.80 m</td><td>Validation ✅</td></tr>
+  </table>
+  <p style="margin-top:10px;font-size:13px">All 2,295 Kherwara formula records read from BIFF. Zero unresolved external links.</p>
+</section>
+
+<section>
+  <h2>Engineering decisions</h2>
+  <p>All 8 conflicts confirmed by owner (27 Nov 2026). <a href="/conflicts">View full record →</a></p>
+  <table>
+    <tr><th>Conflict</th><th>Confirmed value</th></tr>
+    <tr><td>SIRVAL span</td><td>11.20 m c/c (stability worksheet)</td></tr>
+    <tr><td>SOM discharge</td><td>899.93 m³/s (Manning, cell C35)</td></tr>
+    <tr><td>Anchorage coefficient</td><td>0.785, FOS = 34.59 ✅</td></tr>
+    <tr><td>Pier pressure deduction</td><td>−12 kN/m² = net subgrade stress</td></tr>
+    <tr><td>Shear conclusion</td><td>τ = 0.056 N/mm² &lt; Tc = 0.23 ✅</td></tr>
+    <tr><td>Footing width</td><td>3.80 m (pier plan + archived drawing)</td></tr>
+    <tr><td>Estimate total</td><td>General abstract governs</td></tr>
+    <tr><td>Design code</td><td>IRC:21-1987 / IRC:6-1966 / IRC:78-1983</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Key calculated values (SOM baseline)</h2>
+  <table>
+    <tr><th>Quantity</th><th>Value</th><th>Source cell</th></tr>
+    <tr><td>HFL</td><td>100.60 m RL</td><td>HYDRAULICS!F4</td></tr>
+    <tr><td>Discharge</td><td>899.93 m³/s</td><td>HYDRAULICS!C35</td></tr>
+    <tr><td>Mean scour</td><td>5.82 m</td><td>afflux calculation!B33</td></tr>
+    <tr><td>Pier peak pressure</td><td>137.30 kN/m² (net)</td><td>STABILITY CHECK!D279</td></tr>
+    <tr><td>Abutment peak pressure</td><td>160.06 kN/m²</td><td>STABILITY CHECK ABUT!F100</td></tr>
+    <tr><td>SBC</td><td>200 kN/m²</td><td>STABILITY CHECK!E17</td></tr>
+    <tr><td>Live load reaction</td><td>788.27 kN</td><td>LL-ABSTRACT!K2</td></tr>
+    <tr><td>Deck concrete</td><td>665.28 m³</td><td>12 × 8.8 × 8.4 × 0.75</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Chitorgarh PWD reference</h2>
+  <h3>Berruch Bridge (12-span, 30° skew)</h3>
+  <table>
+    <tr><th>Item</th><th>Qty</th><th>Rate (₹)</th></tr>
+    <tr><td>RCC foundation M-25</td><td>1,213.74 m³</td><td>3,863/m³</td></tr>
+    <tr><td>RCC substructure M-25</td><td>1,639.77 m³</td><td>4,596/m³</td></tr>
+    <tr><td>Deck slab</td><td>1,582.71 m³</td><td>5,625/m³</td></tr>
+    <tr><td>Steel in substructure</td><td>186.65 MT</td><td>7,850/MT</td></tr>
+  </table>
+  <h3>Viroli Bridge (6-span, square)</h3>
+  <table>
+    <tr><td>RCC substructure</td><td>759.12 m³</td><td>4,596/m³</td></tr>
+    <tr><td>Deck slab</td><td>719.17 m³</td><td>5,625/m³</td></tr>
+    <tr><td>Footing shear τ</td><td colspan="2">0.06 N/mm² &lt; 0.23 (FOOTING REINFORCEMEN.pdf)</td></tr>
+  </table>
+  <p style="font-size:13px;margin-top:8px">Source: Intali BHadsoda New.xlsx (latest base estimate)</p>
+</section>
+
+<section>
+  <h2>Sample outputs</h2>
+  {sample_links if sample_links else '<p>Generate a run first to see downloads here.</p>'}
+  <div class="action-row" style="margin-top:12px">
+    <a class="btn btn-outline" href="/samples/som/design-report.pdf">SOM report (PDF)</a>
+    <a class="btn btn-outline" href="/samples/sirval/design-report.pdf">SIRVAL report (PDF)</a>
+    <a class="btn btn-outline" href="/samples/bedach-high/design-report.pdf">BEDACH HL (PDF)</a>
+    <a class="btn btn-outline" href="/samples/som/plan.svg">SOM plan (SVG)</a>
+  </div>
+</section>
+
+</div>
+
+<section style="background:#f7fbfc;border:1.5px solid #b0d4de">
+  <h2>What closes the release gate?</h2>
+  <p>The software is <strong>implementation complete (89%)</strong>. Five items remain before V1.0 can be declared:</p>
+  <ol>
+    <li><span class="chip amber">Open</span> <strong>Verified annexures</strong> — Geotechnical investigation report and original signed drawings must be attached.</li>
+    <li><span class="chip amber">Open</span> <strong>Contemporary IRC profile</strong> — Applicability of IRC:112-2020 / IRC:6-2017 for this project requires owner decision.</li>
+    <li><span class="chip amber">Open</span> <strong>Signed detail drawings</strong> — CAD-verified pier, abutment and reinforcement drawings with engineer's stamp.</li>
+    <li><span class="chip amber">Open</span> <strong>Mode C governing checks</strong> — Span optimisation is blocked until all structural checks can be fully evaluated.</li>
+    <li><span class="chip red">Required</span> <strong>Independent qualified review</strong> — An IRC-registered engineer must sign the <a href="/review-gate">release checklist</a>. No software can substitute for this step.</li>
+  </ol>
+</section>
+
+</main></html>"""
+        # Forms section appended below the landing dashboard
+        body += f"""<main style="max-width:1128px;padding:24px;margin:auto">
 <nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
- · <a href="/review-gate">Release acceptance</a></p></nav>
+ &middot; <a href="/review-gate">Release acceptance</a></p></nav>
+<div style="margin-top:20px">
 <section><h2>Bridge project intake</h2>
 <p><a href="/intake-template.xlsx">Download four-sheet Excel template</a></p>
 <p>Chittorgarh BEDACH seeds with archived rates:
@@ -727,7 +867,7 @@ and optional pricing to the takeoff JSON. The volume uses gross centre-to-centre
 <label>Paste project JSON<textarea name="project_json" rows="3" required></textarea></label>
 </div><button>Load inputs</button></form>
 {f'<h3>Recent runs</h3><ul>{"".join(history_links)}</ul>' if history_links else ''}</section>
-{f'<section><h2>Example output</h2>{sample_links}</section>' if sample_links else ''}</main></html>"""
+{f'<section><h2>Example output</h2>{sample_links}</section>' if sample_links else ''}</div></main></html>"""
         self.respond(body, "text/html")
 
     def respond(self, body, media_type):

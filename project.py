@@ -118,7 +118,6 @@ def geometry_from_intake(intake, trial):
 # ---------------------------------------------------------------------------
 
 import json as _json
-import sqlite3 as _sqlite3
 from pathlib import Path as _Path
 
 

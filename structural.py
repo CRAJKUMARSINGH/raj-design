@@ -99,34 +99,27 @@ def irc_class_aa_tracked_reactions(
 
 
 def _class_a_reaction_t(effective_span_m, load_t, centre_of_gravity_m):
+    """Internal helper: LLOAD I28 formula — 1.6 is the archived eccentricity constant."""
     return load_t * (effective_span_m - centre_of_gravity_m + 1.6) / effective_span_m
 
 
-def irc_class_a_reaction(eff_span_m: float, rb_m: float = 0.3) -> dict:
+def replay_class_a_reaction(eff_span_m: float, rb_m: float = 0.3) -> dict:
     """
-    IRC Class A train: near-support reaction (single lane, two-span).
+    Workbook-replay variant: IRC Class A train near-support reaction.
 
-    Source: LLOAD!I28 = E19 × (C25 − E20 + 1.6) / C25
-      where E19 = VLOOKUP(span, AA27:AC39, 2) = governing load (t)
-            E20 = VLOOKUP(span, AA27:AC39, 3) = cg from near support (m)
-            C25 = effective span m (= 8.35 m Kherwara: 7.6 clear + 2×0.375 bearing)
-            1.6 = longitudinal moment arm constant
-    Archived I28 = 60.36 t, I31 = 60.36 t (single span).
-    Two-span governing: I87 = 2×I60 or similar combination.
+    Reproduces LLOAD!I28 = E19 × (C25 − E20 + 1.6) / C25 from the Kherwara
+    archive XLS lookup table (AA27:AC39). Use this to verify workbook results.
+    For design calculations, use design.irc_class_a_reaction() instead.
 
-    # Source: LLOAD!I28, E19/E20 VLOOKUP, AA27:AC39
-    # Code: IRC:6-1966 Class A loading Table 1
+    Source: LLOAD!I28, E19/E20 VLOOKUP AA27:AC39, Kherwara SOM archive XLS.
+    Code: IRC:6-1966 Class A loading.
     """
     if not isfinite(eff_span_m) or eff_span_m <= 0:
         raise ValueError("Effective span must be positive.")
     _, load_t, cg_m = _lookup_class_a(eff_span_m)
-    # I28 = E19 × (C25 − E20 + 1.6) / C25
-    # The constant 1.6 is the arch-clearance eccentricity term in the original formula.
-    # This is NOT the bearing offset rb (0.3 m); rb applies separately in LLOAD C6.
-    # Verified: 80 × (8.35 − 3.65 + 1.6) / 8.35 = 60.36 t (archived I28)
     reaction_t = _class_a_reaction_t(eff_span_m, load_t, cg_m)
     return {
-        "vehicle": "Class A single lane",
+        "vehicle": "Class A single lane (workbook-replay variant)",
         "effective_span_m": eff_span_m,
         "governing_load_t": load_t,
         "cg_from_near_m": cg_m,
@@ -135,7 +128,12 @@ def irc_class_a_reaction(eff_span_m: float, rb_m: float = 0.3) -> dict:
         "archived_i28_kherwara_t": 60.36,
         "source_cells": "LLOAD!I28, E19/E20 VLOOKUP AA27:AC39",
         "code_ref": "IRC:6-1966 Class A loading",
+        "note": "Workbook-replay variant using internal table. See design.irc_class_a_reaction for design use.",
     }
+
+
+# Keep the old name as an alias for backward compatibility with existing tests
+irc_class_a_reaction = replay_class_a_reaction
 
 
 def ll_abstract_governing(load_summary) -> dict:

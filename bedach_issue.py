@@ -11,7 +11,10 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-import xlrd
+try:
+    import xlrd as xlrd
+except ImportError:
+    xlrd = None  # xlrd is optional; bedach_issue CLI requires it, server routes test for it
 from pypdf import PdfReader
 
 from workbook import load_source_workbook
@@ -108,6 +111,8 @@ def drawing_number(drawing, pattern):
 
 
 def compare_bbs(working, dispatch):
+    if xlrd is None:
+        return {"status": "unavailable", "reason": "xlrd not installed in this environment"}
     books = [xlrd.open_workbook(file_contents=data) for data in (working, dispatch)]
     required = ("PIER FOOTING & PIER", "ABUT FOOTING & ABUT", "PIER ABUT CAP", "skew slab image", "skew slab")
     for book in books:
