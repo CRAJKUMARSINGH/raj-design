@@ -214,6 +214,9 @@ def check_routes(client):
     payload = json.loads(content)
     assert payload["project"]["hfl"] == payload["drawing_geometry"]["inputs"]["hfl"] == 101
     assert payload["project"]["manning_n"] == .036
+    structural = payload["structural_comparison"]
+    assert all(structural[key]["matches_workbook"]
+               for key in ("ll_abstract_k2_kn", "class_a_i28_t", "hoop_d87_required_mm2", "hoop_d88_provided_mm2"))
     assert payload["comparison"].get("UNRESOLVED", 0) == 0
     assert len(payload["reconstruction_evidence"]) == 42
     assert all(item["status"] == "reconstructed_requires_engineering_review"

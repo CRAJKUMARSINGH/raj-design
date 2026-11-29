@@ -4,6 +4,8 @@ Build one offline Windows application that carries a bridge project from survey 
 
 The SOM Excel workbook is both the calculation specification and the publishing template. Preserve its original sources and follow the 18-section index, retaining the calculation sequence, engineering narrative, units, tables and diagrams. Generate the report from the active calculation results. Keep the formula inventory and cell comparison beside the report as supporting evidence. Record all reconstructions, competing source values and unverified assumptions.
 
+**Formula transfer by similitude.** Treat every workbook as an interconnected calculation model. When a formula is missing in the first workbook, use the equivalent formula in the second workbook as a pattern, rebind every input and sheet reference to the first workbook's own variables and units, and link the repaired sheet title to the first workbook's project title. Check the baseline and change a mapped local input to verify that the restored calculation and its downstream results update. Record the donor formula, the local cell mapping and any dependency still awaiting evidence.
+
 Support high-level and submersible bridges on square and skew alignments. Provide trial verification, semi-automatic dimension proposals and constrained optimisation. Recommendations depend on completion of their governing engineering checks. Distinguish the archived design method from any contemporary IRC/IS method whose editions and applicability have been independently confirmed.
 
 ## Archive leads for abutments and estimates
@@ -14,7 +16,7 @@ These archive notes identify candidate precedents. Match each drawing, dimension
 
 | Type | Description | Key drawings |
 |------|-------------|--------------|
-| Gravity/reinforced concrete cantilever | BEDACH bridge abutment — stem height variable, footing 15.5 m × 7.85 m, return walls (wing walls) 4 steps × 2.5 m depth | ABUT_BEDACH01-04.pdf; cantilever abutment DETAILS 01-02.pdf |
+| Reinforced concrete cantilever | BEDACH bridge abutment with variable stem height and return walls. Use the January 2026 drawing set for the working geometry. | ABUT_BEDACH01–04.pdf |
 | Reinforced concrete with wing walls | Viroli bridge — 6-span version, abutment wall 12.0 m × 1.1 m × 3.75 m, with four return steps (0.5→2.5 m) | WINGWALL.pdf; CANTILEVER ABUTMENT BEDACH BRIDGE01.dwg |
 
 Details to verify against the cited sheets:
@@ -102,7 +104,7 @@ Use the formula inventory for each exact workbook and revision. Record any cache
 | Work | Source anchor and acceptance check |
 | --- | --- |
 | Multiple abutment configurations | Catalogue the BEDACH cantilever abutment, stepped returns and dirt wall, and the VIROLI abutment and wing-wall workbook evidence. Record each type, load path, support and foundation assumptions and drawing revision before binding it to M12–M14. Distinguish the separate November 2025 and January 2026 BEDACH dispatches. |
-| Drawing-to-workbook checks | On the January dispatch, `ABUT_BEDACH01.pdf` page 1 gives paired plan dimensions 14,300 and 16,510 mm, while the November `cantilever abutment DETAILS 01.pdf` page 1 gives 13,510 and 15,600 mm. Retain the paired dimensions and confirm their axes and revision before using either. The November `DIRT WALL.pdf` calls out 12 mm bars at 100 mm centres, vertical and horizontal, on both faces. Cross-check reinforcement and dimensions with the matching BBS and calculation case. |
+| Drawing-to-workbook checks | Adopt the **06 January 2026 BEDACH dispatch** as the sole working drawing set for the abutment. Use `ABUT_BEDACH01.pdf` page 1 as the geometry source and sheets 02–04 for the corresponding details. Use 14,300 mm as the provisional base plan dimension and record 16,510 mm from the same callout as its approximately 30° skew projection for review. Compute the projected quantity dimension from the confirmed axis convention. November drawings remain archive evidence. Use January drawing details or a BBS confirmed against that set for bar lengths and quantities. |
 | Recover workbook logic | The local archives contain live formulas in several `plus*` revisions. The high-level BEDACH XLSX contains 825 worksheet formula nodes, the submersible BEDACH XLSX 253, and the VIROLI high-level XLS has 726 BIFF formula records. Inventory the exact sheet and cell first. Where a target stores only results, use a matching formula-bearing precedent, map units and load cases and test the reconstructed dependency with changed inputs. Label reconstruction separately from original formulas and archived values. |
 | Estimate and rate basis | Use the Intali Berruch and Viroli revised sheets for measurement and abstract structure, and retain the initially supplied `sources/plus Detailed HL Bridge SIRVAL.xlsx` as a separate estimate reference. That workbook contains 72 formula nodes across a five-sheet workbook and includes `Bridge Detail`, `Abstract` and `General Abs. `. Reconcile component measurements, BOQ, bar masses, rounded amounts and abstracts independently for each bridge. Confirm the applicable issue date and rate schedule before pricing a new project. |
 | Integrated acceptance | Trace the selected abutment geometry from calculations to drawing and BBS and from quantity deductions to the priced BOQ and report. Verify a changed footing or stem dimension through all supported outputs. Keep open any comparison with an unconfirmed axis, revision, design input or rate basis. |
@@ -121,14 +123,14 @@ The Intali formulas provide concrete precedents for an estimate rebuild. Berruch
 | 6. Verify the combined app | Use original SOM, SIRVAL and skew cases plus controlled changes to HFL, span, width, SBC, materials and skew. Compare figures and review statuses across the browser, workbook, PDF, drawings and estimate. Repeat the tests on a single frozen offline Windows candidate. |
 | 7. Accept the release | Close each gate on recorded evidence, with qualified independent review wherever engineering judgement is required. A project issued for use also needs approval of the actual site inputs, calculations and drawings. |
 
-## Progress recorded on 28 November 2026
+## Progress recorded on 29 November 2026
 
 | Measure | Done | Due | What it measures |
 | --- | ---: | ---: | --- |
 | App implementation coverage | 35/35 · **100%** | 0/35 · **0%** | Checklist items with code or a review artifact. Some implementations have preliminary or limited scope. |
 | V1.0 release acceptance | 0/7 · **0%** | 7/7 · **100%** | Complete gates with their required evidence and disposition. |
 
-The combined Windows regression run on 27 November passed **133 tests in 55.868 seconds**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
+The combined Windows regression run on 29 November passed **161 tests in 33.714 seconds**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
 
 Parallel contributions are checked at their shared interfaces. The combined review corrected report-index numbering, recovered worksheet superscripts and subscripts, and replaced the synthetic SOM test geometry with archived SOM workbook geometry. Compatibility between intake, saved projects, trial modes, report, quantities and drawings remains a measured acceptance requirement.
 
@@ -139,21 +141,25 @@ Parallel contributions are checked at their shared interfaces. The combined revi
 | Decision record → browser and calculation audit | The repository records 27 selections. The browser conflict register and the SOM audit now retain independent review status for those selections. The footing comparison still runs the three source widths with the same active loads. |
 | Source choices → workbook and verified output | The selected SOM founding level is recorded as 88.19 m RL. The baseline replay gives 91.97 m RL at `STABILITY CHECK FOR PIER!E20`. Both records remain visible for geology and datum review. The packaging check also caught an incompatible footing-scenario order, which was restored to replay, pier-plan and Ayad. |
 | Archive estimate → price and quantity | Berruch and Viroli source rows identify 7,850 kg/m³ as a quantity input and ₹85,000/t as the archived steel rate. PCC M-15 and RCC M-25 have distinct quantities and rates. |
-| Untracked structural translation → app and package | The draft ran 17 tests. Three failed: Class A reaction, governing case naming and required hoop area. Some load scenarios return fixed archive values, which do not verify propagation when inputs change. The draft remains outside the committed app and review ZIP. |
+| Structural formulas → SOM app audit | The three reported discrepancies were checked against the original workbook cells. `LLOAD!I28` gives 60.359281 t, `LL-ABSTRACT!K2` gives 788.266347 kN from the four H2 cases, and `STEEL IN PIER!D87/D88` give 35.874892/113.04 mm². The browser download and package verifier check those equations against active worksheet values. The separate preliminary reaction and reinforcement helpers still need independent engineering validation. |
 
 ### Gate scorecard and parallel work
 
-| Gate | Coverage | Release state | Work that can advance now | Evidence needed to close |
-| --- | ---: | --- | --- | --- |
-| 1. Output fidelity | 5/5 | Open | Compare whole reports against the workbook print, including page order, active values and attachments. | Reviewed differences and the applicable approved annexures, including the SOM geotechnical record. |
-| 2. Computational fidelity | 5/5 | Open | Reconcile the 33 SOM review cells and audit the dependency changes behind the modified inputs. | Independent dispositions for the restored links, source conflicts and governing code provisions. |
-| 3. Central inputs | 4/4 | Open | Extend save, reload and input-change checks from the browser through drawings, quantities and reports. | A verified consumer map and revision tests across project types, materials and alignments. |
-| 4. Engineering modules | 6/6 | Open | Benchmark available hydraulic, bearing and reinforcement computations against the supplied references. | Independently checked governing cases for skew, seismic, foundations, serviceability and detailing. |
-| 5. Design modes | 3/3 | Open | Test trial failure paths, proposal inputs and the condition that withholds optimisation. | Validated engineering checks and cost assumptions before any optimum is issued. |
-| 6. Deliverables | 7/7 | Open | Reconcile workbook dims, PDF, drawings, nominal slab quantities and each dated rate used. | Coordinated approved drawings, measured quantities, rate analysis and BBS. |
-| 7. Release verification | 5/5 | Open | Run the Windows unit, browser and package tests against the merged build. | One frozen candidate with clean install evidence and all gate decisions recorded. |
+| Gate | Implementation done / due | Acceptance done / due | Work that can advance now | Evidence needed to close |
+| --- | ---: | ---: | --- | --- |
+| 1. Output fidelity | 5/5 · 100% / 0% | Open · 0% / 100% | Compare whole reports against the workbook print, including page order, active values and attachments. | Reviewed differences and the applicable approved annexures, including the SOM geotechnical record. |
+| 2. Computational fidelity | 5/5 · 100% / 0% | Open · 0% / 100% | Reconcile the 33 SOM review cells and audit the dependency changes behind the modified inputs. | Independent dispositions for the restored links, source conflicts and governing code provisions. |
+| 3. Central inputs | 4/4 · 100% / 0% | Open · 0% / 100% | Extend save, reload and input-change checks from the browser through drawings, quantities and reports. | A verified consumer map and revision tests across project types, materials and alignments. |
+| 4. Engineering modules | 6/6 · 100% / 0% | Open · 0% / 100% | Benchmark available hydraulic, bearing and reinforcement computations against the supplied references. | Independently checked governing cases for skew, seismic, foundations, serviceability and detailing. |
+| 5. Design modes | 3/3 · 100% / 0% | Open · 0% / 100% | Test trial failure paths, proposal inputs and the condition that withholds optimisation. | Validated engineering checks and cost assumptions before any optimum is issued. |
+| 6. Deliverables | 7/7 · 100% / 0% | Open · 0% / 100% | Reconcile workbook dims, PDF, drawings, nominal slab quantities and each dated rate used. | Coordinated approved drawings, measured quantities, rate analysis and BBS. |
+| 7. Release verification | 5/5 · 100% / 0% | Open · 0% / 100% | Run the Windows unit, browser and package tests against the merged build. | One frozen candidate with clean install evidence and all gate decisions recorded. |
+
+Acceptance percentages count a whole gate once its evidence is reviewed and signed. An open gate can have passing software checks.
 
 Run report comparisons, formula benchmarks, input and interface tests, and drawing and estimate checks in parallel. Use one case ID, project revision and unit convention for comparisons at shared boundaries. Join the evidence before accepting the engineering modules or ranking alternatives. Final package verification runs after the source, dependency list and generated outputs are fixed. When a change lands during verification, rerun the affected checks against the new revision.
+
+On 29 November, the audit replaced a SOM minimum-steel comparison that could fall back to historical loads. The revised audit checks the active two-criterion worksheet arithmetic at D45, D49 and D50, and withholds the comparison when a source input is unavailable. It also reconciles two stale Berruch assertions against the archived estimate, including 1,646.295 m³ at I103 and ₹85,000/t at K83. An overlapping Windows run ran out of memory, so workbook regeneration and the release matrix are run sequentially on this host while the workstreams advance independently.
 
 The Windows loopback run verified intake, saved geometry, BOQ, legacy report generation for SOM, SIRVAL and both BEDACH variants, and download and validation routes. The first run encountered a Windows file lock during the SIRVAL request. A sequential retry passed. The cause of that lock remains unconfirmed.
 
@@ -215,6 +221,12 @@ Items 01–17 follow the order of the earlier review-build checklist. Items 18�
 2. Give the reviewer the source-to-output crosswalk, unexplained differences, withheld checks and the project's input and revision records. Retest affected calculations and artifacts after each disposition.
 3. For each gate, record the candidate, evidence, reviewer, date, findings and decision. Keep gates open while their criteria remain unmet.
 4. Release V1.0 after all seven gates close. Process project-specific engineering approval separately against the actual project's evidence.
+
+Use one row per gate or reopened item. Owner selections establish the intended design basis. Independent acceptance records whether the evidence supports that basis for the applicable scope.
+
+| Gate or finding | Candidate ID and ZIP SHA-256 | Applicable projects and evidence | Reviewer and date | Finding and required correction | Decision |
+| --- | --- | --- | --- | --- | --- |
+| G01–G07 | Record when the candidate is frozen | Link source cells, drawing issue, output and test log | Record the person accountable for the decision | Record any open work and how it will be verified | Open, accepted or reopened |
 
 For each gate, the maintainer assembles the evidence and runs the checks. The appointed reviewer records which criteria the evidence satisfies and signs off the engineering findings within their remit. Keep one decision record per gate tied to the candidate SHA-256.
 

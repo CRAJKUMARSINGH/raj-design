@@ -1,9 +1,11 @@
 """Spot checks for the experimental structural calculations and Kherwara replay."""
-import math
 import unittest
-from pathlib import Path
+from openpyxl import load_workbook
+
+from integration import SOM
 
 from structural import (
+    compare_structural,
     irc_class_aa_tracked_reactions,
     irc_class_a_reaction,
     ll_abstract_governing,
@@ -16,8 +18,14 @@ from structural import (
 )
 
 
-class LiveLoadTests(unittest.TestCase):
-    """M06 — Live-load reactions verified against Kherwara LLOAD archived values."""
+class SomWorkbookTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.book = load_workbook(SOM, data_only=True)
+        cls.addClassCleanup(cls.book.close)
+
+
+class LiveLoadTests(SomWorkbookTest):
 
     def test_class_a_lookup_table(self):
         # _CLASS_A_TABLE: AA27:AC39 from Kherwara XLS LLOAD sheet
@@ -26,10 +34,10 @@ class LiveLoadTests(unittest.TestCase):
         self.assertAlmostEqual(cg, 3.65, places=2)     # AC29
 
     def test_class_a_reaction_matches_archive(self):
-        # Kherwara I28 = 80*(8.35-3.65+0.3)/8.35 = 60.36 t
-        result = irc_class_a_reaction(8.35, rb_m=0.3)
-        self.assertAlmostEqual(result["reaction_near_t"], 60.36, places=1)
-        self.assertAlmostEqual(result["reaction_near_kn"], 603.6, places=1)
+        loads = self.book["LLOAD"]
+        result = irc_class_a_reaction(loads["C25"].value)
+        self.assertAlmostEqual(result["reaction_near_t"], loads["I28"].value, places=10)
+        self.assertAlmostEqual(result["reaction_near_kn"], loads["I28"].value * 10, places=10)
 
     def test_class_aa_tracked_reaction_nonzero(self):
         result = irc_class_aa_tracked_reactions(8.35, rb_m=0.3)
@@ -38,32 +46,31 @@ class LiveLoadTests(unittest.TestCase):
         self.assertAlmostEqual(result["total_load_t"], 79.63, places=2)
 
     def test_ll_abstract_governing_matches_archive(self):
-        # LL-ABSTRACT!K2 = 788.27 kN (Kherwara archived)
-        result = ll_abstract_governing(8.35, rb_m=0.3, rg_t=485.0, carriageway_m=7.5)
-        self.assertAlmostEqual(result["archived_kherwara_k2_kn"], 788.27, places=1)
-        self.assertAlmostEqual(result["governing_reaction_kn"], 788.27, places=1)
-        # Governing case must be 1L 70-R + 1L Class-A (key in applicable_cases_t)
-        self.assertIn("70R", result["governing_case"])
-        self.assertAlmostEqual(
-            result["applicable_cases_t"][result["governing_case"]] * 10,
-            result["governing_reaction_kn"], places=1,
-        )
-        # Braking force: 0.2 × 80 = 16 t
-        self.assertAlmostEqual(result["braking_force_t"], 16.0, places=2)
-        # Dead load reaction
-        self.assertAlmostEqual(result["dead_load_reaction_rg_t"], 485.0, places=1)
+        result = ll_abstract_governing(self.book["loadsumm "])
+        abstract = self.book["LL-ABSTRACT"]
+        self.assertEqual(result["governing_case"], "1L_70R+1L_ClassA")
+        self.assertEqual(result["governing_source"], "'loadsumm '!C17")
+        self.assertEqual(result["governing_label"], "1L class 70 - R + 1L class - A")
+        self.assertAlmostEqual(result["governing_reaction_t"], abstract["H2"].value, places=10)
+        self.assertAlmostEqual(result["governing_reaction_kn"], abstract["K2"].value, places=10)
 
     def test_ll_five_cases_values(self):
-        result = ll_abstract_governing(8.35)
-        cases = result["all_cases_t"]
-        self.assertAlmostEqual(cases["1L_70R"], 53.0, places=1)           # loadsumm C13
-        self.assertAlmostEqual(cases["1L_ClassA"], 34.62, places=1)       # loadsumm C14
-        self.assertAlmostEqual(cases["2L_ClassA"], 69.24, places=1)       # loadsumm C15
-        self.assertAlmostEqual(cases["3L_ClassA"], 93.48, places=1)       # loadsumm C16
-        self.assertAlmostEqual(cases["1L_70R+1L_ClassA"], 78.83, places=1) # loadsumm C17 GOVERNS
+        summary = self.book["loadsumm "]
+        result = ll_abstract_governing(summary)
+        self.assertEqual(list(result["all_cases_t"].values()),
+                         [summary[f"C{row}"].value for row in range(13, 18)])
+        self.assertNotIn("3L_ClassA", result["applicable_cases_t"])
+        original = summary["C13"].value
+        try:
+            summary["C13"] = 90
+            changed = ll_abstract_governing(summary)
+        finally:
+            summary["C13"] = original
+        self.assertEqual(changed["governing_source"], "'loadsumm '!C13")
+        self.assertEqual(changed["governing_reaction_kn"], 900)
 
 
-class PierReinforcementTests(unittest.TestCase):
+class PierReinforcementTests(SomWorkbookTest):
     """M09 — Pier reinforcement verified against STEEL IN PIER archived values."""
 
     def setUp(self):
@@ -103,15 +110,11 @@ class PierReinforcementTests(unittest.TestCase):
         self.assertEqual(result["tie_pitch_mm"], 100)
 
     def test_hoop_ash_check_matches_archive(self):
-        # Archived: Ash = 0.18×100×300×(30/415)×(1200/1099-1) = 35.87 mm²
-        # Provided: 3.14×12²/4 = 113.04 mm² OK (D87/D88)
-        # Workbook uses 1mm wide pier slice: Ag=1200mm (depth only), Ak=1099mm
-        # Source: STEEL IN PIER D81-D88 (Ag=1200, Ak=1099 per D85/D86)
-        ag_1mm = 1200   # mm (depth of 1mm pier slice per D85)
-        ak_1mm = 1099   # mm effective (D86)
-        result = hoop_ash_check(100, 300, 30, 415, ag_1mm, ak_1mm, tie_dia_mm=12)
-        self.assertAlmostEqual(result["ash_required_mm2"], 35.87, delta=1.0)
-        self.assertAlmostEqual(result["ash_provided_mm2"], 113.04, delta=0.5)
+        sheet = self.book["STEEL IN PIER"]
+        result = hoop_ash_check(*(sheet[f"D{row}"].value for row in range(81, 87)),
+                               tie_dia_mm=sheet["C76"].value)
+        self.assertAlmostEqual(result["ash_required_mm2"], sheet["D87"].value, places=10)
+        self.assertAlmostEqual(result["ash_provided_mm2"], sheet["D88"].value, places=10)
         self.assertTrue(result["ok"])
 
 
@@ -147,15 +150,13 @@ class DirtWallTests(unittest.TestCase):
         self.assertAlmostEqual(result["area_per_metre_mm2"], 2093.3, delta=5.0)
 
 
-class StructuralIntegrationTests(unittest.TestCase):
+class StructuralIntegrationTests(SomWorkbookTest):
     """Verify structural named functions against the SOM workbook."""
 
     def test_ll_abstract_governs_at_788_kn(self):
-        # The key figure used throughout the SOM workbook: LLOAD!H62 = 788.27 kN
-        # 7.5 m carriageway → 3L Class-A excluded → 1L 70-R + 1L Class-A governs
-        result = ll_abstract_governing(8.35, rg_t=485.0, carriageway_m=7.5)
-        self.assertAlmostEqual(result["governing_reaction_kn"], 788.27, places=1)
-        self.assertIn("70R", result["governing_case"])
+        result = compare_structural(self.book)
+        for key in ("ll_abstract_k2_kn", "class_a_i28_t", "hoop_d87_required_mm2", "hoop_d88_provided_mm2"):
+            self.assertTrue(result[key]["matches_workbook"], result[key])
 
     def test_pier_reinforcement_criterion_matches_workbook_convention(self):
         # SOM workbook: F25=5073.09 kN (without buoyancy, service)
@@ -187,7 +188,7 @@ class ChitorgarhAbutmentTests(unittest.TestCase):
         self.assertEqual(BSR_RATES["13.1.4.1"]["rate_inr"], 364)     # hard rock
         self.assertEqual(BSR_RATES["14.6.1.6"]["rate_inr"], 4708)    # RCC M-25 foundation
         self.assertEqual(BSR_RATES["15.5.1.1.1"]["rate_inr"], 4596)  # RCC M-25 substructure
-        self.assertEqual(BSR_RATES["15.9.1"]["rate_inr"], 7850)      # steel in substructure
+        self.assertEqual(BSR_RATES["15.9.1"]["rate_inr"], 85000)     # Berruch K83: INR/t
         self.assertEqual(BSR_RATES["16.1.1.3.1"]["rate_inr"], 5625)  # deck slab RCC
         self.assertEqual(BSR_RATES["16.2"]["rate_inr"], 85000)       # steel in superstructure
 
@@ -224,7 +225,7 @@ class ChitorgarhAbutmentTests(unittest.TestCase):
         self.assertEqual(BERRUCH_BRIDGE_REF["skew_deg"], 30)
         q = BERRUCH_BRIDGE_REF["key_quantities"]
         self.assertAlmostEqual(q["rcc_substructure_m25_cum"], 1639.77, delta=1.0)
-        self.assertAlmostEqual(q["deck_slab_rcc_cum"], 1582.71, delta=1.0)
+        self.assertAlmostEqual(q["deck_slab_rcc_cum"], 1646.295, places=3)  # Berruch I103
         self.assertAlmostEqual(q["steel_foundation_mt"], 166.1, delta=1.0)
 
     def test_viroli_reference_quantities(self):
@@ -274,3 +275,22 @@ class ChitorgarhAbutmentTests(unittest.TestCase):
         self.assertIn("Viroli", str(summary["reference_bridges"]))
         self.assertEqual(len(summary["bbs_pier_marks"]), 11)
         self.assertEqual(len(summary["bbs_abutment_marks"]), 9)
+
+
+class PierMinimumSteelTests(unittest.TestCase):
+    def test_active_minimum_steel_and_missing_input(self):
+        from openpyxl import Workbook
+        from structural import compare_pier_minimum_steel
+
+        workbook = Workbook()
+        self.addCleanup(workbook.close)
+        sheet = workbook.active
+        for cell, value in {"D42": 4523.7178173, "H42": 8, "C44": .8, "C48": .3,
+                            "E48": 12000, "G48": 1200, "D45": 4523.7178173,
+                            "D49": 43200, "D50": 43200}.items():
+            sheet[cell] = value
+        self.assertTrue(all(item["matches"] for item in compare_pier_minimum_steel(sheet)["comparisons"].values()))
+        sheet["E48"] = 10000
+        self.assertEqual(compare_pier_minimum_steel(sheet)["comparisons"]["D50"]["named"], 36000)
+        sheet["D42"] = None
+        self.assertEqual(compare_pier_minimum_steel(sheet)["status"], "withheld")

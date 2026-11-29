@@ -1,8 +1,8 @@
 """
-Complete structural design calculations translated from Kherwara archive XLS formulas.
+Legacy SOM structural comparisons and preliminary calculation helpers.
 
 Source: E:\\BRIDGE DESIGN\\KHERWARA BRIDGE\\Stability Analysis SUBMERSIBLE BRIDGE ACROSS SOM RIVER 1.xls
-All formulas verified cell-by-cell from the original BIFF formula records (2,295 total).
+The source-cell comparisons cover the calculations identified in each function.
 Not certified for construction use.
 """
 from math import sqrt, isfinite
@@ -28,6 +28,8 @@ def _lookup_class_a(span_m: float) -> tuple:
     Returns (span_key, load_t, cg_m) for the matching entry (<=span).
     Source: LLOAD!E19 = VLOOKUP(span, AA27:AC39, 2, TRUE)
     """
+    if not isfinite(span_m) or span_m < _CLASS_A_TABLE[0][0]:
+        raise ValueError("Span is below the archived Class A lookup range.")
     result = _CLASS_A_TABLE[0]
     for row in _CLASS_A_TABLE:
         if span_m >= row[0]:
@@ -67,7 +69,7 @@ def irc_class_aa_tracked_reactions(
     # Source: LLOAD!I60/I61/I63/I87/I88; loadsumm C13-C17; LL-ABSTRACT H2/K2
     # Code: IRC:6-1966 Cl. 211.3(a)(i), impact for span ≤ 12 m = 25%
     """
-    if eff_span_m <= 0:
+    if not isfinite(eff_span_m) or eff_span_m <= 0:
         raise ValueError("Effective span must be positive.")
     total_t = 70 * impact_factor  # = 79.63 t with 1.1375
     # Single-span: load placed for maximum near-support reaction
@@ -96,6 +98,10 @@ def irc_class_aa_tracked_reactions(
     }
 
 
+def _class_a_reaction_t(effective_span_m, load_t, centre_of_gravity_m):
+    return load_t * (effective_span_m - centre_of_gravity_m + 1.6) / effective_span_m
+
+
 def irc_class_a_reaction(eff_span_m: float, rb_m: float = 0.3) -> dict:
     """
     IRC Class A train: near-support reaction (single lane, two-span).
@@ -111,15 +117,14 @@ def irc_class_a_reaction(eff_span_m: float, rb_m: float = 0.3) -> dict:
     # Source: LLOAD!I28, E19/E20 VLOOKUP, AA27:AC39
     # Code: IRC:6-1966 Class A loading Table 1
     """
-    if eff_span_m <= 0:
+    if not isfinite(eff_span_m) or eff_span_m <= 0:
         raise ValueError("Effective span must be positive.")
     _, load_t, cg_m = _lookup_class_a(eff_span_m)
     # I28 = E19 × (C25 − E20 + 1.6) / C25
     # The constant 1.6 is the arch-clearance eccentricity term in the original formula.
     # This is NOT the bearing offset rb (0.3 m); rb applies separately in LLOAD C6.
     # Verified: 80 × (8.35 − 3.65 + 1.6) / 8.35 = 60.36 t (archived I28)
-    eccentricity_const = 1.6  # formula constant from LLOAD!I28, not an override
-    reaction_t = load_t * (eff_span_m - cg_m + eccentricity_const) / eff_span_m
+    reaction_t = _class_a_reaction_t(eff_span_m, load_t, cg_m)
     return {
         "vehicle": "Class A single lane",
         "effective_span_m": eff_span_m,
@@ -133,131 +138,84 @@ def irc_class_a_reaction(eff_span_m: float, rb_m: float = 0.3) -> dict:
     }
 
 
-def ll_abstract_governing(
-    eff_span_m: float,
-    rb_m: float = 0.3,
-    rg_t: float = 485.0,
-    carriageway_m: float = 7.5,
-) -> dict:
-    """
-    Governing live-load reaction for pier (LL-ABSTRACT sheet, all 5 IRC cases).
-
-    LL-ABSTRACT H2 = MAX(loadsumm C13:C17) = governing transverse reaction (MT)
-    LL-ABSTRACT K2 = H2 × 10 = kN.
-    Archived: H2 = 78.83 MT → K2 = 788.27 kN (loadsumm C17 = 1L 70-R + 1L Class-A).
-
-    Five cases per loadsumm (Kherwara archived values, t-m):
-      C13 = 53.0 (1L 70-R)
-      C14 = 34.62 (1L Class-A)
-      C15 = 69.24 (2L Class-A)
-      C16 = 93.48 (3L Class-A) — only for carriageway > 9.6 m; not applicable for 7.5 m CW
-      C17 = 78.83 (1L 70-R + 1L Class-A) ← GOVERNS for 7.5 m carriageway
-
-    Per IRC:6-1966 Cl. 207.3: 3-lane Class-A applies only where carriageway ≥ 9.6 m.
-    For 7.5 m carriageway the applicable cases are C13–C15 and C17.
-    Braking force (I32): 0.2 × 80 = 16 t (Class A).
-    Dead load reaction Rg = 485 t.
-
-    # Source: LL-ABSTRACT H2/H4/H6/K2/K4/K6; loadsumm C13-C17/D17-D21/E15-E19
-    # Code: IRC:6-1966 Cl. 207.3, 211, 212, 213, 214
-    """
-    # Braking force: 0.2 × load; design horiz = max(B/2+T, B-T) with T=0
-    braking_t = 0.2 * 80.0  # 16 t
-    design_horiz_t = braking_t
-
-    # Archived loadsumm cases (Kherwara, t):
-    all_cases_t = {
-        "1L_70R":           53.0,
-        "1L_ClassA":        34.62,
-        "2L_ClassA":        69.24,
-        "3L_ClassA":        93.48,   # only for CW ≥ 9.6 m
-        "1L_70R+1L_ClassA": 78.83,  # GOVERNS for 7.5 m CW
+def ll_abstract_governing(load_summary) -> dict:
+    """Reproduce the SOM LL-ABSTRACT H2/K2 formulas using active loadsumm cells."""
+    cells = {
+        "1L_70R": "C13",
+        "1L_ClassA": "C14",
+        "2L_ClassA": "C15",
+        "3L_ClassA": "C16",
+        "1L_70R+1L_ClassA": "C17",
     }
-    # Applicable cases for given carriageway width
-    applicable = {k: v for k, v in all_cases_t.items()
-                  if k != "3L_ClassA" or carriageway_m >= 9.6}
+    cases = {key: load_summary[cell].value for key, cell in cells.items()}
+    # LL-ABSTRACT!H2 names four cells explicitly. C16 is a reference case.
+    applicable = {key: value for key, value in cases.items() if cells[key] != "C16"}
+    for key, value in applicable.items():
+        if type(value) not in (float, int) or not isfinite(value):
+            raise ValueError(f"Numeric loadsumm {cells[key]} is required for the SOM live-load abstract.")
     governing_case = max(applicable, key=applicable.get)
-    governing_t  = applicable[governing_case]
-    governing_kn = governing_t * 10
-
+    governing_t = applicable[governing_case]
     return {
         "governing_case": governing_case,
+        "governing_source": f"'loadsumm '!{cells[governing_case]}",
+        "governing_label": " ".join(load_summary[f"A{cells[governing_case][1:]}"].value.split()),
         "governing_reaction_t": governing_t,
-        "governing_reaction_kn": governing_kn,
-        "carriageway_m": carriageway_m,
-        "all_cases_t": all_cases_t,
+        "governing_reaction_kn": governing_t * 10,
+        "all_cases_t": cases,
         "applicable_cases_t": applicable,
-        "braking_force_t": braking_t,
-        "design_horizontal_force_t": design_horiz_t,
-        "dead_load_reaction_rg_t": rg_t,
-        "ll_abstract_h2_t": governing_t,
-        "ll_abstract_k2_kn": governing_kn,
-        "archived_kherwara_k2_kn": 788.27,
-        "note": (
-            "Archived LL-ABSTRACT!K2 = 788.27 kN (loadsumm C17, 1L 70-R + 1L Class-A). "
-            "3L Class-A excluded for carriageway < 9.6 m per IRC:6-1966 Cl. 207.3."
-        ),
-        "source_cells": "LL-ABSTRACT H2/K2; loadsumm C13:C17; LLOAD I28/I60/I31/I63",
-        "code_ref": "IRC:6-1966 Cl. 207.3, 211.3, 212.5, 213.5, 214.3",
+        "source_cells": "LL-ABSTRACT!H2 and K2",
     }
 
 
 def compare_structural(book) -> dict:
-    """
-    Verify structural named functions against workbook cached values.
+    """Compare named structural calculations with the active SOM worksheet outputs."""
+    from math import isclose
 
-    Checks: LLOAD I28/I31/I60/I63, loadsumm C13-C17, LL-ABSTRACT K2/K4/K6.
-    Source: same Kherwara archive; called with the recalculated SOM workbook.
-    """
-    results = {}
+    def comparison(sheet, cell, named):
+        worksheet = sheet[cell].value
+        return {"workbook": worksheet, "named": named,
+                "matches_workbook": type(worksheet) in (int, float) and isclose(worksheet, named),
+                "source": f"{sheet.title}!{cell}"}
 
-    # LL-ABSTRACT K2 (governing live-load reaction kN)
-    if "LL-ABSTRACT" in book.sheetnames:
-        ws_la = book["LL-ABSTRACT"]
-        k2 = ws_la["K2"].value  # archived = 788.27 kN
-        if k2 is not None:
-            named = ll_abstract_governing(10.0)["governing_reaction_kn"]
-            results["ll_abstract_k2_kn"] = {
-                "workbook": k2,
-                "named": named,
-                "archived_reference": 788.27,
-                "matches_archive": abs(k2 - 788.27) < 0.1,
-                "source": "LL-ABSTRACT!K2",
-                "note": "named function uses archived table values; workbook uses VLOOKUP",
-            }
+    loads = book["LLOAD"]
+    steel = book["STEEL IN PIER"]
+    summary = ll_abstract_governing(book["loadsumm "])
+    # The replay has a distinct effective span C25 and named lookup span.
+    class_a = _class_a_reaction_t(loads["C25"].value, loads["E19"].value, loads["E20"].value)
+    hoop = hoop_ash_check(*(steel[f"D{row}"].value for row in range(81, 87)),
+                          tie_dia_mm=steel["C76"].value)
+    results = {
+        "ll_abstract_k2_kn": {**comparison(book["LL-ABSTRACT"], "K2", summary["governing_reaction_kn"]),
+                              "governing_source": summary["governing_source"],
+                              "governing_label": summary["governing_label"]},
+        "class_a_i28_t": comparison(loads, "I28", class_a),
+        "hoop_d87_required_mm2": comparison(steel, "D87", hoop["ash_required_mm2"]),
+        "hoop_d88_provided_mm2": comparison(steel, "D88", hoop["ash_provided_mm2"]),
+    }
 
-    # loadsumm C17 (governing transverse reaction, t)
-    if "loadsumm " in book.sheetnames:
-        ws_ls = book["loadsumm "]
-        c17 = ws_ls["C17"].value
-        if c17 is not None:
-            results["loadsumm_c17_governing_t"] = {
-                "workbook": c17,
-                "archived_reference": 78.83,
-                "matches_archive": abs((c17 or 0) - 78.83) < 0.1,
-                "source": "loadsumm!C17",
-            }
-
-    # Pier minimum steel
-    ws_sp = book["STEEL IN PIER"] if "STEEL IN PIER" in book.sheetnames else None
-    if ws_sp:
-        p_kn  = ws_sp["F25"].value or 5073.09
-        ml_km = ws_sp["F26"].value or 328.88
-        mt_km = ws_sp["F27"].value or 2332.51
-        check = pier_reinforcement(p_kn, ml_km, mt_km)
-        # Archived n_bars = 88 Nos. × 25 mm at 290 mm spacing (from STEEL IN PIER rows 51-52)
-        results["pier_steel_check"] = {
-            "governing_steel_mm2": check["governing_steel_mm2"],
-            "n_bars": check["n_bars"],
-            "main_bar_dia_mm": check["main_bar_dia_mm"],
-            "governing_criterion": check["governing_criterion"],
-            "archived_n_bars": 88,
-            "archived_spacing_mm": 290,
-            "archived_bar_dia_mm": 25,
-            "source": "STEEL IN PIER rows 25-95",
-        }
+    results["pier_steel_check"] = compare_pier_minimum_steel(steel)
 
     return results
+
+
+def compare_pier_minimum_steel(sheet):
+    """Replay the active worksheet's two minimum-steel criteria in square millimetres."""
+    sources = ("D42", "H42", "C44", "C48", "E48", "G48")
+    values = {cell: sheet[cell].value for cell in sources}
+    invalid = [cell for cell, value in values.items()
+               if type(value) not in (float, int) or not isfinite(value) or value <= 0]
+    if invalid:
+        return {"status": "withheld", "sheet": sheet.title, "missing_or_invalid": invalid}
+    compression = values["D42"] * 1000 / values["H42"] * values["C44"] / 100
+    gross = values["C48"] * values["E48"] * values["G48"] / 100
+    comparisons = {}
+    for cell, named in (("D45", compression), ("D49", gross), ("D50", max(compression, gross))):
+        workbook = sheet[cell].value
+        comparisons[cell] = {"workbook": workbook, "named": named, "unit": "mm²",
+                             "matches": type(workbook) in (float, int)
+                             and math.isclose(workbook, named, rel_tol=1e-9, abs_tol=1e-9)}
+    return {"status": "arithmetic_comparison", "sheet": sheet.title, "inputs": values,
+            "comparisons": comparisons, "scope": "Worksheet minimum steel; demand and detailing require review."}
 
 
 # ---------------------------------------------------------------------------
@@ -520,7 +478,7 @@ def hoop_ash_check(
     ash_reqd = 0.18 * pitch_mm * h_mm * (fck_mpa / fy_mpa) * (ag_mm2 / ak_mm2 - 1)
     # Note: workbook uses a 1mm wide pier slice → Ag = depth only (1200 mm²), Ak = 1099 mm²
     # Caller must pass the 1mm-slice values: ag_mm2=1200, ak_mm2=1099 for Kherwara pier
-    ash_provd = 3.14 * tie_dia_mm ** 2 / 4  # D88
+    ash_provd = 0.785 * tie_dia_mm ** 2  # D88
     return {
         "ash_required_mm2": ash_reqd,
         "ash_provided_mm2": ash_provd,

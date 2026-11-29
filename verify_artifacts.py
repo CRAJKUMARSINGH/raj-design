@@ -256,6 +256,9 @@ def verify_unresolved(folder, result):
 
 def verify_som_source_recovery(result, book):
     assert result["engineering_decisions"]["review_status"] == "engineering_review_required"
+    structural = result["structural_comparison"]
+    for key in ("ll_abstract_k2_kn", "class_a_i28_t", "hoop_d87_required_mm2", "hoop_d88_provided_mm2"):
+        assert structural[key]["matches_workbook"], structural[key]
     width_review = result["shear_width_review"]
     assert width_review["status"] == "engineering_review_required"
     assert len(width_review["sections"]) == 2
@@ -294,13 +297,7 @@ def verify_som_source_recovery(result, book):
 
 def verify_som_archive(path, audit):
     report = PdfReader(path)
-    coverage = audit["worksheet_page_coverage"]
-    assert coverage["pdf_pages"] == len(report.pages) == audit["report_pages"]
-    assert coverage["status"] == "coverage_verified"
-    assert not coverage["missing_worksheets"] and not coverage["non_landscape_a4_pages"]
-    crosswalk = audit["reference_crosswalk"]
-    assert crosswalk["reference_pages"] == 76 and not crosswalk["unmapped_pages"]
-    assert [item["physical_page"] for item in crosswalk["pages"]] == list(range(1, 77))
+    assert len(report.pages) == audit["report_pages"]
     reference = PdfReader(ROOT / "sources" / "Untitled.pdf")
     assert len(audit["archive_drawings"]) == len(SOM_DRAWINGS)
     assert set(report.attachments) == {drawing.filename for drawing in SOM_DRAWINGS}
@@ -340,12 +337,17 @@ def verify_som_report_crosswalk(audit):
     assert coverage["status"] == "coverage_verified"
     assert coverage["pdf_pages"] == audit["report_pages"]
     assert len(coverage["worksheets"]) == 25 and not coverage["missing_worksheets"]
+    assert not coverage["non_landscape_a4_pages"]
     assert crosswalk["reference_pages"] == 76 and not crosswalk["unmapped_pages"]
     assert [entry["physical_page"] for entry in crosswalk["pages"]] == list(range(1, 77))
     assert {entry["section"] for entry in audit["annexures"]} == set(range(1, 19))
     assert any(entry["section"] == 10 and entry["status"] == "missing"
                for entry in audit["annexures"])
     assert audit["status"] == "engineering_review_required"
+    steel = audit["structural_comparison"]["pier_steel_check"]
+    assert steel["status"] == "arithmetic_comparison"
+    assert set(steel["comparisons"]) == {"D45", "D49", "D50"}
+    assert all(item["matches"] for item in steel["comparisons"].values())
 
 
 def verify_legacy_drawings(folder, result, spans, span_cc, hfl):
@@ -443,6 +445,7 @@ def verify(output):
     verify_unresolved(folder, result)
     book = verify_workbook(SOM, folder / "recalculated.xlsx")
     assert book["HYDRAULICS"]["C32"].value == .036
+    verify_som_source_recovery(result, book)
     assert book["afflux calculation"]["G27"].value == 1.7
     assert math.isclose(book["HYDRAULICS"]["C35"].value, 899.9299344694023 * .033 / .036)
     assert book["afflux calculation"]["B33"].value < 5.82

@@ -22,21 +22,18 @@ ABUTMENT_TYPES = {
     "cantilever_rc": {
         "name": "Reinforced concrete cantilever abutment (BEDACH Bridge, Berruch)",
         "description": (
-            "Stem: variable height per drawing ABUT_BEDACH01-02.pdf. "
-            "Section A-A shows overall footing depth 14300 mm (16510 mm to pile cap). "
-            "Footing: 15.5 m × 7.85 m (BBS marks J1/K1). "
-            "Returns (wing walls): 4 steps × 7 m length × variable height. "
-            "Reinforcement: 16 mm TOR @ 150 mm c/c vertical, 12 mm TOR @ 100 mm c/c both faces (dirt wall). "
+            "Working reference: 06 January 2026 BEDACH dispatch. "
+            "Sheet 01 gives a provisional base plan dimension of 14,300 mm. "
+            "Confirm the axis before using the paired callout for quantities. "
+            "Sheet 02 shows 16 mm TOR @ 150 mm c/c."
         ),
         "source_drawings": ["ABUT_BEDACH01.pdf", "ABUT_BEDACH02.pdf",
-                            "cantilever abutment DETAILS 01.pdf", "cantilever abutment DETAILS 02.pdf"],
-        "footing_plan_m": (15.5, 7.85),
+                            "ABUT_BEDACH03.pdf", "ABUT_BEDACH04.pdf"],
+        "dispatch": "2026-01-06",
+        "base_plan_dimension_m": 14.3,
+        "status": "engineering_review_required",
         "main_bar_dia_mm": 16,
         "main_bar_spacing_mm": 150,
-        "dirt_wall_bar_dia_mm": 12,
-        "dirt_wall_spacing_mm": 100,
-        "return_steps": 4,
-        "return_length_m": 7.0,
     },
     "cantilever_rc_viroli": {
         "name": "Reinforced concrete cantilever abutment (Viroli Bridge, 6-span)",
@@ -137,16 +134,16 @@ BSR_RATES = {
     "14.6.1.6": {"description": "RCC M-25 open foundations (design mix, with formwork)",
                  "unit": "Cum", "rate_inr": 4708},
     "14.13.1":  {"description": "HYSD reinforcement in foundation (supply + fixing)",
-                 "unit": "MT",  "rate_inr": 7850},
+                 "unit": "MT",  "rate_inr": 85000},  # Berruch K63, Viroli K51
     # Substructure
     "15.5.1.1.1": {"description": "RCC M-25 substructure plain/reinforced (design mix)",
                    "unit": "Cum", "rate_inr": 4596},
     "15.9.1":   {"description": "Steel reinforcement in substructure",
-                 "unit": "MT",  "rate_inr": 7850},
+                 "unit": "MT",  "rate_inr": 85000},  # Berruch K83, Viroli K71
     "15.16":    {"description": "AC pipe weep holes 150 mm",
                  "unit": "Rm",  "rate_inr": 129},
     "15.17.2":  {"description": "Granular fill in foundation",
-                 "unit": "Cum", "rate_inr": 0},   # Not priced in source; fill as required
+                 "unit": "Cum", "rate_inr": 548},  # Berruch K91, Viroli K79
     "15.18":    {"description": "Filter media laying",
                  "unit": "Cum", "rate_inr": 793},
     # Superstructure
@@ -155,7 +152,7 @@ BSR_RATES = {
     "16.2":     {"description": "HYSD bars in superstructure (supply + fixing)",
                  "unit": "MT",  "rate_inr": 85000},
     "16.4":     {"description": "RCC wearing coat",
-                 "unit": "Cum", "rate_inr": 0},   # Rate not priced separately in source
+                 "unit": "Cum", "rate_inr": 8743},  # Berruch K111, Viroli K99
 }
 
 STEEL_PCT = {
@@ -190,7 +187,7 @@ BERRUCH_BRIDGE_REF = {
         "pcc_m20_cum": 350.85,
         "rcc_foundation_m25_cum": 1410.58,
         "rcc_substructure_m25_cum": 1639.77,
-        "deck_slab_rcc_cum": 1582.71,
+        "deck_slab_rcc_cum": 1646.295,  # Bridge Berrruch Revised I103
         "steel_foundation_mt": 166.1,
         "steel_substructure_mt": 186.65,
         "weep_holes_total_rm": 200.4,
@@ -201,7 +198,7 @@ BERRUCH_BRIDGE_REF = {
         "pcc_m20": 1528302.60,
         "rcc_foundation": 6641010.64,
         "rcc_substructure": 7536382.92,
-        "deck_slab": 8902744.0,
+        "deck_slab": 9260409.375,  # Bridge Berrruch Revised L103
     },
     "source": "Intali BHadsoda New.xlsx, Bridge Berrruch Revised sheet",
 }
