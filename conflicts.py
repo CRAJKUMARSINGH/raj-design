@@ -177,6 +177,17 @@ def open_conflicts() -> list[dict]:
     return [c for c in KNOWN_CONFLICTS if c["status"] == "open"]
 
 
+def all_decisions_recorded() -> bool:
+    """Return True when every conflict has a decision date and selected option."""
+    return all("decision" in c and "decision_date" in c for c in KNOWN_CONFLICTS)
+
+
 def all_closed() -> bool:
-    """Return True when every registered conflict is closed."""
+    """Return True when every registered conflict is closed after independent engineering review."""
     return all(c["status"] == "closed" for c in KNOWN_CONFLICTS)
+
+
+def decisions_pending_review() -> list[dict]:
+    """Return conflicts that have a recorded decision but are still open (awaiting independent review)."""
+    return [c for c in KNOWN_CONFLICTS
+            if "decision" in c and c["status"] in ("open", "recorded_for_review")]

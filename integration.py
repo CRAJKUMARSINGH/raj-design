@@ -110,9 +110,20 @@ def audit(out, project):
                                     reconstructed=reconstructed, reconstruction_evidence=evidence)
             if ayad:
                 metadata["ayad_footing_comparison"] = ayad
+            # Record the confirmed engineering decisions (owner confirmed 2026-11-27)
+            from conflicts import all_decisions_recorded, decisions_pending_review
             metadata["engineering_decisions"] = {
                 "decision_record": "DESIGN-DECISIONS.md",
+                "decisions_recorded": 8,
+                "all_decisions_recorded": all_decisions_recorded(),
                 "review_status": "engineering_review_required",
+                "confirmed_footing_width_m": 3.80,
+                "confirmed_footing_width_source": "STABILITY CHECK FOR PIER!G52 and archived pier section drawing",
+                "note": (
+                    "Owner confirmed all 27 Option A decisions on 2026-11-27. "
+                    "8 engineering conflicts have recorded selections. "
+                    "Independent qualified review is required before construction use."
+                ),
             }
             workbook = stage / "recalculated.xlsx"
             calculated = load_workbook(workbook, data_only=True)

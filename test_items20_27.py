@@ -125,13 +125,14 @@ class TestConflictRegister(unittest.TestCase):
                 self.assertIn(field, c)
 
     def test_recorded_choices_leave_independent_conflicts_open(self):
-        from conflicts import conflict_register, all_closed, open_conflicts
+        from conflicts import conflict_register, all_closed, open_conflicts, all_decisions_recorded
         for c in conflict_register():
             self.assertEqual(c["status"], "open")
             self.assertEqual(c["decision_status"], "recorded_for_review")
             self.assertIn("decision", c)
             self.assertIn("decision_date", c)
         self.assertFalse(all_closed())
+        self.assertTrue(all_decisions_recorded())
         self.assertEqual(len(open_conflicts()), 8)
 
 
