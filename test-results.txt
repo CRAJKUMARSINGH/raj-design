@@ -1,18 +1,24 @@
 test_invalid (test_design.Tests.test_invalid) ... ok
 test_sirval (test_design.Tests.test_sirval) ... ok
-test_som_abutment (test_design.Tests.test_som_abutment) ... FAIL
+test_som_abutment (test_design.Tests.test_som_abutment) ... ok
 test_uplift (test_design.Tests.test_uplift) ... ok
 
-======================================================================
-FAIL: test_som_abutment (test_design.Tests.test_som_abutment)
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/mnt/data/raj08/test_design.py", line 7, in test_som_abutment
-    r=abutment(1004.041,8.05,4132.472,471.349,194.4,.6,200);self.assertAlmostEqual(r['overturning'],8.77,places=2);self.assertAlmostEqual(r['sliding'],3.1,places=1);self.assertAlmostEqual(r['q_max'],160.06,delta=.1)
-                                                                                                                                                                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 159.9225678021682 != 160.06 within 0.1 delta (0.13743219783179939 difference)
+Ran 4 tests in 0.002s
 
-----------------------------------------------------------------------
-Ran 4 tests in 0.001s
+OK
 
-FAILED (failures=1)
+# Resolved 29 November 2026.
+# Original V0.9 archive run (before this fix) failed test_som_abutment:
+#   AssertionError: 159.9225678021682 != 160.06 within 0.1 delta (0.13743... difference)
+#
+# Root cause: SOM STABILITY CHECK ABUTMENT rounds the eccentricity to cell F100 = 0.38 m
+# (ROUND_UP to 0.01 m) before computing the edge pressure, giving the published
+# F101 = 160.06 kN/m2. The independent abutment() function used the unrounded
+# e = 0.37863 m and returned 159.9226 kN/m2, which is 0.1374 above the 0.1 tolerance.
+#
+# Fix (design.py::abutment): the function now reproduces the workbook convention
+# (resultant -> 0.01 ROUND_HALF_UP, eccentricity -> 0.01 ROUND_UP, pressures -> 0.01
+# ROUND_UP) via som_abutment_bearing(), so q_max = 160.06 kN/m2 matches the owner's
+# workbook and the original assertion. The unrounded continuous-model pressure is
+# retained as q_max_exact = 159.9225678 for comparison.

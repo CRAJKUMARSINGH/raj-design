@@ -22,9 +22,25 @@ def footing(P,B,L,Mx,My,sbc):
                 model='linear full-contact trial; invalid for uplift')
 
 def abutment(P,B,Mv,Mh,H,mu,sbc):
+    """SOM abutment checks on the workbook basis.
+
+    Pressures follow the workbook convention at STABILITY CHECK ABUTMENT E82, G85,
+    F100 and F101: the resultant and eccentricity are rounded to 0.01 m (eccentricity
+    rounded up) and the edge pressures rounded up to 0.01 kN/m². This reproduces the
+    owner's published 160.06 kN/m² and closes the original test_som_abutment failure.
+    The unrounded continuous-model pressure is retained as q_max_exact.
+    """
     if min(P,B,H,Mh,sbc)<=0 or mu<0: raise ValueError('Invalid loads')
     x=(Mv-Mh)/P; e=B/2-x
-    return dict(resultant=x,eccentricity=e,overturning=Mv/Mh,sliding=mu*P/H,**footing(P,B,1,0,P*e,sbc))
+    exact=footing(P,B,1,0,P*e,sbc)
+    workbook=som_abutment_bearing(P,B,Mv,Mh)
+    return dict(resultant=workbook['resultant_m'],eccentricity=workbook['eccentricity_m'],
+                overturning=Mv/Mh,sliding=mu*P/H,
+                q_min=workbook['negative_edge_kpa'],q_max=workbook['positive_edge_kpa'],
+                q_min_exact=exact['q_min'],q_max_exact=exact['q_max'],
+                full_contact=exact['full_contact'],
+                within_sbc=workbook['positive_edge_kpa']<=sbc,
+                model='workbook 1 m strip (E82/G85/F100/F101); q_*_exact are unrounded')
 
 
 def som_abutment_bearing(vertical_kn, width_m, resisting_knm, overturning_knm):

@@ -1,6 +1,8 @@
 # RAJ-DESIGN — Project Objective and Build Record
 
 **Owner:** Rajkumar Singh, Civil & Structural Engineer  
+
+
 **Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`  
 **Record date:** 29 November 2026  
 **Software version:** V1.0 (acceptance gates open — engineering review required before construction use)
@@ -10,6 +12,7 @@
 | Check | Command | Result |
 |-------|---------|--------|
 | Full test suite | `.venv\Scripts\python.exe -m unittest discover` | **162 tests, OK** |
+| Original independent tests | `.venv\Scripts\python.exe -m unittest test_design` | **4 tests, OK** — archive footing-pressure failure (159.92 vs 160.06) resolved 29 Nov |
 | Structural + Chitorgarh suite | `.venv\Scripts\python.exe -m unittest test_structural` | **28 tests, OK** (the earlier 3 failures are closed) |
 | Browser end-to-end | `.venv\Scripts\python.exe verify_http.py` | **PASS** — intake, geometry, takeoff, SOM/SIRVAL/BEDACH, PDF/JSON/CSV download |
 | Source hashes + artifacts | `.venv\Scripts\python.exe verify_artifacts.py` | **PASS** — all manifests verified, 0 unresolved in all four baseline cases |
