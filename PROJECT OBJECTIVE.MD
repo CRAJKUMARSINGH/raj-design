@@ -83,7 +83,7 @@ The `Bridge Berrruch Revised` and `Bridge Viroli Revised` sheets provide a histo
 - Substructure RCC: 1,639.77 m³ at ₹4,596 → ₹75,36,383
 - Foundation PCC M-15: 1,213.74 m³ at ₹3,863, row 47. Foundation RCC M-25: 1,410.58 m³ at ₹4,708, row 60.
 - Deck-slab estimate line: 1,646.295 m³ at ₹5,625 → ₹92,60,409.38, row 103.
-- Steel at 1.5%: 166.1 MT foundation + 186.65 MT substructure
+- Estimate allowance: 166.10 t foundation at 1.50% and 186.65 t substructure at 1.45% (`E63:I63` and `E83:I83`). Validate actual steel against the issued BBS.
 
 **Viroli Bridge (6-span, 10.80m):**
 - Substructure RCC: 759.12 m³ at ₹4,596 → ₹34,88,916
@@ -96,6 +96,18 @@ The steel estimate uses 7,850 kg/m³ for quantity calculations and ₹85,000/t f
 ### Workbook evidence
 
 Use the formula inventory for each exact workbook and revision. Record any cached-only variant separately and verify any reconstructed formula against project-specific source cells. `Intali BHadsoda New.xlsx` in `E:\BRIDGE DESIGN\CHITORGARH PWD` adds a historical BOQ reference. The app's dated rate selection continues to require an approved effective date.
+
+### Abutment and estimate implementation task
+
+| Work | Source anchor and acceptance check |
+| --- | --- |
+| Multiple abutment configurations | Catalogue the BEDACH cantilever abutment, stepped returns and dirt wall, and the VIROLI abutment and wing-wall workbook evidence. Record each type, load path, support and foundation assumptions and drawing revision before binding it to M12–M14. Distinguish the separate November 2025 and January 2026 BEDACH dispatches. |
+| Drawing-to-workbook checks | On the January dispatch, `ABUT_BEDACH01.pdf` page 1 gives paired plan dimensions 14,300 and 16,510 mm, while the November `cantilever abutment DETAILS 01.pdf` page 1 gives 13,510 and 15,600 mm. Retain the paired dimensions and confirm their axes and revision before using either. The November `DIRT WALL.pdf` calls out 12 mm bars at 100 mm centres, vertical and horizontal, on both faces. Cross-check reinforcement and dimensions with the matching BBS and calculation case. |
+| Recover workbook logic | The local archives contain live formulas in several `plus*` revisions. The high-level BEDACH XLSX contains 825 worksheet formula nodes, the submersible BEDACH XLSX 253, and the VIROLI high-level XLS has 726 BIFF formula records. Inventory the exact sheet and cell first. Where a target stores only results, use a matching formula-bearing precedent, map units and load cases and test the reconstructed dependency with changed inputs. Label reconstruction separately from original formulas and archived values. |
+| Estimate and rate basis | Use the Intali Berruch and Viroli revised sheets for measurement and abstract structure, and retain the initially supplied `sources/plus Detailed HL Bridge SIRVAL.xlsx` as a separate estimate reference. That workbook contains 72 formula nodes across a five-sheet workbook and includes `Bridge Detail`, `Abstract` and `General Abs. `. Reconcile component measurements, BOQ, bar masses, rounded amounts and abstracts independently for each bridge. Confirm the applicable issue date and rate schedule before pricing a new project. |
+| Integrated acceptance | Trace the selected abutment geometry from calculations to drawing and BBS and from quantity deductions to the priced BOQ and report. Verify a changed footing or stem dimension through all supported outputs. Keep open any comparison with an unconfirmed axis, revision, design input or rate basis. |
+
+The Intali formulas provide concrete precedents for an estimate rebuild. Berruch `I47 = I40-I45` deducts one measured quantity from another, `I63` and `I83` round percentage-based reinforcement allowances to tonnes, and `L103 = I103*K103` prices a measured item. Viroli `I91 = SUM(I88:I90)` aggregates deck measures before pricing. In the initial SIRVAL estimate, all 72 formula nodes are on `Abstract`. For example, `C9` links to `'Bridge Detail'!H14`, and `G11` prices the sum in `C11`. `Bridge Detail` and `General Abs. ` store values in that copy. Audit the abstract total range and all transferred values before adopting them in a new estimate.
 
 ## Build in structural order
 
