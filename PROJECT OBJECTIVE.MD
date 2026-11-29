@@ -6,6 +6,8 @@ The SOM Excel workbook is both the calculation specification and the publishing 
 
 **Formula transfer by similitude.** Treat every workbook as an interconnected calculation model. When a formula is missing in the first workbook, use the equivalent formula in the second workbook as a pattern, rebind every input and sheet reference to the first workbook's own variables and units, and link the repaired sheet title to the first workbook's project title. Check the baseline and change a mapped local input to verify that the restored calculation and its downstream results update. Record the donor formula, the local cell mapping and any dependency still awaiting evidence.
 
+For the Deck Anchorage transfers, the SOM donor uses the adopted design velocity. BEDACH high-level and submersible use their own adopted values at afflux B91 and B92, respectively. SIRVAL's reconstruction uses local discharge divided by local net flow area and remains under review for equivalence to an adopted design velocity. The BEDACH high-level cantilever footing width still needs a verified local dimension. Its 6.45 m archived replay input came from the SIRVAL comparison, while the available BEDACH abutment drawing gives a separate 7.65 m dimension whose applicability to the cantilever case is unconfirmed.
+
 Support high-level and submersible bridges on square and skew alignments. Provide trial verification, semi-automatic dimension proposals and constrained optimisation. Recommendations depend on completion of their governing engineering checks. Distinguish the archived design method from any contemporary IRC/IS method whose editions and applicability have been independently confirmed.
 
 ## Archive leads for abutments and estimates
@@ -125,12 +127,14 @@ The Intali formulas provide concrete precedents for an estimate rebuild. Berruch
 
 ## Progress recorded on 29 November 2026
 
+The combined Windows suite passed **162 tests in 44.632 seconds**. Four SOM sample reports and the SIRVAL and two BEDACH cases regenerated. The SIRVAL perturbation test changes local afflux and the local title on a disposable copy and checks the repaired heading and dependent formulas. The BEDACH reports retain engineering-review status.
+
 | Measure | Done | Due | What it measures |
 | --- | ---: | ---: | --- |
 | App implementation coverage | 35/35 · **100%** | 0/35 · **0%** | Checklist items with code or a review artifact. Some implementations have preliminary or limited scope. |
 | V1.0 release acceptance | 0/7 · **0%** | 7/7 · **100%** | Complete gates with their required evidence and disposition. |
 
-The combined Windows regression run on 29 November passed **161 tests in 33.714 seconds**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
+The combined Windows regression run on 29 November passed **162 tests in 43.091 seconds**. The two SOM regeneration runs each produced **105 A4 landscape pages**, mapped **76 original physical pages** and found all **25 expected worksheets** in order. The source-backed handoff tests reconcile drawings and nominal deck quantities at **665.28 m³ for SOM** and **564.48 m³ for SIRVAL**. These volumes use the respective workbook span records. The SIRVAL design notes differ from its workbook, and the conflicting record remains open.
 
 Parallel contributions are checked at their shared interfaces. The combined review corrected report-index numbering, recovered worksheet superscripts and subscripts, and replaced the synthetic SOM test geometry with archived SOM workbook geometry. Compatibility between intake, saved projects, trial modes, report, quantities and drawings remains a measured acceptance requirement.
 
@@ -156,6 +160,8 @@ Parallel contributions are checked at their shared interfaces. The combined revi
 | 7. Release verification | 5/5 · 100% / 0% | Open · 0% / 100% | Run the Windows unit, browser and package tests against the merged build. | One frozen candidate with clean install evidence and all gate decisions recorded. |
 
 Acceptance percentages count a whole gate once its evidence is reviewed and signed. An open gate can have passing software checks.
+
+**Formula transfer.** Treat each workbook as one connected project model. Use the equivalent calculation in the donor workbook to establish the formula pattern. Validate each receiving-workbook input, unit and load-case basis before binding it. The SIRVAL and BEDACH anchorage audits record the donor formula, local dependency map and output unit. The repaired heading points to the receiving workbook's pier-sheet project title. Check the baseline and vary a mapped local input to confirm dependent results recalculate.
 
 Run report comparisons, formula benchmarks, input and interface tests, and drawing and estimate checks in parallel. Use one case ID, project revision and unit convention for comparisons at shared boundaries. Join the evidence before accepting the engineering modules or ranking alternatives. Final package verification runs after the source, dependency list and generated outputs are fixed. When a change lands during verification, rerun the affected checks against the new revision.
 

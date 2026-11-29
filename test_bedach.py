@@ -106,8 +106,14 @@ class BedachTests(unittest.TestCase):
             copy = Path(directory) / "sirval-review.xlsx"
             for afflux, title in ((0.14, "HIGH LEVEL BRIDGE - ACROSS SIRVAL RIVER"),
                                   (0.25, "SIRVAL local title variation")):
-                write_workbook(SIRVAL, copy, {"afflux calculation!B84": afflux,
-                                             "STABILITY CHECK FOR PIER!A2": title}, repairs=repairs)
+                write_workbook(SIRVAL, copy, {"afflux calculation!B84": afflux}, repairs=repairs)
+                if title == "SIRVAL local title variation":
+                    workbook = load_workbook(copy)
+                    try:
+                        workbook["STABILITY CHECK FOR PIER"]["A2"] = title
+                        workbook.save(copy)
+                    finally:
+                        workbook.close()
                 values = sheet_values(copy, calculate(copy, {}, typed=True))
                 self.assertEqual(values["Deck Anchorage", "A2"], title)
                 self.assertAlmostEqual(values["Deck Anchorage", "D7"], afflux)

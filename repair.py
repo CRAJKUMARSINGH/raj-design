@@ -25,6 +25,10 @@ def plan_repairs(source, som=False, *, restore_deck_heading=False):
             for cell in root.findall("{*}sheetData/{*}row/{*}c"):
                 formula = cell.find("{*}f")
                 if formula is None or not formula.text:
+                    value = cell.findtext("{*}v")
+                    if (restore_deck_heading and sheet == "Deck Anchorage" and cell.get("r") == "A2"
+                            and cell.get("t") == "e" and value == "#REF!"):
+                        changes.append((part, "A2", value, "'STABILITY CHECK FOR PIER'!A2"))
                     continue
                 address = cell.get("r")
                 old = formula.text
@@ -235,7 +239,7 @@ ANCHORAGE_LINKS = {
         "L6": ("'afflux calculation'!C92", ("C92",), "Afflux flood level"),
         "D7": ("'afflux calculation'!B86", ("B86",), "Afflux"),
         "F9": ("'afflux calculation'!C19", ("C19",), "Number of spans"),
-        "E20": ("'afflux calculation'!C90", ("C90",), "Obstructed velocity"),
+        "E20": ("'afflux calculation'!B91", ("B91",), "Adopted design velocity"),
         "I24": ("D24+'afflux calculation'!B86", ("B86",), "HFL plus afflux"),
         "F26": ("'afflux calculation'!B86", ("B86",), "Afflux"),
     },
@@ -243,11 +247,16 @@ ANCHORAGE_LINKS = {
         "L6": ("'afflux calculation'!C93", ("C93",), "Afflux flood level"),
         "D7": ("'afflux calculation'!B87", ("B87",), "Afflux"),
         "F9": ("'afflux calculation'!B21", ("B21",), "Number of spans"),
-        "E20": ("'afflux calculation'!C91", ("C91",), "Obstructed velocity"),
+        "E20": ("'afflux calculation'!B92", ("B92",), "Adopted design velocity"),
         "I24": ("D24+'afflux calculation'!B87", ("B87",), "HFL plus afflux"),
         "F26": ("'afflux calculation'!B87", ("B87",), "Afflux"),
     },
 }
+
+ANCHORAGE_DONOR_INPUTS = {"L6": "F79", "D7": "B78", "F9": "C18", "E20": "B83",
+                         "I24": "B78", "F26": "B78"}
+ANCHORAGE_UNITS = {"L6": "m RL", "D7": "m", "F9": "count", "E20": "m/s",
+                   "I24": "m RL", "F26": "m"}
 
 
 def deck_anchorage_repairs(source, case, reference):
@@ -259,6 +268,10 @@ def deck_anchorage_repairs(source, case, reference):
     cached = load_source_workbook(source, data_only=True)
     template = load_source_workbook(reference)["Deck Anchorage"]
     sheet = book["Deck Anchorage"]
+    if sheet["A2"].value in ("=#REF!", "#REF!"):
+        local_title = cached["STABILITY CHECK FOR PIER"]["A2"].value
+        if not isinstance(local_title, str) or not local_title.strip() or local_title.startswith("#"):
+            raise ValueError("A local project title is required to restore the anchorage heading.")
     for row in sheet.iter_rows():
         for cell in row:
             if cell.data_type != "f" or "#REF!" in str(cell.value) or cell.coordinate == "A2":
@@ -273,16 +286,39 @@ def deck_anchorage_repairs(source, case, reference):
         cell = sheet[coordinate]
         if cell.data_type != "e" and "#REF!" not in str(cell.value):
             continue
+        donor_ref = f"'afflux calculation'!{ANCHORAGE_DONOR_INPUTS[coordinate]}"
+        donor_formula = template[coordinate].value
+        donor_prefix = "=D24+" if coordinate == "I24" else "="
+        if donor_formula != donor_prefix + donor_ref:
+            raise ValueError(f"Unexpected donor anchorage formula at {coordinate}.")
+        target_refs = [f"'afflux calculation'!{ref}" for ref in references]
+        dependency = "/".join(target_refs)
+        rebound = donor_formula[1:].replace(donor_ref, dependency)
+        if rebound != formula:
+            raise ValueError(f"Unexpected local anchorage binding at {coordinate}.")
         values = {ref: cached["afflux calculation"][ref].value for ref in references}
         if not all(type(value) in (int, float) and isfinite(value) for value in values.values()):
             raise ValueError(f"Anchorage source evidence is not numeric at {coordinate}")
+        if len(references) == 2 and values[references[1]] <= 0:
+            raise ValueError(f"Anchorage velocity requires positive flow area at {coordinate}.")
+        dependency_map = {donor_ref: dependency}
+        if coordinate == "I24":
+            hfl = cached[sheet.title]["D24"].value
+            if type(hfl) not in (int, float) or not isfinite(hfl):
+                raise ValueError("Anchorage flood level requires a local D24 value.")
+            dependency_map["'Deck Anchorage'!D24"] = "'Deck Anchorage'!D24"
+            values["D24"] = hfl
         original = str(cell.value)
-        changes.append((part, coordinate, original.removeprefix("="), formula))
+        changes.append((part, coordinate, original.removeprefix("="), rebound))
         evidence.append({
             "sheet": sheet.title, "cell": coordinate, "original": original,
-            "replayed_formula": "=" + formula, "source_cells": [
-                f"afflux calculation!{ref}" for ref in references
-            ], "source_values": values, "basis": basis,
+            "replayed_formula": "=" + rebound,
+            "donor_workbook": reference.name, "donor_cell": f"{template.title}!{coordinate}",
+            "donor_formula": donor_formula, "dependency_map": dependency_map,
+            "output_unit": ANCHORAGE_UNITS[coordinate],
+            "source_cells": (["Deck Anchorage!D24"] if coordinate == "I24" else [])
+                            + [f"afflux calculation!{ref}" for ref in references],
+            "source_values": values, "basis": basis,
             "status": "reconstructed_requires_engineering_review",
         })
     return changes, evidence

@@ -65,12 +65,19 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
     priority = output / "dependency-priority.csv" if stem == "legacy" else None
     unresolved = write_unresolved(source, output / f"{stem}.csv", output / ledger_name,
                                   priority_csv=priority)
+    title_binding = replayed.get(("Deck Anchorage", "A2"))
     return {
         "source": source.name,
         "overrides": overrides,
         "repairs": changes,
         "reconstructed_formula_cells": [cell for _, cell, _, _ in reconstructed],
         "reconstruction_evidence": list(reconstruction_evidence),
+        **({"anchorage_heading_binding": {
+            "target": "Deck Anchorage!A2",
+            "donor_workbook": SOM.name,
+            "donor_cell": "Deck Anchorage!A2",
+            "local_formula": title_binding,
+        }} if restore_deck_heading and title_binding else {}),
         "invalid_print_names_removed": print_metadata,
         "comparison": statuses,
         "unresolved_categories": unresolved,
@@ -168,7 +175,7 @@ def audit(out, project):
             title_array = bedach_title_array(source) if high_level else None
             metadata = run_workbook(source, stage, {}, reconstructed=reconstructed,
                                     reconstruction_evidence=[*evidence, *stress[1]],
-                                    array_values=title_array, restore_deck_heading=high_level)
+                                    array_values=title_array, restore_deck_heading=True)
             metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             if title_array:
                 metadata["replayed_array"] = {

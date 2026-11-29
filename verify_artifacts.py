@@ -259,6 +259,10 @@ def verify_som_source_recovery(result, book):
     structural = result["structural_comparison"]
     for key in ("ll_abstract_k2_kn", "class_a_i28_t", "hoop_d87_required_mm2", "hoop_d88_provided_mm2"):
         assert structural[key]["matches_workbook"], structural[key]
+    steel = structural["pier_steel_check"]
+    assert steel["status"] == "arithmetic_comparison"
+    assert set(steel["comparisons"]) == {"D45", "D49", "D50"}
+    assert all(item["matches"] for item in steel["comparisons"].values())
     width_review = result["shear_width_review"]
     assert width_review["status"] == "engineering_review_required"
     assert len(width_review["sections"]) == 2
@@ -344,10 +348,6 @@ def verify_som_report_crosswalk(audit):
     assert any(entry["section"] == 10 and entry["status"] == "missing"
                for entry in audit["annexures"])
     assert audit["status"] == "engineering_review_required"
-    steel = audit["structural_comparison"]["pier_steel_check"]
-    assert steel["status"] == "arithmetic_comparison"
-    assert set(steel["comparisons"]) == {"D45", "D49", "D50"}
-    assert all(item["matches"] for item in steel["comparisons"].values())
 
 
 def verify_legacy_drawings(folder, result, spans, span_cc, hfl):
@@ -432,6 +432,10 @@ def verify(output):
     assert len(result["reconstruction_evidence"]) == 6
     assert all(item["status"] == "reconstructed_requires_engineering_review"
                for item in result["reconstruction_evidence"])
+    assert all(item["donor_workbook"] == SOM.name and item["dependency_map"]
+               for item in result["reconstruction_evidence"])
+    assert book["Deck Anchorage"]["A2"].value == book["STABILITY CHECK FOR PIER"]["A2"].value
+    assert result["anchorage_heading_binding"]["local_formula"] == "='STABILITY CHECK FOR PIER'!A2"
     verify_workbook(ESTIMATE, folder / "estimate.xlsx")
     verify_pdf(folder / "design-report.pdf", result["report_pages"],
                ["SIRVAL design provenance", "11.2 m c/c", "10.80 m c/c", "Archived estimate and rates",
@@ -463,18 +467,21 @@ def verify(output):
         book = verify_workbook(source, folder / "recalculated.xlsx")
         estimate = result["estimate_review"]
         assert estimate["abstract_matches"]
+        assert book["Deck Anchorage"]["A2"].value == book["STABILITY CHECK FOR PIER"]["A2"].value
+        assert result["anchorage_heading_binding"]["local_formula"] == "='STABILITY CHECK FOR PIER'!A2"
         assert estimate["line_status"]["UNRESOLVED"] == 0
         assert estimate["general_abstract_grand_total_inr"] == estimate["general_abstract_grand_total_recomputed_inr"]
         assert result["measurement_review"]["status"]["MATCH"] > 0
         assert (folder / "measurements.csv").is_file()
         assert book["Tech Report"]["D3"].value.startswith("DESIGN OF")
         assert math.isclose(book["Deck Anchorage"]["D7"].value, .09)
+        velocity_cell = "B91" if case == "bedach-high" else "B92"
+        assert book["Deck Anchorage"]["E20"].value == book["afflux calculation"][velocity_cell].value
         assert all(item["status"] == "reconstructed_requires_engineering_review"
                    for item in result["reconstruction_evidence"])
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
         assert result["abutment_review"][-1]["uniaxial_contact"]["q_max_kpa"] is None
         if case == "bedach-high":
-            assert book["Deck Anchorage"]["A2"].value == book["STABILITY CHECK FOR PIER"]["A2"].value
             assert len(result["reconstructed_formula_cells"]) == 9
             assert len(result["reconstruction_evidence"]) == 9
             stress = book["Abut Footing STRESS DIAGRAM (2)"]

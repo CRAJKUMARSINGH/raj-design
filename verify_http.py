@@ -217,6 +217,7 @@ def check_routes(client):
     structural = payload["structural_comparison"]
     assert all(structural[key]["matches_workbook"]
                for key in ("ll_abstract_k2_kn", "class_a_i28_t", "hoop_d87_required_mm2", "hoop_d88_provided_mm2"))
+    assert all(item["matches"] for item in structural["pier_steel_check"]["comparisons"].values())
     assert payload["comparison"].get("UNRESOLVED", 0) == 0
     assert len(payload["reconstruction_evidence"]) == 42
     assert all(item["status"] == "reconstructed_requires_engineering_review"
@@ -246,6 +247,8 @@ def check_routes(client):
     payload = json.loads(content)
     assert status == 200 and payload["comparison"].get("UNRESOLVED", 0) == 0
     assert len(payload["reconstruction_evidence"]) == 6
+    assert payload["anchorage_heading_binding"]["local_formula"] == "='STABILITY CHECK FOR PIER'!A2"
+    assert all(item["dependency_map"] for item in payload["reconstruction_evidence"])
     assert payload["withheld_checks"] == ["Deck Anchorage!H16", "Deck Anchorage!H37"]
     status, _, content = request("GET", f"{route}/design-report.pdf")
     report = PdfReader(BytesIO(content))
@@ -265,6 +268,7 @@ def check_routes(client):
         assert status == 200 and payload["estimate_review"]["abstract_matches"]
         assert payload["comparison"].get("UNRESOLVED", 0) == 0
         assert len(payload["reconstruction_evidence"]) == (9 if case == "bedach-high" else 6)
+        assert payload["anchorage_heading_binding"]["local_formula"] == "='STABILITY CHECK FOR PIER'!A2"
         status, _, content = request("GET", f"{route}/design-report.pdf")
         report = PdfReader(BytesIO(content))
         assert status == 200 and "Formula reconstruction evidence" in report.pages[1].extract_text()
