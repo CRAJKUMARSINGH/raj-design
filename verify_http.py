@@ -113,6 +113,9 @@ def check_routes(client):
     assert status == 200 and b"SIRVAL high-level" in content and b"BEDACH high-level skew" in content
     assert b'href="/casebook"' in content
     assert b'href="/review-gate"' in content
+    assert b'href="#workspace"' in content and b'id="workspace"' in content
+    assert b"Conflicts closed" not in content and b"89%" not in content
+    assert b"1,646.295" in content and b"85,000/t" in content
     status, _, content = request("GET", "/conflicts")
     assert status == 200 and b"Recorded choice" in content and b"Independent review" in content
     status, _, content = request("GET", "/conflicts.json")
@@ -146,6 +149,24 @@ def check_routes(client):
         response = client.getresponse()
         return response.status, response.getheader("Location"), response.read()
 
+    site = {"hfl_m": 100.6, "bed_level_m": 94, "discharge_m3s": 900,
+            "road_width_m": 8.4, "bridge_type": "submersible"}
+    status, _, content = post_json("/propose", site)
+    proposal = json.loads(content)
+    assert status == 200 and proposal["proposals"] and proposal["review_required"]
+    status, _, content = post_json("/optimise", {
+        "site": site, "constraints": {"min_freeboard_m": .2, "sbc_kpa": 200,
+                                      "min_span_m": 8, "max_span_m": 14,
+                                      "rate_deck_m3": 5000, "rate_pier_each": 500000},
+    })
+    sweep = json.loads(content)
+    assert status == 200 and sweep["candidates"] and sweep["status"] == "blocked" and sweep["optimal"] is None
+    status, _, content = post_json("/sensitivity", {
+        "project": {"deck_level_m": 101.6}, "parameter": "hfl_m", "values": [100.6, 101.0],
+    })
+    assert status == 200
+    assert [row["deck_above_hfl_m"] for row in json.loads(content)["results"]] == [1, .6]
+
     for path in ("/verify", "/propose", "/optimise", "/sensitivity", "/bridge-project"):
         status, _, _ = post_json(path, [])
         assert status == 400, path
@@ -174,7 +195,8 @@ def check_routes(client):
     status, route, _ = request("POST", "/geometry", geometry)
     assert status == 303
     status, _, content = request("GET", route)
-    assert status == 200 and b"elevation.dxf" in content and b"8.5881" in content
+    assert status == 200 and b"<h2>Saved run</h2>" in content and b"8.5881" in content
+    assert f'href="{route}/elevation.dxf"'.encode() in content
     status, _, content = request("GET", f"{route}/project.json")
     assert status == 200 and json.loads(content)["skew"] == 25
     status, _, content = request("POST", "/import", {"kind": "geometry", "project_json": content})

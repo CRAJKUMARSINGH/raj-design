@@ -700,20 +700,14 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
   <h1>RAJ-DESIGN</h1>
   <p>Offline bridge design review and workbook replay &nbsp;·&nbsp; Rajasthan PWD methodology &nbsp;·&nbsp; v1.0 (review build)</p>
   <div class="sub">
-    <div class="kpi"><div class="n">31</div><div class="l">Items complete</div></div>
-    <div class="kpi"><div class="n">35</div><div class="l">Total items</div></div>
-    <div class="kpi"><div class="n">89%</div><div class="l">Implementation</div></div>
-    <div class="kpi"><div class="n">0/7</div><div class="l">Release gates</div></div>
-    <div class="kpi"><div class="n">2,295</div><div class="l">Formulas traced</div></div>
-    <div class="kpi"><div class="n">0</div><div class="l">Unresolved</div></div>
-    <div class="kpi"><div class="n">159</div><div class="l">Tests pass</div></div>
-    <div class="kpi"><div class="n">8</div><div class="l">Conflicts closed</div></div>
+    <div class="kpi"><div class="n">0/7</div><div class="l">Release gates accepted</div></div>
   </div>
 </header>
 <main>
+{result_html}
 <div class="disclaimer">⚠ Engineering review required before construction use. All outputs are for review only. See <a href="/review-gate">Release acceptance</a>.</div>
 <div style="margin:16px 0 0" class="action-row">
-  <a class="btn btn-primary" href="/">Open project workspace →</a>
+  <a class="btn btn-primary" href="#workspace">Open project workspace →</a>
   <a class="btn btn-outline" href="/casebook">Design casebook</a>
   <a class="btn btn-outline" href="/conflicts">Engineering decisions</a>
   <a class="btn btn-outline" href="/review-gate">Release checklist</a>
@@ -723,17 +717,8 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
 <div class="panels" style="margin-top:20px">
 
 <section>
-  <h2>Gate progress</h2>
-  {''.join(f"""<h3>{name}</h3><div class="bar-wrap"><div class="bar" style="width:{pct}%"></div></div>
-  <span class="chip {'green' if pct==100 else 'amber'}">{done}/{total}</span>""" for name, done, total, pct in [
-    ("1. Output fidelity", 4, 5, 80),
-    ("2. Computational fidelity", 5, 5, 100),
-    ("3. Central inputs", 4, 4, 100),
-    ("4. Engineering modules", 5, 6, 83),
-    ("5. Design modes", 3, 3, 100),
-    ("6. Deliverables", 6, 7, 86),
-    ("7. Release verification", 4, 5, 80),
-  ])}
+  <h2>Release gates</h2>
+  <p>All seven gates remain open. See the <a href="/review-gate">criteria for acceptance</a>.</p>
 </section>
 
 <section>
@@ -742,23 +727,23 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
     <tr><th>Bridge</th><th>Type</th><th>Spans</th><th>Formulas</th></tr>
     <tr><td>SOM River Kherwara</td><td>Submersible</td><td>12 × 8.80 m</td><td>2,295 ✅</td></tr>
     <tr><td>SIRVAL River</td><td>High-level</td><td>8 × 11.20 m</td><td>576 ✅</td></tr>
-    <tr><td>BEDACH Berruch</td><td>High-level 30°</td><td>12 × 10.80 m</td><td>825 ✅</td></tr>
-    <tr><td>BEDACH Submersible</td><td>Submersible</td><td>8 × 8.80 m</td><td>253 ✅</td></tr>
+    <tr><td>BEDACH high-level</td><td>Skew</td><td>See workbook and audit</td><td>825</td></tr>
+    <tr><td>BEDACH submersible</td><td>Skew</td><td>See workbook and audit</td><td>253</td></tr>
     <tr><td>Larathi SOM River</td><td>Submersible</td><td>11 × 8.80 m</td><td>Validation ✅</td></tr>
   </table>
-  <p style="margin-top:10px;font-size:13px">All 2,295 Kherwara formula records read from BIFF. Zero unresolved external links.</p>
+  <p style="margin-top:10px;font-size:13px">See each calculation audit for reconstructed links and unresolved evidence.</p>
 </section>
 
 <section>
   <h2>Engineering decisions</h2>
-  <p>All 8 conflicts confirmed by owner (27 Nov 2026). <a href="/conflicts">View full record →</a></p>
+  <p>Eight recorded choices await independent engineering review. <a href="/conflicts">View full record →</a></p>
   <table>
-    <tr><th>Conflict</th><th>Confirmed value</th></tr>
+    <tr><th>Conflict</th><th>Recorded selection or basis</th></tr>
     <tr><td>SIRVAL span</td><td>11.20 m c/c (stability worksheet)</td></tr>
     <tr><td>SOM discharge</td><td>899.93 m³/s (Manning, cell C35)</td></tr>
-    <tr><td>Anchorage coefficient</td><td>0.785, FOS = 34.59 ✅</td></tr>
+    <tr><td>Anchorage coefficient</td><td>0.785 (legacy worksheet basis)</td></tr>
     <tr><td>Pier pressure deduction</td><td>−12 kN/m² = net subgrade stress</td></tr>
-    <tr><td>Shear conclusion</td><td>τ = 0.056 N/mm² &lt; Tc = 0.23 ✅</td></tr>
+    <tr><td>Shear conclusion</td><td>Compare active shear stress with the worksheet limit</td></tr>
     <tr><td>Footing width</td><td>3.80 m (pier plan + archived drawing)</td></tr>
     <tr><td>Estimate total</td><td>General abstract governs</td></tr>
     <tr><td>Design code</td><td>IRC:21-1987 / IRC:6-1966 / IRC:78-1983</td></tr>
@@ -785,10 +770,10 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
   <h3>Berruch Bridge (12-span, 30° skew)</h3>
   <table>
     <tr><th>Item</th><th>Qty</th><th>Rate (₹)</th></tr>
-    <tr><td>RCC foundation M-25</td><td>1,213.74 m³</td><td>3,863/m³</td></tr>
+    <tr><td>PCC foundation M-15</td><td>1,213.74 m³</td><td>3,863/m³</td></tr>
     <tr><td>RCC substructure M-25</td><td>1,639.77 m³</td><td>4,596/m³</td></tr>
-    <tr><td>Deck slab</td><td>1,582.71 m³</td><td>5,625/m³</td></tr>
-    <tr><td>Steel in substructure</td><td>186.65 MT</td><td>7,850/MT</td></tr>
+    <tr><td>Deck slab</td><td>1,646.295 m³</td><td>5,625/m³</td></tr>
+    <tr><td>Steel in substructure</td><td>186.65 t</td><td>85,000/t</td></tr>
   </table>
   <h3>Viroli Bridge (6-span, square)</h3>
   <table>
@@ -814,19 +799,17 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
 
 <section style="background:#f7fbfc;border:1.5px solid #b0d4de">
   <h2>What closes the release gate?</h2>
-  <p>The software is <strong>implementation complete (89%)</strong>. Five items remain before V1.0 can be declared:</p>
+  <p>Review the full gate criteria before releasing V1.0.</p>
   <ol>
     <li><span class="chip amber">Open</span> <strong>Verified annexures</strong> — Geotechnical investigation report and original signed drawings must be attached.</li>
     <li><span class="chip amber">Open</span> <strong>Contemporary IRC profile</strong> — Applicability of IRC:112-2020 / IRC:6-2017 for this project requires owner decision.</li>
     <li><span class="chip amber">Open</span> <strong>Signed detail drawings</strong> — CAD-verified pier, abutment and reinforcement drawings with engineer's stamp.</li>
     <li><span class="chip amber">Open</span> <strong>Mode C governing checks</strong> — Span optimisation is blocked until all structural checks can be fully evaluated.</li>
-    <li><span class="chip red">Required</span> <strong>Independent qualified review</strong> — An IRC-registered engineer must sign the <a href="/review-gate">release checklist</a>. No software can substitute for this step.</li>
+    <li><span class="chip red">Required</span> <strong>Independent qualified review</strong> — Record the reviewing bridge engineer's decision in the <a href="/review-gate">release checklist</a>.</li>
   </ol>
 </section>
 
-</main></html>"""
-        # Forms section appended below the landing dashboard
-        body += f"""<main style="max-width:1128px;padding:24px;margin:auto">
+<div id="workspace">
 <nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
  &middot; <a href="/review-gate">Release acceptance</a></p></nav>
 <div style="margin-top:20px">
@@ -848,6 +831,20 @@ All results require engineering review before construction.</p>
 The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.</p>
 <form action="/geometry" method="post"><div class="grid">{geometry_fields}</div>
 <button>Calculate and save geometry</button></form></section>
+<section><h2>Preliminary design checks</h2>
+<form id="design-check-form">
+<div class="grid"><label>Design mode<select name="mode">
+<option value="verify">Trial verification</option>
+<option value="propose">Dimension proposals</option>
+<option value="sensitivity">Input sensitivity</option>
+<option value="optimise">Span and cost screening</option>
+</select></label></div>
+<label>Design input JSON<textarea name="payload" rows="8" required></textarea></label>
+<p><button type="button" id="design-example">Load example inputs</button>
+<button type="submit">Run design check</button></p>
+</form>
+<p id="design-check-status" role="status"></p>
+<pre id="design-check-output" style="white-space:pre-wrap;overflow-wrap:anywhere" hidden></pre></section>
 <section><h2>Measured BOQ and bar bending schedule</h2>
 <p>Use measured dimensions, drawing references, supplied cut lengths, unit masses and optional rates.</p>
 <form action="/takeoff" method="post"><label>Deck geometry
@@ -867,7 +864,48 @@ and optional pricing to the takeoff JSON. The volume uses gross centre-to-centre
 <label>Paste project JSON<textarea name="project_json" rows="3" required></textarea></label>
 </div><button>Load inputs</button></form>
 {f'<h3>Recent runs</h3><ul>{"".join(history_links)}</ul>' if history_links else ''}</section>
-{f'<section><h2>Example output</h2>{sample_links}</section>' if sample_links else ''}</div></main></html>"""
+</div></div></main>
+<script>
+const checkForm = document.querySelector("#design-check-form");
+const checkStatus = document.querySelector("#design-check-status");
+const checkOutput = document.querySelector("#design-check-output");
+const exampleSite = {{hfl_m: 100.6, bed_level_m: 94, discharge_m3s: 900,
+    road_width_m: 8.4, bridge_type: "submersible"}};
+const examples = {{
+    verify: {{hfl_m: 100.6, deck_level_m: 101.6, n_spans: 12, span_cc_m: 8.8}},
+    propose: exampleSite,
+    sensitivity: {{project: {{deck_level_m: 101.6}}, parameter: "hfl_m", values: [100.6, 101]}},
+    optimise: {{site: exampleSite, constraints: {{min_freeboard_m: .2, sbc_kpa: 200,
+        min_span_m: 8, max_span_m: 14, rate_deck_m3: 5000, rate_pier_each: 500000}}}}
+}};
+document.querySelector("#design-example").addEventListener("click", () => {{
+    checkForm.elements.payload.value = JSON.stringify(examples[checkForm.elements.mode.value], null, 2);
+}});
+checkForm.addEventListener("submit", async (event) => {{
+    event.preventDefault();
+    checkOutput.hidden = true;
+    const submit = event.submitter;
+    submit.disabled = true;
+    checkStatus.textContent = "Running preliminary check…";
+    try {{
+        const payload = JSON.parse(checkForm.elements.payload.value);
+        const response = await fetch("/" + checkForm.elements.mode.value, {{
+            method: "POST", headers: {{"Content-Type": "application/json"}}, body: JSON.stringify(payload)
+        }});
+        if (!response.ok) {{
+            const page = new DOMParser().parseFromString(await response.text(), "text/html");
+            throw new Error(page.body.textContent.trim());
+        }}
+        checkOutput.textContent = JSON.stringify(await response.json(), null, 2);
+        checkOutput.hidden = false;
+        checkStatus.textContent = "Preliminary result · Engineering review required";
+    }} catch (error) {{
+        checkStatus.textContent = error.message;
+    }} finally {{
+        submit.disabled = false;
+    }}
+}});
+</script></html>"""
         self.respond(body, "text/html")
 
     def respond(self, body, media_type):
