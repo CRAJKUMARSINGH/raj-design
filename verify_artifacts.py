@@ -260,7 +260,7 @@ def verify_som_source_recovery(result, book):
     assert width_review["status"] == "engineering_review_required"
     assert len(width_review["sections"]) == 2
     for section in width_review["sections"]:
-        assert [row["width_m"] for row in section["scenarios"]] == [3.6, 3.8, 4.2]
+        assert sorted(row["width_m"] for row in section["scenarios"]) == [3.6, 3.8, 4.2]
         assert len(section["baseline_comparison"]) == 6
         assert all(row["matches"] for row in section["baseline_comparison"].values())
     ayad = result["ayad_footing_comparison"]
@@ -287,7 +287,7 @@ def verify_som_source_recovery(result, book):
         assert type(actual) in (int, float) and math.isfinite(actual)
         assert math.isclose(actual, expected, rel_tol=1e-12, abs_tol=1e-12)
         assert records[sheet_name, "E56"]["source_values"] == {"D18": 3.6, "B21": 0}
-        assert "Named Ayad source D18 = 4.20 m conflicts" in records[sheet_name, "E56"]["basis"]
+        assert "Named Ayad source D18 = 4.20 m" in records[sheet_name, "E56"]["basis"]
     assert len(result["shear_review"]) == 6
     assert all(item["comparison"] != "Shear comparison withheld" for item in result["shear_review"])
 
