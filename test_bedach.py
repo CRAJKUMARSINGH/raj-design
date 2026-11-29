@@ -6,10 +6,11 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from bedach import review_estimate, review_footings, review_measurements
+from engine import calculate, sheet_values
 from integration import BEDACH_SOURCES, SIRVAL, SOM
 from openpyxl import load_workbook
 from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
-                    bedach_title_array, deck_anchorage_repairs)
+                    bedach_title_array, deck_anchorage_repairs, plan_repairs)
 from workbook import load_source_workbook, write_workbook
 
 
@@ -68,12 +69,16 @@ class BedachTests(unittest.TestCase):
                                  {"L6", "D7", "F9", "E20", "I24", "F26"})
                 self.assertTrue(all(item["status"] == "reconstructed_requires_engineering_review"
                                     for item in evidence))
+                self.assertTrue(all(item["donor_workbook"] == SOM.name and item["dependency_map"]
+                                    for item in evidence))
                 velocity = next(item for item in evidence if item["cell"] == "E20")
                 if case == "sirval":
                     self.assertEqual(velocity["source_cells"],
                                      ["afflux calculation!C13", "afflux calculation!C83"])
                 else:
-                    self.assertEqual(len(velocity["source_cells"]), 1)
+                    cell = "B91" if case == "bedach-high" else "B92"
+                    self.assertEqual(velocity["source_cells"], [f"afflux calculation!{cell}"])
+                    self.assertEqual(velocity["output_unit"], "m/s")
 
     def test_literal_anchorage_errors_become_formulas_in_generated_copy(self):
         source = BEDACH_SOURCES["bedach-submersible"]
@@ -89,6 +94,26 @@ class BedachTests(unittest.TestCase):
             self.assertEqual(formulas["D7"].data_type, "f")
             self.assertEqual(formulas["D7"].value, "='afflux calculation'!B87")
             self.assertEqual(cached["D7"].value, values["D7"])
+
+    def test_sirval_anchorage_recalculates_from_local_afflux_and_title(self):
+        changes, evidence = deck_anchorage_repairs(SIRVAL, "sirval", SOM)
+        repairs = [*plan_repairs(SIRVAL, restore_deck_heading=True), *changes]
+        transfer = next(item for item in evidence if item["cell"] == "I24")
+        self.assertEqual(transfer["donor_workbook"], SOM.name)
+        self.assertEqual(transfer["donor_formula"], "=D24+'afflux calculation'!B78")
+        self.assertEqual(transfer["replayed_formula"], "=D24+'afflux calculation'!B84")
+        with TemporaryDirectory() as directory:
+            copy = Path(directory) / "sirval-review.xlsx"
+            for afflux, title in ((0.14, "HIGH LEVEL BRIDGE - ACROSS SIRVAL RIVER"),
+                                  (0.25, "SIRVAL local title variation")):
+                write_workbook(SIRVAL, copy, {"afflux calculation!B84": afflux,
+                                             "STABILITY CHECK FOR PIER!A2": title}, repairs=repairs)
+                values = sheet_values(copy, calculate(copy, {}, typed=True))
+                self.assertEqual(values["Deck Anchorage", "A2"], title)
+                self.assertAlmostEqual(values["Deck Anchorage", "D7"], afflux)
+                self.assertAlmostEqual(values["Deck Anchorage", "F26"], afflux)
+                self.assertAlmostEqual(values["Deck Anchorage", "I24"],
+                                       values["Deck Anchorage", "D24"] + afflux)
 
     def test_stress_diagram_links_match_sirval_drawing_and_archive(self):
         changes, evidence = bedach_stress_diagram_repairs(BEDACH_SOURCES["bedach-high"], SIRVAL)
