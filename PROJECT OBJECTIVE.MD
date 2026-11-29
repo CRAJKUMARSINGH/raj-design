@@ -13,7 +13,7 @@
 |-------|---------|--------|
 | Full test suite | `.venv\Scripts\python.exe -m unittest discover` | **162 tests, OK** |
 | Original independent tests | `.venv\Scripts\python.exe -m unittest test_design` | **4 tests, OK** — archive footing-pressure failure (159.92 vs 160.06) resolved 29 Nov |
-| Structural + Chitorgarh suite | `.venv\Scripts\python.exe -m unittest test_structural` | **28 tests, OK** (the earlier 3 failures are closed) |
+| Structural + Chitorgarh suite | `.venv\Scripts\python.exe -m unittest test_structural` | **28 tests, OK** — the earlier 3 draft failures are closed (rebound to source workbook cells; stale Chitorgarh values corrected to `Bridge Berrruch Revised!K83` = 85,000 INR/t and `I103` = 1,646.295 m³) |
 | Browser end-to-end | `.venv\Scripts\python.exe verify_http.py` | **PASS** — intake, geometry, takeoff, SOM/SIRVAL/BEDACH, PDF/JSON/CSV download |
 | Source hashes + artifacts | `.venv\Scripts\python.exe verify_artifacts.py` | **PASS** — all manifests verified, 0 unresolved in all four baseline cases |
 | Release ZIP integrity | `zipfile.testzip()` on all `output/*.zip` | **PASS** — 5 archives, no corrupt entries |
