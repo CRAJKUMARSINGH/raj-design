@@ -73,6 +73,8 @@ The SOM flood-level comparison is now available from the home page and as a stan
 **Item 30 — optimisation.py**. `POST /optimise` returns unranked preliminary span candidates, their available cost and hydraulic screens, and the governing checks blocking optimisation. The response carries no feasible designs or recommended optimum.
 
 **Item 31 — design_linked_quantities in takeoff.py**: 5 BOQ lines (deck, wearing coat, piers, pier caps, abutments) from BridgeProject. Marks preliminary estimates clearly.
+- The User Input workflow accepts the Project sheet alone, or the same sheet with supporting survey and rate tabs. The app saves the project and flags incomplete evidence for follow-up. The focused Windows suite passed all nine intake and survey tests, and the local form test saved and reopened a Project-only file.
+
 
 **Item 32 — generate_bar_schedule in reinforcement.py**: Prelim pier bars (32 mm, min 0.8%), stirrups (12 mm), abutment bars (20 mm), deck anchorage (32 mm L-bend). All marked `preliminary_minimum_steel_estimate`.
 

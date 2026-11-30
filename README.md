@@ -27,7 +27,7 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 
 ## Review a case
 
-Use **Bridge project intake** to download the four-sheet Excel template and upload the filled workbook. The app saves the original XLSX, exports normalized project JSON and flags unanswered design questions. The sheets record the bridge type and alignment, survey datum and levels, abutment type, deck width and unit-rate history. Keep the HFL and both surveys on the same datum. Enter a distinct section or profile ID for each line and list offsets or chainages in increasing order.
+Download the **User Input template**, fill the **Project** sheet and submit the completed input file. The app loads the archived design workbooks internally. Cross-sections, L-section and Unit Rates are supporting sheets you can supply when the data is available. The app saves the input file, exports normalized project JSON and identifies missing project evidence. Keep the HFL and both surveys on the same datum. Enter a distinct section or profile ID for each line and list offsets or chainages in increasing order.
 
 After upload, **Survey geometry and longitudinal grades JSON** shows wetted width, area and wetted perimeter at the supplied HFL and the signed grade between each pair of longitudinal stations. The review flags cross-section endpoints below HFL and withholds hydraulic radius when the survey does not cover the full wetted section. An adopted hydraulic slope, design discharge and verified structural bindings still require project evidence.
 

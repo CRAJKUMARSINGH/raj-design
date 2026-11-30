@@ -32,6 +32,24 @@ def packed(book):
 
 
 class IntakeTests(unittest.TestCase):
+    def test_project_sheet_only_saves_with_missing_evidence_questions(self):
+        for remove_supporting_sheets in (False, True):
+            with self.subTest(remove_supporting_sheets=remove_supporting_sheets):
+                book = filled_template()
+                for name in ("Cross-sections", "L-section", "Unit Rates"):
+                    if remove_supporting_sheets:
+                        del book[name]
+                    else:
+                        book[name].delete_rows(2, book[name].max_row - 1)
+                intake = read_intake(packed(book))
+                self.assertEqual(intake["project"]["name"], "Test bridge")
+                self.assertEqual(intake["cross_sections"], {})
+                self.assertEqual(intake["longitudinal_profiles"], {})
+                self.assertEqual(intake["effective_rates"], [])
+                prompts = review_questions(intake)
+                self.assertTrue(any("cross-section survey" in prompt for prompt in prompts))
+                self.assertTrue(any("longitudinal survey" in prompt for prompt in prompts))
+
     def test_bedach_seed_preserves_variant_rates_and_undated_status(self):
         for case, prefix, concrete, steel, deck in (
             ("bedach-high", "BED-HL", 4508, 88.817, 444.53),

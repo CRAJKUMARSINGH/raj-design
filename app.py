@@ -35,7 +35,7 @@ SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL",
                  "takeoff-demo": "BOQ and BBS example"}
 ARTIFACTS = {
     "project.json": "Project JSON",
-    "project-intake.xlsx": "Uploaded intake workbook",
+    "project-intake.xlsx": "Submitted User Input file",
     "survey-review.json": "Survey geometry and longitudinal grades JSON",
     "intake-geometry.json": "Schematic input provenance JSON",
     "plan.svg": "Plan SVG",
@@ -813,14 +813,16 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
 <nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
  &middot; <a href="/review-gate">Release acceptance</a></p></nav>
 <div style="margin-top:20px">
-<section><h2>Bridge project intake</h2>
-<p><a href="/intake-template.xlsx">Download four-sheet Excel template</a></p>
+<section><h2>User Input sheet</h2>
+<p><a href="/intake-template.xlsx">Download the User Input template</a></p>
+<p>Fill the Project sheet and submit the file here. The app loads the design workbooks internally.
+Add survey and rate entries in the supporting sheets when available.</p>
 <p>Chittorgarh BEDACH seeds with archived rates:
 <a href="/intake-seed/bedach-high.xlsx">High-level</a> ·
 <a href="/intake-seed/bedach-submersible.xlsx">Submersible</a></p>
 <form action="/intake" method="post" enctype="multipart/form-data">
-<label>Completed intake workbook<input type="file" name="workbook" accept=".xlsx" required></label>
-<p><button>Validate and save intake</button></p></form></section>
+<label>Completed User Input file<input type="file" name="workbook" accept=".xlsx" required></label>
+<p><button>Validate and save project inputs</button></p></form></section>
 <section><h2>Legacy workbook verification</h2>
 <p>SOM accepts the mapped overrides below. Blank fields use source values. SIRVAL and BEDACH use source values.
 All results require engineering review before construction.</p>

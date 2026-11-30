@@ -136,7 +136,7 @@ def read_survey(sheet, headers):
             raise ValueError(f"{prefix} requires increasing stations within {group}.")
         points.append({"distance_m": distance, "level_m": level,
                        "reference": "" if reference is None else text_entry(reference, prefix)})
-    if not groups or any(len(points) < 2 for points in groups.values()):
+    if any(len(points) < 2 for points in groups.values()):
         raise ValueError(f"{sheet.title} requires at least two points for each survey ID.")
     return groups
 
@@ -179,8 +179,8 @@ def read_intake(payload):
     except (BadZipFile, InvalidFileException, KeyError, OSError, XMLSyntaxError) as error:
         raise ValueError("Upload a valid RAJ-DESIGN intake XLSX file.") from error
     try:
-        if set(book.sheetnames) != {"Project", *TABLE_HEADERS}:
-            raise ValueError("Use the four-sheet RAJ-DESIGN intake template.")
+        if "Project" not in book.sheetnames or set(book.sheetnames) - {"Project", *TABLE_HEADERS}:
+            raise ValueError("Use the RAJ-DESIGN User Input workbook with its Project sheet.")
         rows = list(sheet_rows(book["Project"], ("Project field", "Value")))
         if tuple(record[0] for _, record in rows) != tuple(field for field, _ in PROJECT_FIELDS):
             raise ValueError("Project fields differ from the intake template.")
@@ -211,9 +211,10 @@ def read_intake(payload):
         for key in ("foundation_basis", "standards_basis", "loading_basis", "spans"):
             if values[key] is not None:
                 values[key] = text_entry(values[key], key)
-        cross = read_survey(book["Cross-sections"], TABLE_HEADERS["Cross-sections"])
-        longitudinal = read_survey(book["L-section"], TABLE_HEADERS["L-section"])
-        history, selected = read_rates(book["Unit Rates"], values["estimate_date"], values["currency"])
+        cross = read_survey(book["Cross-sections"], TABLE_HEADERS["Cross-sections"]) if "Cross-sections" in book else {}
+        longitudinal = read_survey(book["L-section"], TABLE_HEADERS["L-section"]) if "L-section" in book else {}
+        history, selected = (read_rates(book["Unit Rates"], values["estimate_date"], values["currency"])
+                             if "Unit Rates" in book else ([], []))
         return {"schema_version": 1, "project": values, "cross_sections": cross,
                 "longitudinal_profiles": longitudinal, "rate_history": history, "effective_rates": selected}
     except (XMLSyntaxError, OSError) as error:
@@ -241,6 +242,10 @@ def review_questions(intake):
         questions.append("Which item rates and sources were effective on the estimate date?")
     if any(rate["effective_date"] is None for rate in intake["rate_history"]):
         questions.append("Which undated reference rates have an approved effective date for this estimate?")
+    if not intake["cross_sections"]:
+        questions.append("Can you provide the river cross-section survey on the project datum?")
+    if not intake["longitudinal_profiles"]:
+        questions.append("Can you provide the longitudinal survey on the project datum?")
     for key, prompt in (("cross_sections", "What survey references apply to the cross-sections?"),
                         ("longitudinal_profiles", "What survey references apply to the longitudinal profiles?")):
         if any(not point["reference"] for points in intake[key].values() for point in points):

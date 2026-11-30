@@ -101,6 +101,15 @@ def check_intake(client, request):
     status, _, drawing = request("GET", destination + "/elevation.dxf")
     assert status == 200 and b"AC1027" in drawing
 
+    workbook = filled_template()
+    for name in ("Cross-sections", "L-section", "Unit Rates"):
+        del workbook[name]
+    route = upload(packed(workbook))
+    status, _, page = request("GET", route)
+    assert status == 200 and b"provide the river cross-section survey" in page
+    status, _, saved = request("GET", route + "/project.json")
+    assert status == 200 and json.loads(saved)["cross_sections"] == {}
+
 
 def check_routes(client):
     def request(method, path, fields=None):
