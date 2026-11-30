@@ -6,6 +6,20 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Netlify production configuration · 30 November 2026
+
+Netlify serves the Windows download and installation page from `deploy/public`. Calculations, project data, and output generation run on the Windows workstation. The GitHub source ZIP contains tracked files. The full Windows review ZIP is assembled separately with the supplied supplementary workbooks and offline wheels.
+
+| Check | Result |
+| --- | --- |
+| Netlify build command | Three automated checks passed. |
+| Local publish-directory HTTP | Page and CSS returned 200. Python entry point, test module, project database, and source PDF paths returned 404. |
+| Windows unit and regression tests | 164 passed in 46.363 s. |
+| Windows loopback workflow | Passed intake, SQLite reload, calculation runs, PDF/JSON exports and input validation. The archive evaluator logged warnings for legacy external estimation references. |
+| SOM baseline and changed-input integration | Both generated readable 105-page A4 landscape reports in approximately 13.4 s each. Baseline has 2,258 matches and 33 review rows. With HFL changed from 100.6 to 101.0 m, 601 values differ from the original workbook caches and 33 rows remain under review. |
+
+Verification of the hosted production URL requires a connected Netlify project. The engineering release criteria below remain open.
+
 ### Whole-repository browser rerun · 30 November 2026
 
 The initial browser check reproduced a missing saved-run results panel. The calculation and SQLite save succeeded, but the landing page omitted the run-specific results. The rerun verified the results, same-run DXF link and reload after the fix. The dashboard now shows the open acceptance status and the corrected archived Berruch quantity and rate. The browser also ran all four preliminary design controls, confirmed the optimisation guard, and verified linked quantities and the INR 1,044.00 component-rate fixture with BOQ, BBS and rate-analysis links.

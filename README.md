@@ -25,6 +25,12 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 .venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse -r requirements-win-py312.lock
 ```
 
+## Netlify production
+
+Connect this GitHub repository to Netlify and select `main` as the production branch. The root `netlify.toml` runs the publish checks and serves the Windows download and setup page from `deploy/public`. Bridge calculations, project storage, and report generation run on the Windows workstation.
+
+Run the same publish checks locally with `py -3.12 -B -m unittest discover -s deploy -v`.
+
 ## Review a case
 
 Download the **User Input template**, fill the **Project** sheet and submit the completed input file. The app loads the archived design workbooks internally. Cross-sections, L-section and Unit Rates are supporting sheets you can supply when the data is available. The app saves the input file, exports normalized project JSON and identifies missing project evidence. Keep the HFL and both surveys on the same datum. Enter a distinct section or profile ID for each line and list offsets or chainages in increasing order.
