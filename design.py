@@ -30,16 +30,19 @@ def abutment(P,B,Mv,Mh,H,mu,sbc):
     owner's published 160.06 kN/m² and closes the original test_som_abutment failure.
     The unrounded continuous-model pressure is retained as q_max_exact.
     """
-    if min(P,B,H,Mh,sbc)<=0 or mu<0: raise ValueError('Invalid loads')
+    if not all(isfinite(value) for value in (P,B,Mv,Mh,H,mu,sbc)) or min(P,B,H,Mh,sbc)<=0 or mu<0:
+        raise ValueError('Invalid loads')
     x=(Mv-Mh)/P; e=B/2-x
     exact=footing(P,B,1,0,P*e,sbc)
     workbook=som_abutment_bearing(P,B,Mv,Mh)
+    q_min, q_max = sorted((workbook['negative_edge_kpa'], workbook['positive_edge_kpa']))
+    full_contact = exact['full_contact'] and q_min >= 0
     return dict(resultant=workbook['resultant_m'],eccentricity=workbook['eccentricity_m'],
                 overturning=Mv/Mh,sliding=mu*P/H,
-                q_min=workbook['negative_edge_kpa'],q_max=workbook['positive_edge_kpa'],
+                q_min=q_min,q_max=q_max,
                 q_min_exact=exact['q_min'],q_max_exact=exact['q_max'],
-                full_contact=exact['full_contact'],
-                within_sbc=workbook['positive_edge_kpa']<=sbc,
+                full_contact=full_contact,
+                within_sbc=q_max<=sbc if full_contact else None,
                 model='workbook 1 m strip (E82/G85/F100/F101); q_*_exact are unrounded')
 
 

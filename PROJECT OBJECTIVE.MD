@@ -3,11 +3,13 @@
 **Owner:** Rajkumar Singh, Civil & Structural Engineer  
 
 
-**Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`  
-**Record date:** 29 November 2026  
-**Software version:** V1.0 (acceptance gates open — engineering review required before construction use)
+**Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`
 
-**Last independent verification (29 November 2026, `master`):**
+**Record date:** 30 November 2026
+
+**Software version:** Windows review build targeting V1.0. All seven acceptance gates are open.
+
+**Previous software verification (29 November 2026, `master`):**
 
 | Check | Command | Result |
 |-------|---------|--------|
@@ -24,9 +26,25 @@ All checks were run locally on Windows x64 with CPython 3.12.14 against the merg
 
 ## What this repository builds
 
-One **offline Windows desktop application** that takes a bridge from raw site survey to signed-off design report. The engineer enters survey data, hydraulics, geometry and foundation inputs once. Every calculation — hydraulics, scour, pier stability, footing design, reinforcement, quantities, drawings and cost estimate — flows from those single inputs. Any input change propagates consistently through every dependent sheet, drawing and line item.
+The objective is one **offline Windows application** that carries a bridge from site survey through a coordinated report, drawings, quantities and estimate for engineering review. Survey, hydraulic, geometry and foundation inputs should drive their dependent calculations and outputs through a shared project revision. The gate scorecard records where those bindings still need evidence.
 
 The methodology follows the owner's 20 years of Rajasthan PWD bridge design practice, embodied in the SOM River submersible bridge workbook. That workbook is both the computational specification and the report template. Its 2,295 formulas have all been traced cell-by-cell from the original BIFF formula records.
+
+## Full Chittorgarh design and report target
+
+The primary implementation task is to map how the Chittorgarh BEDACH and Viroli sheets depend on one another. Trace each project input through the calculations, drawings, reinforcement, measurement and estimate sheets that consume it. Use the two dispatch collections, `bedach bridge\DISPATCH 21 NOV 2025` and `DISPATCH 06 JAN 2026`, as page-level evidence for dimensions, details, quantities and issue revisions. For a cached-only cell, verify the equivalent formula in an original calculation workbook and bind its operands to the receiving workbook's variables, units and load cases. Record missing evidence and leave any dependent verdict open until its basis is established.
+
+| Dependency to trace | What the shared project revision must drive |
+| --- | --- |
+| Project particulars, site levels, survey and foundations | Project headings, hydraulic datum, levels, site constraints and all dependent calculations. |
+| High-level or submersible | Applicable hydraulic and deck-level criteria, load cases and design details. |
+| Square or skew alignment | Geometry, applicable structural effects, drawing dimensions and quantities. |
+| Abutment type | Stability checks, footing, cap, dirt wall, wing or return details and the applicable BBS and quantities. |
+| Estimate requested or omitted | Calculations and design outputs for both options. With an estimate, include measured quantities, dated rates, BOQ and cost abstract. |
+
+The software must generate the **46-plus-sheet scope** wherever the project requires it and publish the results as a continuous engineering narrative in the style of the archived SOM printout. Follow the logic from site conditions and design choices through checks, drawings, quantities and any requested estimate. Use the original 18-section index as the organising structure. Tie each table, drawing, conclusion and heading to the active project revision. The reference printout has 76 physical pages. Report length should follow the applicable content.
+
+The archive inventory found 39 tabs in the BEDACH submersible stability workbook, 41 in the BEDACH high-level stability workbook, 42 in the Viroli stability workbook and 57 in the separate Intali estimate workbook. Use tab counts for source inventory. For release, demonstrate that every applicable sheet or output is mapped, generated and checked. Validate baseline and changed-input runs across bridge type, alignment, abutment type and the estimate option.
 
 ---
 
@@ -169,7 +187,7 @@ Recorded in `chitorgarh.py`; tests in `test_structural.py::ChitorgarhAbutmentTes
 | 13.1.4.1 | Earthwork hard rock | 364/Cum |
 | 14.6.1.6 | RCC M-25 foundation | 4,708/Cum |
 | 15.5.1.1.1 | RCC M-25 substructure | 4,596/Cum |
-| 15.9.1 | HYSD bars substructure | 7,850/MT |
+| 15.9.1 | HYSD bars substructure | 85,000/MT |
 | 16.1.1.3.1 | RCC deck slab | 5,625/Cum |
 | 16.2 | HYSD bars superstructure | 85,000/MT |
 
@@ -218,35 +236,47 @@ Recorded in `chitorgarh.py`; tests in `test_structural.py::ChitorgarhAbutmentTes
 
 ## Implementation percentage and acceptance
 
+### Whole-repository browser rerun · 30 November 2026
+
+| Check | Observed result |
+| --- | --- |
+| Initial saved-run browser check | **Fail.** Geometry saved in SQLite, but its result panel was missing from the rendered page. |
+| Corrected browser workflows | **Pass.** Geometry results and run-specific DXF link survive reload. Trial verification, proposals, sensitivity and blocked optimisation render in the same workspace. Linked quantities and the synthetic INR 1,044.00 takeoff expose the BOQ, BBS and component-rate exports. |
+| Full localhost end-to-end suite | **Pass in 104.175 s.** Complete and Project-only intake, survey, project save/import, four workbook cases, reports, drawing and estimate evidence, downloads and input rejection all exercised. |
+| Full Windows unit and regression suite | **164 passed, 0 failed** in 40.746 s, including Project-only intake and the abutment uplift boundary check. |
+| Sample and source artifact verifier | **Pass.** Source integrity and checked workbook, PDF, drawing and estimate outputs. |
+| Normal Windows launcher | **Pass.** `launch.bat` served the updated workspace on port 8765. |
+
+The dashboard now shows that all seven release gates are open and uses the archived Berruch quantity and rate from the checked source. The latest logs and run history are listed in [STATUS.md](STATUS.md).
+
 Three different numbers matter, and they are not the same thing:
 
 | Measure | Value | Meaning |
 |---------|------:|---------|
-| Code coverage | **95%** (37/39) | Every original item plus the Chitorgarh catalogue/estimate has a working function, test or verified artifact |
-| Register items verified complete | **85%** (33/39) | Items with automated evidence in place |
-| V1.0 acceptance gates closed | **0%** (0/7) | Gates close only on engineering evidence, not code |
+| Implementation footprint | **94.9%** (37/39) | Original register items with code or artifacts plus two Chittorgarh extensions |
+| Register items with evidence | **84.6%** (33/39) | Items with evidence at their documented scope, including preliminary and review-only checks |
+| V1.0 acceptance gates closed | **0%** (0/7) | Gates with their required verification and independent review recorded |
 
-> The register was 35 items; the 29 November Chitorgarh task added items 36–39 (abutment catalogue, BSR estimate, `plus*` formula recovery, latest-estimate intake). The per-gate table below counts the original 35 items; the Chitorgarh task is shown as its own row.
+The per-gate table counts the original 35 items and the four Chittorgarh extension items exactly once. The extension adds one item to engineering modules and three to deliverables.
 
 ### Per-gate progress: done vs due
 
-`Done` = register items in that gate with automated evidence. `Due` = what still stops the gate closing. Every gate's numeric register work is essentially complete; the remainder is engineering evidence that software cannot supply.
+`Register evidence` counts tested or documented work at its present scope. `Release acceptance` records closure of the whole gate. Each open gate retains the due work in the last column.
 
-| Gate | Items | Done | Due | What is still due |
-|------|------:|-----:|----:|-------------------|
-| 1. Output fidelity | 5 | **80%** (4/5) | **20%** | Native Excel print parity; approved geotechnical annexure |
-| 2. Computational fidelity | 5 | **100%** (5/5) | **0%** | Independent engineer validates recovered link values |
-| 3. Central inputs | 4 | **100%** (4/4) | **0%** | Independent review of module input bindings |
-| 4. Engineering modules | 7 | **86%** (6/7) | **14%** | Contemporary IRC profile; full skew + seismic validation |
-| 5. Design modes | 3 | **100%** (3/3) | **0%** | Complete governing checks before any recommendation |
-| 6. Deliverables | 6 | **83%** (5/6) | **17%** | Signed drawings; verified quantities from approved inputs |
-| 7. Release | 5 | **80%** (4/5) | **20%** | Qualified engineer signs the REVIEW-GATE.md checklist |
-| **Register total** | **35** | **89%** (31/35) | **11%** | — |
-| Abutment + estimation task (Chitorgarh) | 7 | **57%** (4/7) | **43%** | `plus*` formula recovery (A5), latest estimate source (A6), dispatch annexures (A7) |
+| Gate | Register evidence | Release acceptance | Main work due |
+| --- | ---: | ---: | --- |
+| 1. Output fidelity | 4/5 · 80% | 0% · Open | Cell and native print comparison, applicable annexures |
+| 2. Computational fidelity | 5/5 · 100% | 0% · Open | Independent review of restored links and source conflicts |
+| 3. Central inputs | 4/4 · 100% | 0% · Open | Verified consumer bindings and propagation across project types |
+| 4. Engineering modules | 6/8 · 75% | 0% · Open | Governing checks, contemporary IRC/IS, skew, seismic and Chittorgarh formula dependencies |
+| 5. Design modes | 3/3 · 100% | 0% · Open | Governing checks required for proposals and optimisation |
+| 6. Deliverables | 7/9 · 77.8% | 0% · Open | Reviewed detail drawings, verified quantities and the applicable estimate basis |
+| 7. Release verification | 4/5 · 80% | 0% · Open | Verification and independent disposition of a frozen candidate |
+| **Total** | **33/39 · 84.6%** | **0/7 · 0%** | All seven gates remain open |
 
 **Automated work already ✅ per gate** (unchanged): 1 — 29 source hashes, XLSX replay, 18-section PDF; 2 — 2,295 formulas traced, zero unresolved; 3 — BridgeProject, intake, 5 SOM overrides verified; 4 — M02–M15 workbook replay + named functions; 5 — trial, proposals, span sweep; 6 — PDF, XLSX, DXF, BOQ, BBS; 7 — 162 tests, clean install, browser workflow.
 
-### Why acceptance is 0% even at ~89% register completion
+### How acceptance is recorded
 
 The bridge design software produces calculations. A calculation is only valid when:  
 (a) the input data matches the actual site (survey, foundation investigation, alignment);  
@@ -269,7 +299,7 @@ No software can substitute for (c). The gate is there by design — it blocks th
 | 6 | Formula inventory | 2 | ✅ | 11,308 nodes across 9 workbooks |
 | 7 | Workbook comparison audits | 2 | ✅ | 2,258 SOM matches, zero unresolved |
 | 8 | Computational replay + recovery | 2 | ✅ | 42 SOM repairs, formula recovery rule applied |
-| 9 | Engineering conflict documentation | 2 | ✅ | 8 conflicts, all closed, `DESIGN-DECISIONS.md` |
+| 9 | Engineering conflict documentation | 2 | ✅ | Eight owner selections documented in `DESIGN-DECISIONS.md`. Independent disposition is open. |
 | 10 | Formula-to-function migration | 2 | ✅ | M02–M15 named functions in `structural.py` etc. |
 | 11 | JSON and SQLite storage | 3 | ✅ | `project.py`, `app.py` |
 | 12 | SOM override propagation | 3 | ✅ | 5 overrides, 2,258 cells recalculate |

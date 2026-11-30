@@ -6,6 +6,42 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Whole-repository browser rerun · 30 November 2026
+
+The initial browser check reproduced a missing saved-run results panel. The calculation and SQLite save succeeded, but the landing page omitted the run-specific results. The rerun verified the results, same-run DXF link and reload after the fix. The dashboard now shows the open acceptance status and the corrected archived Berruch quantity and rate. The browser also ran all four preliminary design controls, confirmed the optimisation guard, and verified linked quantities and the INR 1,044.00 component-rate fixture with BOQ, BBS and rate-analysis links.
+
+The full localhost suite passed intake and survey export, JSON import, saved runs, legacy replay for all four workbook cases, drawing and estimate evidence, and validation paths. The engineering boundary test covers uplift in the workbook-style abutment check while preserving the archived SOM pressure comparison. The browser and HTTP tests use isolated project databases.
+
+| Test run | Actual result | Evidence |
+| --- | --- | --- |
+| Initial visible browser run | Fail | Saved geometry reopened without its result panel. |
+| Visible browser rerun | Pass | Geometry saved and reopened with its own DXF link. Four design controls rendered results. Linked takeoff, component rates, export links and the release checklist worked. |
+| Full localhost end-to-end rerun | Pass · 104.175 s | `output/browser-2026-11-30-http-final.log`, including Project-only intake and the missing-survey prompt. |
+| Full Windows unit and regression suite | 164 passed, 0 failed · 40.746 s | `output/browser-2026-11-30-unit-final.log` |
+| Sample and source artifact verifier | Pass | `output/browser-2026-11-30-artifacts.log`. Includes source integrity, PDF, workbook, DXF and estimate checks. |
+| Normal Windows launcher | Pass | `launch.bat` served the updated workspace on port 8765 with HTTP 200. |
+
+The legacy evaluator still logs attempts to open referenced archive labour/material files. In this run the four main workbook audits had zero unresolved ordinary formulas. The warnings and open engineering reviews remain part of the evidence.
+
+| Gate | Register items with evidence | Release acceptance | Main work due |
+| --- | ---: | ---: | --- |
+| 1. Output fidelity | 4/5 · 80% | 0% · Open | Review cell and layout fidelity and obtain applicable annexures. |
+| 2. Computational fidelity | 5/5 · 100% | 0% · Open | Independently validate recovered dependencies and dispositions. |
+| 3. Central inputs | 4/4 · 100% | 0% · Open | Verify bridge-wide consumer bindings and input propagation. |
+| 4. Engineering modules | 6/8 · 75% | 0% · Open | Verify governing cases, code provisions, skew and seismic, and map the remaining Chittorgarh dependencies. |
+| 5. Design modes | 3/3 · 100% | 0% · Open | Complete the governing checks required for proposals and optimisation. |
+| 6. Deliverables | 7/9 · 77.8% | 0% · Open | Complete reviewed detail drawings and reconcile quantities and the applicable estimate basis. |
+| 7. Release verification | 4/5 · 80% | 0% · Open | Verify the frozen release candidate and record independent decisions. |
+| **Total** | **33/39 · 84.6%** | **0/7 · 0%** | All seven gates remain open. |
+
+Register percentages count rows with evidence of the documented scope in [PROJECT OBJECTIVE.MD](PROJECT%20OBJECTIVE.MD), including four Chittorgarh extension rows. A 100% register figure can include preliminary or review-only functionality. Acceptance counts whole gates that meet their stated criteria.
+
+The 30 November Windows workspace check confirmed all six owner originals and read access to the Chittorgarh PWD archive, including its dispatch PDFs and estimate workbook. The indexed project record is `PROJECT OBJECTIVE.MD` in this repository. The separate Linux handoff's approximate 48% used an earlier checklist state. Current progress is tracked below as implementation coverage and completed release gates.
+
+On 30 November all 162 tests in the Windows discovery run passed in 66.873 seconds. A separate Chrome run submitted the intake, geometry and linked takeoff forms, reloaded the saved intake, and regenerated and downloaded all four workbook reports and XLSX files. The BEDACH high-level and submersible estimate downloads reconciled their archived abstracts. The trial optimisation endpoint withheld its recommendation. The Chittorgarh HTML and JSON routes both responded successfully.
+
+The 30 November Windows review ZIP was rebuilt with the four Chrome-generated workbook runs, three modified SOM scenarios, a skew geometry sample and the measured takeoff demo. The artifact verifier, archive integrity and source hash checks passed. The extracted build used a fresh Windows Python 3.12 environment installed with `--no-index`. Dependency validation passed and all **163 package tests** passed in 48.335 seconds. The packaged app served the workspace, four workbook audit downloads and the Chittorgarh JSON reference over loopback. The package is `output/v1-review-20261130/RAJ-DESIGN-Windows-V1-Review.zip`, SHA-256 `459c9b940cfba0ef2faeb59e349bd9935bff2e42b7504525e81acc1bef0793ea`. It is a snapshot of the working source for review and carries the outstanding engineering review requirements.
+
 The Windows browser check verified that the landing page opens the project workspace and that saved runs display their results and downloads. An isolated headless Edge profile exercised intake upload, survey JSON, geometry and DXF, measured BOQ and BBS, saved-run history, the release checklist and a sample PDF. The Windows launcher also served the workspace on port 8765. These are application checks. The seven release gates still require their acceptance evidence.
 
 On 29 November, the combined repository at `346c962` passed all 162 Windows tests in 36.928 seconds. Chrome exercised project intake and reload, geometry and drawing downloads, linked takeoff and its exports, trial verification, dimension proposals, HFL sensitivity and the optimisation release guard. The browser regenerated SOM (105 pages), SIRVAL (116), BEDACH high-level (146) and BEDACH submersible (142), and checked the generated XLSX, PDF and audit downloads. Their main workbook audits reported zero unresolved formulas and 33, 38, 38 and 31 review items respectively. The Chrome pass verifies the application paths. The seven release gates still require their outstanding acceptance evidence.
@@ -24,7 +60,7 @@ On 28 November, all 133 tracked Windows regression tests passed. The untracked s
 
 The SOM flood-level comparison is now available from the home page and as a standalone bundle. It replays the 100.60 m baseline and the 99.50 m and 101.50 m archive alternatives, holding the modelled geometry fixed. This feature check verified 24 workbook values against CSV and JSON, the flood level in each PDF/SVG/DXF set, both archive note hashes, the complete ZIP and local Windows HTTP access. The existing 115-test regression run and four feature tests passed in separate runs. The comparison flags −0.03 m legacy afflux in the lower case and a flood level with afflux 0.72 m above the modelled deck in the higher case. Both cases remain under engineering review.
 
-**Implementation coverage is 100% (35 of 35 checklist items have code or working artifacts).** **V1.0 release acceptance is 0% done (0 of 7 gates) and 100% due (7 of 7 gates).** The counts in the table describe implementation coverage. The open items include engineering calculations, evidence and verification required by the acceptance criteria.
+The original 35-item checklist has code or review artifacts for every item. The row counts below describe those original implementation footprints. The whole-repository scorecard above includes the Chittorgarh extensions and records the current evidence and acceptance percentages.
 
 | Gate | Items with implementation / total | Implemented scope | Acceptance work still due |
 | --- | ---: | --- | --- |
@@ -37,6 +73,8 @@ The SOM flood-level comparison is now available from the home page and as a stan
 | 7. Release verification | 5 / 5 | Pinned offline Windows install; automated workflow; test matrix; end-to-end SOM and SIRVAL cases under 30s (Item 34); REVIEW-GATE.md with 8-conflict checklist and app routes (Item 35) | Independent qualified review and PE stamp |
 
 ### Work completed in this update (Items 18–35)
+
+- The User Input workflow accepts the Project sheet alone, or the same sheet with supporting survey and rate tabs. The app saves the project and flags incomplete evidence for follow-up. The focused Windows suite passed all nine intake and survey tests, and the local form test saved and reopened a Project-only file.
 
 - The intake now publishes `survey-review.json` from uploaded measurements. It calculates wetted width, area and perimeter by intersecting each measured segment with the submitted HFL. Sections ending below HFL show measured partial values and withhold the hydraulic radius. Longitudinal surveys report signed segment and end-to-end grades. Hydraulic slope selection and structural bindings are open. [USGS cross-section method reference](https://pubs.usgs.gov/publication/wri854335)
 - BridgeProject now rejects inconsistent alignment and malformed numeric inputs before its trial checks. The SOM override conversion follows the workbook's `G17 = E17 × 10` convention and distinguishes explicit zero rock embedment from an unset value. The sensitivity matrix identifies fixed discharge and withholds roughness, SBC and embedment results until their governing dependencies are available.
@@ -73,8 +111,6 @@ The SOM flood-level comparison is now available from the home page and as a stan
 **Item 30 — optimisation.py**. `POST /optimise` returns unranked preliminary span candidates, their available cost and hydraulic screens, and the governing checks blocking optimisation. The response carries no feasible designs or recommended optimum.
 
 **Item 31 — design_linked_quantities in takeoff.py**: 5 BOQ lines (deck, wearing coat, piers, pier caps, abutments) from BridgeProject. Marks preliminary estimates clearly.
-- The User Input workflow accepts the Project sheet alone, or the same sheet with supporting survey and rate tabs. The app saves the project and flags incomplete evidence for follow-up. The focused Windows suite passed all nine intake and survey tests, and the local form test saved and reopened a Project-only file.
-
 
 **Item 32 — generate_bar_schedule in reinforcement.py**: Prelim pier bars (32 mm, min 0.8%), stirrups (12 mm), abutment bars (20 mm), deck anchorage (32 mm L-bend). All marked `preliminary_minimum_steel_estimate`.
 

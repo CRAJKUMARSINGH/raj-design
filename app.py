@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from bedach_issue import DOWNLOADS as BEDACH_ISSUE_DOWNLOADS
 from casebook import load_casebook
+from chitorgarh import estimate_foundation, estimate_substructure, reference_payload
 from conflicts import conflict_register
 from drawings import export
 from integration import ROOT, audit
@@ -27,6 +28,7 @@ from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_t
 
 
 RUNS = ROOT / "output" / "projects"
+PROJECT_DB = ROOT / "projects.sqlite"
 SAMPLE_RUNS = ROOT / "output" / "verified"
 SOM_OPTIONS = ROOT / "output" / "som-hfl-options-reviewed"
 BEDACH_ISSUE = ROOT / "output" / "bedach-issue"
@@ -95,7 +97,7 @@ RESULT_LABELS = {
 
 
 def database():
-    db = sqlite3.connect(ROOT / "projects.sqlite")
+    db = sqlite3.connect(PROJECT_DB)
     db.execute("""CREATE TABLE IF NOT EXISTS project_runs (
         id TEXT PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -206,6 +208,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_conflicts(as_json=path.endswith(".json"))
         if path in ("/review-gate", "/review-gate.md"):
             return self.serve_review_gate(as_md=path.endswith(".md"))
+        if path in ("/chitorgarh", "/chitorgarh.json"):
+            return self.serve_chitorgarh(as_json=path.endswith(".json"))
         items = path.strip("/").split("/")
         if len(items) in (2, 3):
             collection, key, *artifact = items
@@ -432,6 +436,79 @@ confirm load cases and footing geometry before comparing stresses.</p>
             f'{escaped}'
             '<p><a href="/review-gate.md">Download Markdown</a> | <a href="/">Home</a></p></body></html>'
         )
+        self.respond(body, "text/html")
+
+    def serve_chitorgarh(self, *, as_json: bool):
+        data = reference_payload()
+        worked = estimate_substructure(
+            n_piers=data["viroli"]["piers"], n_abutments=data["viroli"]["abutments"],
+            pier_rcc_cum=68.0, abutment_rcc_cum=56.0, pier_height_m=4.0)
+        if as_json:
+            return self.respond(json.dumps({**data, "worked_estimate": worked},
+                                           indent=2, ensure_ascii=False), "application/json")
+        pretty = lambda text: escape(str(text).replace("_", " "))
+        type_rows = "".join(
+            f"<tr><td>{pretty(item['name'])}</td><td>{pretty(item.get('description', ''))}</td>"
+            f"<td>{pretty(item.get('status', 'recorded'))}</td></tr>"
+            for item in data["abutment_types"].values())
+        rate_rows = "".join(
+            f"<tr><td>{escape(code)}</td><td>{escape(item['description'])}</td>"
+            f"<td>{escape(item['unit'])}</td>"
+            f"<td style='text-align:right'>{item['rate_inr']:,}</td></tr>"
+            for code, item in data["bsr_rates"].items())
+        bbs_rows = "".join(
+            f"<tr><td>{escape(mark['mark'])}</td><td>{escape(mark['location'])}</td>"
+            f"<td style='text-align:right'>{mark['dia_mm']} mm</td>"
+            f"<td>{escape(mark.get('note', ''))}</td></tr>"
+            for mark in (*data["pier_bbs_marks"], *data["abutment_bbs_marks"]))
+        bridge_html = ""
+        for ref in (data["berruch"], data["viroli"]):
+            span = f"{ref['spans']} spans &times; {ref['span_cc_m']:g} m c/c"
+            skew = f"{ref['skew_deg']:g}&deg; skew" if ref["skew_deg"] else "square"
+            bridge_html += (
+                f"<h3>{escape(ref['name'])}</h3>"
+                f"<p>{span} &middot; {ref['piers']} piers &middot; "
+                f"{ref['abutments']} abutments &middot; {skew}</p>"
+                "<table><tr><th>Quantity</th><th style='text-align:right'>Value</th></tr>"
+                + "".join(f"<tr><td>{pretty(key)}</td>"
+                          f"<td style='text-align:right'>{value:,.3f}</td></tr>"
+                          for key, value in ref["key_quantities"].items())
+                + "</table>")
+        worked_rows = "".join(
+            f"<tr><td>{pretty(key)}</td><td style='text-align:right'>{value:,}</td></tr>"
+            for key, value in worked.items() if type(value) in (int, float))
+        body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chitorgarh PWD reference | RAJ-DESIGN</title>
+<style>
+body{{max-width:1050px;margin:auto;padding:24px;background:#eef3f5;color:#173449;font:16px system-ui,sans-serif}}
+section{{background:white;border:1px solid #cfdee5;padding:20px;margin:16px 0;border-radius:8px;overflow:auto}}
+h2{{margin:0}} h3{{margin:16px 0 4px;color:#156d73}}
+th,td{{text-align:left;padding:6px 16px 6px 0;border-bottom:1px solid #e5edf1;vertical-align:top}}
+a{{color:#0b647c}} code{{overflow-wrap:anywhere}}
+.disclaimer{{background:#fff8e1;border-left:4px solid #f5a623;padding:10px 14px;font-size:13px;color:#6b4c00}}
+</style>
+<nav aria-label="RAJ-DESIGN"><a href="/">Project workspace</a></nav>
+<main><h1>Chitorgarh PWD reference</h1>
+<p>Source: <code>{escape(data['summary']['source'])}</code> &middot;
+base estimate <code>{escape(data['summary']['initial_base_estimate'])}</code></p>
+<p><a href="/chitorgarh.json" download>Download JSON</a></p>
+<div class="disclaimer">Reference catalogue and BSR base rates only. Not a design output and not
+certified for construction use.</div>
+<section><h2>Abutment catalogue</h2>
+<table><thead><tr><th>Type</th><th>Description</th><th>Status</th></tr></thead>
+<tbody>{type_rows}</tbody></table></section>
+<section><h2>Reference bridges</h2>{bridge_html}</section>
+<section><h2>BSR rate schedule (16 items)</h2>
+<table><thead><tr><th>Item</th><th>Description</th><th>Unit</th>
+<th style="text-align:right">Rate (₹)</th></tr></thead><tbody>{rate_rows}</tbody></table></section>
+<section><h2>Bar bending schedule marks</h2>
+<table><thead><tr><th>Mark</th><th>Location</th><th style="text-align:right">Diameter</th>
+<th>Note</th></tr></thead><tbody>{bbs_rows}</tbody></table></section>
+<section><h2>Worked substructure estimate</h2>
+<p>Illustrative Viroli basis (5 piers, 2 abutments) priced from the BSR schedule.</p>
+<table><tbody>{worked_rows}</tbody></table></section>
+</main></html>"""
         self.respond(body, "text/html")
 
     def _read_json_body(self, limit: int = 65536) -> dict:

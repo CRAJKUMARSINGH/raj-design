@@ -336,6 +336,23 @@ def estimate_foundation(
     }
 
 
+def reference_payload() -> dict:
+    """Full Chitorgarh PWD reference as one structure for the app and report.
+
+    Single source of truth for the abutment catalogue, BBS marks, BSR rate
+    schedule and both reference bridges, so no surface hard-codes these values.
+    """
+    return {
+        "summary": chitorgarh_summary(),
+        "abutment_types": ABUTMENT_TYPES,
+        "bsr_rates": BSR_RATES,
+        "pier_bbs_marks": PIER_BBS_MARKS,
+        "abutment_bbs_marks": ABUTMENT_BBS_MARKS,
+        "berruch": BERRUCH_BRIDGE_REF,
+        "viroli": VIROLI_BRIDGE_REF,
+    }
+
+
 def chitorgarh_summary() -> dict:
     """Return a summary of the Chitorgarh PWD project data for the report."""
     return {

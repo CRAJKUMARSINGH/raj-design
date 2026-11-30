@@ -20,7 +20,7 @@ def verify():
     scratch.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix="http-test-", dir=scratch) as directory:
         root = Path(directory)
-        with patch.object(app, "ROOT", root), patch.object(app, "RUNS", root / "projects"):
+        with patch.object(app, "PROJECT_DB", root / "projects.sqlite"), patch.object(app, "RUNS", root / "projects"):
             with app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as server:
                 thread = Thread(target=server.serve_forever)
                 thread.start()
@@ -124,7 +124,13 @@ def check_routes(client):
     assert b'href="/review-gate"' in content
     assert b'href="#workspace"' in content and b'id="workspace"' in content
     assert b"Conflicts closed" not in content and b"89%" not in content
-    assert b"1,646.295" in content and b"85,000/t" in content
+    assert b'id="design-check-form"' in content
+    status, _, content = request("GET", "/review-gate")
+    assert status == 200 and b"How to process V1.0 acceptance" in content
+    status, _, content = request("GET", "/chitorgarh.json")
+    assert status == 200 and b"Berruch" in content and b"Viroli" in content
+    status, _, content = request("GET", "/chitorgarh")
+    assert status == 200 and b"1,646.295" in content and b"85,000" in content
     status, _, content = request("GET", "/conflicts")
     assert status == 200 and b"Recorded choice" in content and b"Independent review" in content
     status, _, content = request("GET", "/conflicts.json")

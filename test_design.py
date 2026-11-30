@@ -13,6 +13,12 @@ class Tests(unittest.TestCase):
   result = footing(100,2,2,0,100,200)
   self.assertFalse(result['full_contact'])
   self.assertIsNone(result['within_sbc'])
+ def test_abutment_withholds_bearing_on_uplift_and_keeps_both_edges(self):
+  result = abutment(100, 2, 260, 100, 25, .6, 400)
+  self.assertLess(result['q_min'], 0)
+  self.assertGreater(result['q_max'], 50)
+  self.assertFalse(result['full_contact'])
+  self.assertIsNone(result['within_sbc'])
  def test_invalid(self):
   with self.assertRaises(ValueError): geometry(8,1,8,2,0,0,0)
 if __name__=='__main__':unittest.main()
