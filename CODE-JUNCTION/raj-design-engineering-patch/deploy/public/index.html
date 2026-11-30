@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download and install the RAJ-DESIGN offline Windows bridge design review application.">
+  <title>RAJ-DESIGN | Windows setup</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>RAJ-DESIGN</h1>
+      <p class="intro">Offline bridge design review for Windows</p>
+      <p>Recalculate archived SOM, SIRVAL and BEDACH workbooks, generate workbook-derived reports, and export preliminary drawings.</p>
+      <img class="plate linework" src="/assets/hero/som-kherwara-elevation.svg"
+           alt="Elevation of the SOM Kherwara submersible bridge: twelve spans at 8.80 metre centres, 105.6 metres overall, HFL 100.600.">
+      <p class="plate-caption">SOM River, Kherwara — 12 spans at 8.800 m c/c. Schematic from workbook dimensions. Not for construction.</p>
+      <p class="actions">
+        <a class="download" href="https://github.com/CRAJKUMARSINGH/raj-design/archive/refs/heads/main.zip">Download GitHub source ZIP</a>
+        <a href="https://github.com/CRAJKUMARSINGH/raj-design#install-and-open-on-windows">Installation guide</a>
+      </p>
+    </header>
+    <section aria-labelledby="trial">
+      <h2 id="trial">Worked bridge trial</h2>
+      <p><a href="/high-level-cantilever.html">High-level bridge with zero skew and cantilever abutments</a></p>
+    </section>
+    <section aria-labelledby="setup">
+      <h2 id="setup">Set up on Windows</h2>
+      <p>Use Windows x64 and Python 3.12. Extract the ZIP, then run these commands in PowerShell in the extracted folder.</p>
+      <pre><code>py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-win-py312.lock
+.\launch.bat</code></pre>
+      <p>After the launcher starts, open <code>http://127.0.0.1:8765</code> in your browser. The app runs offline after installation.</p>
+      <p>The full Windows review package includes supplementary engineering archives and offline dependency wheels. See the <a href="https://github.com/CRAJKUMARSINGH/raj-design#build-the-sample-outputs">review package instructions</a>.</p>
+    </section>
+    <footer>
+      <p>Reports and drawings require independent qualified engineering review before construction.</p>
+      <a href="https://github.com/CRAJKUMARSINGH/raj-design/blob/main/STATUS.md">Engineering validation status</a>
+    </footer>
+  </main>
+</body>
+</html>

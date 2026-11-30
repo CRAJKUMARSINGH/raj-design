@@ -1,0 +1,22 @@
+<svg viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Bridge design review, offline on Windows">
+  <rect width="1200" height="630" fill="#14171A"/>
+  <rect width="1200" height="48" fill="#E8A33D"/>
+  <text x="96" y="250" fill="#F4F2EC" font-family="system-ui, sans-serif" font-size="65" font-weight="600" letter-spacing="-0.9">Bridge design review,</text>
+  <text x="96" y="325" fill="#F4F2EC" font-family="system-ui, sans-serif" font-size="65" font-weight="600" letter-spacing="-0.9">offline on Windows.</text>
+  <text x="96" y="395" fill="#9AA3AC" font-family="system-ui, sans-serif" font-size="24">SOM, SIRVAL and BEDACH workbooks recalculated cell by cell.</text>
+  <text x="96" y="430" fill="#9AA3AC" font-family="system-ui, sans-serif" font-size="24">18-section reports, DXF and SVG drawings, BOQ and bar schedule.</text>
+  <g fill="#E8A33D" opacity="0.32">
+    <rect x="694" y="474" width="426" height="10"/>
+    <rect x="728" y="484" width="7" height="45"/><rect x="780" y="484" width="7" height="45"/>
+    <rect x="832" y="484" width="7" height="45"/><rect x="884" y="484" width="7" height="45"/>
+    <rect x="936" y="484" width="7" height="45"/><rect x="988" y="484" width="7" height="45"/>
+    <rect x="1040" y="484" width="7" height="45"/><rect x="1092" y="484" width="7" height="45"/>
+    <rect x="721" y="529" width="24" height="5"/><rect x="773" y="529" width="24" height="5"/>
+    <rect x="825" y="529" width="24" height="5"/><rect x="877" y="529" width="24" height="5"/>
+    <rect x="929" y="529" width="24" height="5"/><rect x="981" y="529" width="24" height="5"/>
+    <rect x="1033" y="529" width="24" height="5"/><rect x="1085" y="529" width="24" height="5"/>
+  </g>
+  <line x1="96" y1="552" x2="1104" y2="552" stroke="#2A2F35"/>
+  <text x="96" y="590" fill="#E8A33D" font-family="system-ui, sans-serif" font-size="19" letter-spacing="0.14em">PRELIMINARY — REVIEW BUILD</text>
+  <text x="1104" y="590" text-anchor="end" fill="#6B7580" font-family="system-ui, sans-serif" font-size="19">github.com/CRAJKUMARSINGH/raj-design</text>
+</svg>

@@ -1,0 +1,75 @@
+:root {
+  color-scheme: light;
+  font: 100%/1.55 system-ui, sans-serif;
+  color: #142d29;
+  background: #f1f6f2;
+}
+
+body { margin: 0; }
+
+main {
+  width: min(45rem, calc(100% - 2rem));
+  margin: clamp(2rem, 8vw, 7rem) auto;
+}
+
+header { border-top: 0.4rem solid #175c51; }
+
+h1 {
+  margin: 0.35em 0 0;
+  font-size: clamp(2.45rem, 9vw, 4.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+h2 { margin-bottom: 0.4em; }
+.intro { font-size: clamp(1.2rem, 4vw, 1.6rem); }
+
+a { color: #13564c; text-underline-offset: 0.19em; }
+a:focus-visible { outline: 0.16rem solid #13564c; outline-offset: 0.2rem; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.25rem;
+}
+
+.download {
+  background: #175c51;
+  color: #fff;
+  padding: 0.65rem 1rem;
+  border-radius: 0.3rem;
+  font-weight: 650;
+}
+
+section, footer {
+  margin-top: 2rem;
+  border-top: 1px solid #bdcec5;
+}
+
+pre {
+  padding: 0.9rem 1rem;
+  background: #fff;
+  border: 1px solid #bdcec5;
+  border-radius: 0.3rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+footer { padding-bottom: 1rem; }
+
+.plate {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 1.6rem 0 0;
+}
+
+/* Linework onto the light page: no alpha, no matte halo. */
+.linework { mix-blend-mode: multiply; }
+
+.plate-caption {
+  font-size: 0.85rem;
+  color: #3c5a54;
+  margin: 0.4rem 0 0;
+}
