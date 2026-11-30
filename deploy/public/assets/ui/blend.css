@@ -1,0 +1,16 @@
+/* Linework onto light surfaces: no alpha, no halo. See assets/README.md */
+.linework {
+  mix-blend-mode: multiply;
+}
+
+/* Dark surfaces invert the linework instead of blending it. */
+.linework--on-dark {
+  mix-blend-mode: screen;
+  filter: invert(1);
+}
+
+.plate {
+  display: block;
+  width: 100%;
+  height: auto;
+}

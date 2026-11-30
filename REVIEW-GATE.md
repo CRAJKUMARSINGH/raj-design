@@ -93,7 +93,7 @@ For each gate, record **candidate ID and hash**, **gate ID**, **reviewer and dat
 
 ## Reviewing engineer's checklist
 
-The reviewing engineer should confirm and sign off each item before clearing this design for construction use:
+The reviewing engineer should confirm and sign off each of the twenty items below before clearing this design for construction use. Item 20 restates item 5 of "What qualified engineering review means" above; it was absent from the list and is restored here rather than renumbering the list to nineteen.
 
 - [ ] Confirmed applicable IRC/IS code editions for all cited clauses
 - [ ] Independently verified HFL, discharge and roughness from field records
@@ -114,6 +114,7 @@ The reviewing engineer should confirm and sign off each item before clearing thi
 - [ ] Reviewed and accepted BOQ and estimate for procurement
 - [ ] Confirmed seismic zone and full IRC:SP:114-2018 analysis where required
 - [ ] Confirmed skew effects analysis where skew ≠ 0°
+- [ ] Signed and stamped the final design drawings and calculations (item 5 of "What qualified engineering review means")
 
 ---
 

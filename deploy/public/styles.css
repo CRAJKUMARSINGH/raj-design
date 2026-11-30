@@ -57,3 +57,19 @@ pre {
 }
 
 footer { padding-bottom: 1rem; }
+
+.plate {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 1.6rem 0 0;
+}
+
+/* Linework onto the light page: no alpha, no matte halo. */
+.linework { mix-blend-mode: multiply; }
+
+.plate-caption {
+  font-size: 0.85rem;
+  color: #3c5a54;
+  margin: 0.4rem 0 0;
+}

@@ -1,0 +1,10 @@
+# DEMO — SYNTHETIC
+# BBS read-back demonstration. Deliberately imperfect: mark P is eight bars light and the schedule residual is -47 kg, so the totals do not close.
+# Columns follow takeoff.py export_takeoff() bar-schedule.csv. Values are synthetic.
+member,mark,reference,count,diameter_mm,cut_length_mm,unit_mass_kg_m,total_length_m,mass_kg,rate_per_kg
+PIER FOOTING,J,straight longitudinal / FOOTING BOTTOM,40,20,16225,2.469,649.00,1602.38,85
+PIER FOOTING,K,straight transverse / FOOTING BOTTOM,56,25,3900,3.858,218.40,842.58,85
+PIER,O,slant_45 / PIER FLARED BOTTOM,24,25,2265,3.858,54.36,209.72,85
+PIER,P,straight vertical / PIER STRAIGHT - read back 8 bars light (source 120),112,25,2500,3.858,280.00,1080.24,85
+PIER,S,closed_tie / PIER,90,12,1160,0.888,104.40,92.71,85
+ALL,(residual),"READ-BACK RESIDUAL - source minus read-back; totals do not close",,,,,,-47.00,

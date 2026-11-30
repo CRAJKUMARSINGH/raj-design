@@ -6,6 +6,25 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### CODE-JUNCTION engineering bundle integrated · 30 November 2026
+
+The `raj-design-engineering-patch` bundle in `CODE-JUNCTION` was applied to the repository at `ec708a8`. It adds 36 files and updates 3, and is additive apart from the three web/publish files.
+
+| Area | Files |
+| --- | --- |
+| `PROGRAMME/` | `INTEGRATION-NOTES.md`, `notes/Rajdesin-agent-notes.md`, `notes/Rajdesin1-agent-notes.md` |
+| `assets/prompts/` | render prompts 01–10, sheet prompts s01–s10, `SPECS.md`, `README.md`, `DECISIONS-ASSETS.md` |
+| `assets/` | `README.md` |
+| `deploy/public/assets/` | `hero/som-kherwara-elevation.svg`, `drawings/bearing-pressure.svg`, `social/og-card.svg`, `ui/blend.css` |
+| review sign-off | `review_signoff.py`, `reviews.example.json`, `REVIEW-SIGNOFF.md`, `test_review_signoff.py` |
+| updated | `deploy/public/index.html`, `deploy/public/styles.css`, `deploy/test_publish.py` |
+
+- `review_signoff.py` closes a conflict only through a reviewer's `reviews.json`; the software never closes one itself. Current state: 0/8 closed, `construction_ready` false.
+- The elevation plate is wired into the landing page, and `test_publish` now admits the `assets` directory.
+- Tests: `deploy/test_publish.py` 4 passed, `test_review_signoff.py` 10 passed, `test_design.py` 5 passed.
+- Not applied: the bundle's self-referential `raj-design-complete.patch`, and the older `raj-design-integration` bundle, which is a subset plus a `.pytest_cache` directory.
+- The two `Rajdesin` notes describe additional `PROGRAMME/` artefacts (week/gate files, registers, templates) that the bundle does not contain.
+
 ### Netlify production configuration · 30 November 2026
 
 Netlify serves the Windows download and installation page from `deploy/public`. Calculations, project data, and output generation run on the Windows workstation. The GitHub source ZIP contains tracked files. The full Windows review ZIP is assembled separately with the supplied supplementary workbooks and offline wheels.

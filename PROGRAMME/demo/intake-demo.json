@@ -1,0 +1,44 @@
+{
+  "_demo": "DEMO — SYNTHETIC",
+  "_note": "Sketch only. Illustrative synthetic project inputs. The keys shown follow the read_intake() output schema in intake.py as far as could be determined, but this schema is illustrative and is NOT guaranteed current — confirm every key against intake.py before loading. Do not present as a result; closes no gate and resolves no conflict.",
+  "schema_version": 1,
+  "project": {
+    "name": "DEMO — SYNTHETIC submersible bridge",
+    "bridge_type": "Submersible",
+    "hfl_m": 99.85,
+    "datum": "SYNTHETIC Survey of India benchmark, datum reference DEMO-BM-1",
+    "abutment_type": "cantilever_rc",
+    "deck_width_m": 7.5,
+    "estimate_date": "2026-11-30",
+    "currency": "INR",
+    "alignment": "Skew",
+    "skew_deg": 30.0,
+    "deck_m": 101.6,
+    "foundation_basis": "DEMO — SYNTHETIC: founding on rock, geotechnical basis to be confirmed",
+    "standards_basis": "DEMO — SYNTHETIC: legacy working-stress set, editions unconfirmed",
+    "loading_basis": "DEMO — SYNTHETIC: Class AA Tracked, one lane",
+    "spans": "DEMO — SYNTHETIC: 12 spans at 8.80 m c/c"
+  },
+  "cross_sections": {
+    "CS-1": [
+      { "distance_m": 0.0, "level_m": 97.4, "reference": "DEMO-BM-1" },
+      { "distance_m": 12.0, "level_m": 96.1, "reference": "DEMO-BM-1" },
+      { "distance_m": 24.0, "level_m": 95.2, "reference": "DEMO-BM-1" }
+    ]
+  },
+  "longitudinal_profiles": {
+    "L-1": [
+      { "distance_m": 0.0, "level_m": 98.6, "reference": "DEMO-BM-1" },
+      { "distance_m": 40.0, "level_m": 98.1, "reference": "DEMO-BM-1" },
+      { "distance_m": 80.0, "level_m": 99.0, "reference": "DEMO-BM-1" }
+    ]
+  },
+  "rate_history": [
+    { "item_code": "14.6.1.6", "description": "DEMO — SYNTHETIC RCC M-25 foundation", "unit": "Cum", "unit_rate": 4708, "effective_date": "2026-04-01", "source": "DEMO — SYNTHETIC schedule" },
+    { "item_code": "15.9.1", "description": "DEMO — SYNTHETIC steel in substructure", "unit": "MT", "unit_rate": 85000, "effective_date": "2026-04-01", "source": "DEMO — SYNTHETIC schedule" }
+  ],
+  "effective_rates": [
+    { "item_code": "14.6.1.6", "description": "DEMO — SYNTHETIC RCC M-25 foundation", "unit": "Cum", "unit_rate": 4708, "effective_date": "2026-04-01", "source": "DEMO — SYNTHETIC schedule" },
+    { "item_code": "15.9.1", "description": "DEMO — SYNTHETIC steel in substructure", "unit": "MT", "unit_rate": 85000, "effective_date": "2026-04-01", "source": "DEMO — SYNTHETIC schedule" }
+  ]
+}

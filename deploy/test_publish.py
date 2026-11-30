@@ -42,8 +42,13 @@ class PublishTests(unittest.TestCase):
         self.assertEqual({entry.name for entry in self.publish.iterdir()}, {
             "index.html", "styles.css", "high-level-cantilever.html",
             "high-level-cantilever-input.xlsx", "high-level-cantilever-boq.csv",
+            "assets",
         })
         for entry in self.publish.iterdir():
+            if entry.name == "assets":
+                self.assertTrue(entry.is_dir())
+                self.assertEqual(entry.resolve(), entry)
+                continue
             self.assertTrue(entry.is_file())
             self.assertEqual(entry.resolve(), entry)
 
