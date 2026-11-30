@@ -1,9 +1,12 @@
 """Check Netlify's publish boundary and installation page before deployment."""
 
+from csv import DictReader
+from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
 import tomllib
 import unittest
+from zipfile import ZipFile
 
 
 DEPLOY = Path(__file__).resolve().parent
@@ -36,7 +39,10 @@ class PublishTests(unittest.TestCase):
 
     def test_publish_directory_contains_only_the_public_site(self):
         self.assertEqual(self.publish.resolve(), DEPLOY / "public")
-        self.assertEqual({entry.name for entry in self.publish.iterdir()}, {"index.html", "styles.css"})
+        self.assertEqual({entry.name for entry in self.publish.iterdir()}, {
+            "index.html", "styles.css", "high-level-cantilever.html",
+            "high-level-cantilever-input.xlsx", "high-level-cantilever-boq.csv",
+        })
         for entry in self.publish.iterdir():
             self.assertTrue(entry.is_file())
             self.assertEqual(entry.resolve(), entry)
@@ -49,9 +55,30 @@ class PublishTests(unittest.TestCase):
             f"{GITHUB}#install-and-open-on-windows",
             f"{GITHUB}#build-the-sample-outputs",
             f"{GITHUB}/blob/main/STATUS.md",
+            "/high-level-cantilever.html",
         })
         self.assertEqual(parser.styles, {"/styles.css"})
         self.assertGreater((self.publish / "styles.css").stat().st_size, 0)
+
+    def test_bridge_trial_downloads_and_estimate(self):
+        page = (self.publish / "high-level-cantilever.html").read_text(encoding="utf-8")
+        parser = PageLinks()
+        parser.feed(page)
+        self.assertEqual(parser.links, {
+            "/", "/high-level-cantilever-input.xlsx", "/high-level-cantilever-boq.csv",
+        })
+        with ZipFile(self.publish / "high-level-cantilever-input.xlsx") as book:
+            self.assertIsNone(book.testzip())
+            self.assertIn("xl/worksheets/sheet1.xml", book.namelist())
+            self.assertFalse(any(name.startswith("xl/externalLinks/") for name in book.namelist()))
+        with (self.publish / "high-level-cantilever-boq.csv").open(
+            encoding="utf-8-sig", newline=""
+        ) as stream:
+            rows = list(DictReader(stream))
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(sum(Decimal(row["quantity"]) for row in rows), Decimal("800.97"))
+        self.assertEqual(sum(Decimal(row["amount"]) for row in rows), Decimal("4273478.28"))
+        self.assertIn("42,73,478.28", page)
 
     def test_page_matches_windows_launcher_and_installation_guide(self):
         guide = (REPO / "README.md").read_text(encoding="utf-8")
