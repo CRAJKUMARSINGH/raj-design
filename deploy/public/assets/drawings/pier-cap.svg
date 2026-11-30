@@ -1,0 +1,61 @@
+<svg viewBox="0 0 700 420" width="700" role="img" aria-label="Pier cap section, 1.200 metre deep cap, 25 millimetre main bars, 12 millimetre closed ties S, 8 millimetre open ties T, shear stress 0.023 against 0.230">
+<rect x="0.5" y="0.5" width="699" height="419" fill="none" stroke="#142d29" stroke-width="1.2"/>
+<text x="24" y="30" fill="#142d29" font-size="11" letter-spacing="0.1em">PIER CAP — SECTION AND TIE DETAIL</text>
+<text x="24" y="46" fill="#142d29" font-size="8" opacity="0.7">WORKING STRESS · IRC:21-1987 Cl. 304.7 · SCALE 1:20</text>
+<rect x="190" y="70" width="320" height="240" fill="none" stroke="#142d29" stroke-width="1.6"/>
+<path d="M250 310 v70 h200 v-70" fill="none" stroke="#142d29" stroke-width="1.4"/>
+<line x1="190" y1="310" x2="510" y2="310" stroke="#142d29" stroke-width="1.4"/>
+<g fill="#142d29">
+<circle cx="205" cy="78" r="2.6"/><circle cx="240" cy="78" r="2.6"/><circle cx="275" cy="78" r="2.6"/>
+<circle cx="310" cy="78" r="2.6"/><circle cx="345" cy="78" r="2.6"/><circle cx="380" cy="78" r="2.6"/>
+<circle cx="415" cy="78" r="2.6"/><circle cx="450" cy="78" r="2.6"/><circle cx="485" cy="78" r="2.6"/>
+<circle cx="205" cy="302" r="2.6"/><circle cx="240" cy="302" r="2.6"/><circle cx="275" cy="302" r="2.6"/>
+<circle cx="310" cy="302" r="2.6"/><circle cx="345" cy="302" r="2.6"/><circle cx="380" cy="302" r="2.6"/>
+<circle cx="415" cy="302" r="2.6"/><circle cx="450" cy="302" r="2.6"/><circle cx="485" cy="302" r="2.6"/>
+</g>
+<g fill="none" stroke="#142d29" stroke-width="0.9">
+<rect x="198" y="86" width="304" height="208"/>
+<rect x="206" y="94" width="288" height="192"/>
+<line x1="198" y1="86" x2="198" y2="294"/><line x1="502" y1="86" x2="502" y2="294"/>
+</g>
+<g fill="none" stroke="#142d29" stroke-width="0.55" stroke-dasharray="6 3">
+<path d="M214 94 v192"/><path d="M270 94 v192"/><path d="M326 94 v192"/>
+<path d="M382 94 v192"/><path d="M438 94 v192"/><path d="M494 94 v192"/>
+</g>
+<line x1="419.5" y1="60" x2="419.5" y2="330" stroke="#142d29" stroke-width="0.8" stroke-dasharray="14 4 3 4"/>
+<text x="424" y="66" fill="#142d29" font-size="7.5">CRITICAL SECTION AT d FROM FACE</text>
+<g stroke="#142d29" stroke-width="0.8">
+<line x1="190" y1="56" x2="510" y2="56"/><line x1="190" y1="52" x2="190" y2="60"/><line x1="510" y1="52" x2="510" y2="60"/>
+<line x1="524" y1="70" x2="524" y2="310"/><line x1="520" y1="70" x2="528" y2="70"/><line x1="520" y1="310" x2="528" y2="310"/>
+</g>
+<text x="350" y="49" text-anchor="middle" fill="#142d29" font-size="9">CAP WIDTH —</text>
+<text x="536" y="194" fill="#142d29" font-size="9">1.200</text>
+<text x="536" y="206" fill="#142d29" font-size="7" opacity="0.7">DEPTH</text>
+<g stroke="#142d29" stroke-width="0.7">
+<line x1="196" y1="316" x2="196" y2="330"/><line x1="196" y1="323" x2="214" y2="323"/>
+</g>
+<text x="218" y="326" fill="#142d29" font-size="7.5">40 COVER</text>
+<text x="250" y="360" text-anchor="middle" fill="#142d29" font-size="7.5">PIER 1.000 × 0.750</text>
+<g stroke="#142d29" stroke-width="0.7">
+<line x1="240" y1="200" x2="330" y2="200"/><line x1="240" y1="197" x2="240" y2="203"/><line x1="330" y1="197" x2="330" y2="203"/>
+</g>
+<text x="285" y="196" text-anchor="middle" fill="#142d29" font-size="7.5">MAIN 25 Ø @ — (BBS)</text>
+<text x="285" y="214" text-anchor="middle" fill="#142d29" font-size="7.5">S — CLOSED 12 Ø TIE @ 150</text>
+<text x="285" y="226" text-anchor="middle" fill="#142d29" font-size="7.5">T — OPEN 8 Ø TIE @ 150 (DASHED)</text>
+<text x="24" y="382" fill="#142d29" font-size="8" font-weight="600">tau = 0.023 N/mm² &lt; Tc = 0.230 N/mm² — IRC:21-1987 Cl. 304.7</text>
+<text x="24" y="394" fill="#142d29" font-size="7.5" opacity="0.85">WORKING STRESS METHOD, NOT LIMIT STATE. TIES READ AS CLOSED LOOPS. CAP WIDTH AND MAIN-BAR SPACING FOLLOW THE ISSUED BBS.</text>
+<g stroke="#142d29" stroke-width="0.9" fill="none">
+<rect x="470" y="360" width="206" height="44"/>
+<line x1="470" y1="374" x2="676" y2="374"/><line x1="470" y1="388" x2="676" y2="388"/>
+<line x1="560" y1="374" x2="560" y2="404"/><line x1="620" y1="374" x2="620" y2="404"/>
+</g>
+<g fill="#142d29" font-size="6.5" opacity="0.85">
+<text x="475" y="369">RAJ-DESIGN · SOM KHERWARA</text>
+<text x="475" y="383">PIER CAP</text>
+<text x="565" y="383">SCALE 1:20</text>
+<text x="625" y="383">REV —</text>
+<text x="475" y="397">DRAWN —</text><text x="565" y="397">CHECKED —</text><text x="625" y="397">A1</text>
+<text x="475" y="401" font-size="6" opacity="0.7">DWG — S06</text>
+</g>
+<text x="673" y="401" text-anchor="end" fill="#142d29" font-size="6.5" font-weight="700" letter-spacing="0.08em">NOT FOR CONSTRUCTION</text>
+</svg>

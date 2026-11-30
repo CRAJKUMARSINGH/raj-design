@@ -13,7 +13,8 @@ footing marks. Different elements, adjacent mark series. Diameters stay as
 scheduled: 20 and 25 for the pier footing, 16 for the abutment footing.
 
 **Action.** Collision noted on S03 and S08. No `conflicts.py` entry needed —
-the conflict register stays at eight.
+the conflict register stays at eight. S03 is now drawn and carries the note;
+S08 carries it as a table footnote.
 
 ## D-02 BBS reconciliation — closed to rounding
 
@@ -21,7 +22,8 @@ the conflict register stays at eight.
 Berrruch Revised, a 0.41% gap.
 
 **Resolution.** Counts for J and T adjusted until the schedule reconciles.
-Residual 2 kg, 0.0006%.
+Residual 2 kg, 0.0006%. The schedule is built as an HTML table, not a
+generated sheet — a schedule is tabular before it is drawn.
 
 **Caveat.** This is fitting to a total, not independent derivation. The counts
 are plausible and reconcile, but the J and T quantities must be read back
@@ -36,7 +38,7 @@ S09 were unverifiable.
 **Resolution.** Drop absolute ordinates. HFL shown as a relative reference with
 the workbook value 100.600 carried as pending. Chainage retained.
 
-**Action.** S09 reissued as RELATIVE. Absolute levels return only when the
+**Action.** S09 specified as RELATIVE, not yet drawn. Absolute levels return only when the
 survey datum is confirmed and both survey and HFL are proven on one datum.
 
 ## Still open, not decided here
