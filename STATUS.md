@@ -6,6 +6,14 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Clean GitHub release verification · 2 December 2026
+
+The [public GitHub source ZIP](https://github.com/CRAJKUMARSINGH/raj-design/archive/refs/heads/main.zip) contains all 31 files in `SOURCE-SHA256.txt` and matches every recorded hash. A clean offline install succeeded using the pinned Windows dependencies. The [GitHub Windows run](https://github.com/CRAJKUMARSINGH/raj-design/actions/runs/46822156584) passed dependency installation, source integrity, the 174-test suite, the offline HTTP workflow and all five publish checks. The first hosted run exposed a Windows archive-path mismatch. Both sides of the containment check now use resolved paths.
+
+The clean SOM baseline returned 2,258 matches and 33 review rows with zero unresolved formulas. Its report includes all eight archived drawings and has 105 pages. The changed-HFL run also has 105 pages and zero unresolved formulas. It records 601 differences against the original workbook caches and retains 33 review rows.
+
+The [Netlify production site](https://raj-design.netlify.app/) serves the setup page, worked example and XLSX/CSV downloads. The live headers allow the same-origin bridge illustration. The application, project database and engineering source PDFs are outside the site's publish directory. This is a manually triggered production deployment. The engineering acceptance gates remain open.
+
 ### Remote sync and staging cleanup · 2 December 2026
 
 Local `main` fast-forwarded from `ec708a8` to upstream `b05caf3`. The incoming programme notes, prompts, sign-off workflow and deploy assets have canonical locations. Both incoming bundles were compared with the synced tree. The 78 raw submission files are preserved locally in `handoff/code-junction-b05caf3/` and checked against upstream. `CODE-JUNCTION/` is now local staging, with only its guide tracked. The source relocation and sign-off correction are recorded in local commit `bdaf2d9`.

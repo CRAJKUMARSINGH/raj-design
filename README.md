@@ -27,9 +27,9 @@ py -3.12 -m pip download --only-binary=:all: -r requirements-win-py312.lock -d w
 
 ## Netlify production
 
-Connect this GitHub repository to Netlify and select `main` as the production branch. The root `netlify.toml` runs the publish checks and serves the Windows download and setup page from `deploy/public`. Bridge calculations, project storage, and report generation run on the Windows workstation.
+The [production download and setup page](https://raj-design.netlify.app/) serves `deploy/public`. Bridge calculations, project storage, and report generation run on the Windows workstation.
 
-Run the same publish checks locally with `py -3.12 -B -m unittest discover -s deploy -v`.
+Run `py -3.12 -B -m unittest discover -s deploy -v` before publishing. The current site uses a manual Netlify deployment. From the repository root, maintainers with access can deploy the checked files with `netlify deploy --site raj-design --prod --dir deploy/public --no-build`. `netlify.toml` defines the publish directory, build checks and HTTP headers for Git-connected builds.
 
 ## Review a case
 
