@@ -13,3 +13,4 @@ __pycache__/
 !/CODE-JUNCTION/README.md
 /reviews.json
 /outputs/
+/deploy/.netlify/
