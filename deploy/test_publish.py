@@ -3,6 +3,7 @@
 from csv import DictReader
 from decimal import Decimal
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import tomllib
 import unittest
@@ -47,6 +48,7 @@ class PublishTests(unittest.TestCase):
         self.assertEqual({entry.name for entry in self.publish.iterdir()}, {
             "index.html", "styles.css", "high-level-cantilever.html",
             "high-level-cantilever-input.xlsx", "high-level-cantilever-boq.csv",
+            "high-level-cantilever-takeoff.json",
             "assets",
         })
         for entry in self.publish.iterdir():
@@ -96,6 +98,7 @@ class PublishTests(unittest.TestCase):
         parser.feed(page)
         self.assertEqual(parser.links, {
             "/", "/high-level-cantilever-input.xlsx", "/high-level-cantilever-boq.csv",
+            "/high-level-cantilever-takeoff.json",
         })
         with ZipFile(self.publish / "high-level-cantilever-input.xlsx") as book:
             self.assertIsNone(book.testzip())
@@ -109,6 +112,21 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(sum(Decimal(row["quantity"]) for row in rows), Decimal("800.97"))
         self.assertEqual(sum(Decimal(row["amount"]) for row in rows), Decimal("4273478.28"))
         self.assertIn("42,73,478.28", page)
+        takeoff = json.loads((self.publish / "high-level-cantilever-takeoff.json").read_text(
+            encoding="utf-8"
+        ), parse_float=Decimal)
+        deck = takeoff["deck"]
+        geometry = deck["geometry"]
+        self.assertEqual(geometry["skew"], 0)
+        by_item = {row["item"]: row for row in rows}
+        deck_quantity = geometry["n"] * geometry["span"] * geometry["width"] * geometry["thickness"]
+        self.assertEqual(Decimal(by_item[deck["item"]]["quantity"]), deck_quantity)
+        self.assertEqual(Decimal(by_item[deck["item"]]["unit_rate"]), deck["rate_per_m3"])
+        for line in takeoff["volumes"]:
+            row = by_item[line["item"]]
+            quantity = line["count"] * line["length_m"] * line["width_m"] * line["depth_m"]
+            self.assertEqual(Decimal(row["quantity"]), quantity)
+            self.assertEqual(Decimal(row["amount"]), quantity * line["rate_per_m3"])
 
     def test_page_matches_windows_launcher_and_installation_guide(self):
         guide = (REPO / "README.md").read_text(encoding="utf-8")
