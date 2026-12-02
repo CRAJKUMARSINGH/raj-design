@@ -19,12 +19,15 @@ class PageLinks(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = set()
+        self.images = set()
         self.styles = set()
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
         if tag == "a":
             self.links.add(attrs["href"])
+        if tag == "img":
+            self.images.add(attrs["src"])
         if tag == "link" and attrs.get("rel") == "stylesheet":
             self.styles.add(attrs["href"])
 
@@ -34,6 +37,7 @@ class PublishTests(unittest.TestCase):
     def setUpClass(cls):
         config = tomllib.loads(NETLIFY.read_text(encoding="utf-8"))
         cls.build = config["build"]
+        cls.headers = next(rule["values"] for rule in config["headers"] if rule["for"] == "/*")
         cls.publish = REPO / cls.build["base"] / cls.build["publish"]
         cls.page = (cls.publish / "index.html").read_text(encoding="utf-8")
 
@@ -64,6 +68,21 @@ class PublishTests(unittest.TestCase):
         })
         self.assertEqual(parser.styles, {"/styles.css"})
         self.assertGreater((self.publish / "styles.css").stat().st_size, 0)
+
+    def test_landing_illustration_is_available_under_the_publish_policy(self):
+        parser = PageLinks()
+        parser.feed(self.page)
+        self.assertEqual(parser.images, {"/assets/hero/som-kherwara-elevation.svg"})
+        for image in parser.images:
+            self.assertTrue((self.publish / image.lstrip("/")).is_file())
+
+        policy = dict(
+            (directive.split()[0], directive.split()[1:])
+            for directive in self.headers["Content-Security-Policy"].split(";")
+            if directive.strip()
+        )
+        self.assertEqual(policy.get("default-src"), ["'none'"])
+        self.assertEqual(policy.get("img-src"), ["'self'"])
 
     def test_bridge_trial_downloads_and_estimate(self):
         page = (self.publish / "high-level-cantilever.html").read_text(encoding="utf-8")
