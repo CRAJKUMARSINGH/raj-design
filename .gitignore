@@ -12,3 +12,4 @@ __pycache__/
 /CODE-JUNCTION/*
 !/CODE-JUNCTION/README.md
 /reviews.json
+/outputs/
