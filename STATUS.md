@@ -12,7 +12,7 @@ The [public GitHub source ZIP](https://github.com/CRAJKUMARSINGH/raj-design/arch
 
 The clean SOM baseline returned 2,258 matches and 33 review rows with zero unresolved formulas. Its report includes all eight archived drawings and has 105 pages. The changed-HFL run also has 105 pages and zero unresolved formulas. It records 601 differences against the original workbook caches and retains 33 review rows.
 
-The [Netlify production site](https://raj-design.netlify.app/) serves the setup page, worked example and XLSX/CSV downloads. The live headers allow the same-origin bridge illustration. The application, project database and engineering source PDFs are outside the site's publish directory. This is a manually triggered production deployment. The engineering acceptance gates remain open.
+The [Netlify production site](https://raj-design.netlify.app/) serves the setup page, worked example and XLSX/CSV downloads. The site policy allows same-origin images and the six publish tests cover the policy and the XML namespace required by standalone SVGs. The application, project database and engineering source PDFs are outside the site's publish directory. This is a manually triggered production deployment. The engineering acceptance gates remain open.
 
 ### Remote sync and staging cleanup · 2 December 2026
 

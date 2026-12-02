@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import tomllib
 import unittest
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
@@ -83,6 +84,11 @@ class PublishTests(unittest.TestCase):
         )
         self.assertEqual(policy.get("default-src"), ["'none'"])
         self.assertEqual(policy.get("img-src"), ["'self'"])
+
+    def test_published_svg_files_have_the_svg_namespace(self):
+        for drawing in (self.publish / "assets").rglob("*.svg"):
+            with self.subTest(drawing=drawing.relative_to(self.publish)):
+                self.assertEqual(ElementTree.parse(drawing).getroot().tag, "{http://www.w3.org/2000/svg}svg")
 
     def test_bridge_trial_downloads_and_estimate(self):
         page = (self.publish / "high-level-cantilever.html").read_text(encoding="utf-8")
