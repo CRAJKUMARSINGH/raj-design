@@ -49,6 +49,8 @@ class PublishTests(unittest.TestCase):
             "index.html", "styles.css", "high-level-cantilever.html",
             "high-level-cantilever-input.xlsx", "high-level-cantilever-boq.csv",
             "high-level-cantilever-takeoff.json",
+            "high-level-cantilever-skew-30.html", "high-level-cantilever-skew-30-input.xlsx",
+            "high-level-cantilever-skew-30-boq.csv", "high-level-cantilever-skew-30-takeoff.json",
             "assets",
         })
         for entry in self.publish.iterdir():
@@ -68,6 +70,7 @@ class PublishTests(unittest.TestCase):
             f"{GITHUB}#build-the-sample-outputs",
             f"{GITHUB}/blob/main/STATUS.md",
             "/high-level-cantilever.html",
+            "/high-level-cantilever-skew-30.html",
         })
         self.assertEqual(parser.styles, {"/styles.css"})
         self.assertGreater((self.publish / "styles.css").stat().st_size, 0)
@@ -93,18 +96,24 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(ElementTree.parse(drawing).getroot().tag, "{http://www.w3.org/2000/svg}svg")
 
     def test_bridge_trial_downloads_and_estimate(self):
-        page = (self.publish / "high-level-cantilever.html").read_text(encoding="utf-8")
+        for name, skew in (("high-level-cantilever", 0), ("high-level-cantilever-skew-30", 30)):
+            with self.subTest(skew=skew):
+                self.check_bridge_trial(name, skew)
+
+    def check_bridge_trial(self, name, skew):
+        page = (self.publish / f"{name}.html").read_text(encoding="utf-8")
         parser = PageLinks()
         parser.feed(page)
         self.assertEqual(parser.links, {
-            "/", "/high-level-cantilever-input.xlsx", "/high-level-cantilever-boq.csv",
-            "/high-level-cantilever-takeoff.json",
+            "/", f"/{name}-input.xlsx", f"/{name}-boq.csv", f"/{name}-takeoff.json",
         })
-        with ZipFile(self.publish / "high-level-cantilever-input.xlsx") as book:
+        with ZipFile(self.publish / f"{name}-input.xlsx") as book:
             self.assertIsNone(book.testzip())
             self.assertIn("xl/worksheets/sheet1.xml", book.namelist())
             self.assertFalse(any(name.startswith("xl/externalLinks/") for name in book.namelist()))
-        with (self.publish / "high-level-cantilever-boq.csv").open(
+            project = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+            self.assertEqual(int(project.find(".//{*}c[@r='B11']/{*}v").text), skew)
+        with (self.publish / f"{name}-boq.csv").open(
             encoding="utf-8-sig", newline=""
         ) as stream:
             rows = list(DictReader(stream))
@@ -112,12 +121,12 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(sum(Decimal(row["quantity"]) for row in rows), Decimal("800.97"))
         self.assertEqual(sum(Decimal(row["amount"]) for row in rows), Decimal("4273478.28"))
         self.assertIn("42,73,478.28", page)
-        takeoff = json.loads((self.publish / "high-level-cantilever-takeoff.json").read_text(
+        takeoff = json.loads((self.publish / f"{name}-takeoff.json").read_text(
             encoding="utf-8"
         ), parse_float=Decimal)
         deck = takeoff["deck"]
         geometry = deck["geometry"]
-        self.assertEqual(geometry["skew"], 0)
+        self.assertEqual(geometry["skew"], skew)
         by_item = {row["item"]: row for row in rows}
         deck_quantity = geometry["n"] * geometry["span"] * geometry["width"] * geometry["thickness"]
         self.assertEqual(Decimal(by_item[deck["item"]]["quantity"]), deck_quantity)

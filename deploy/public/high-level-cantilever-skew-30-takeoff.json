@@ -1,0 +1,62 @@
+{
+  "project": "High-level 30-degree skew cantilever trial",
+  "currency": "INR",
+  "rate_basis": "Historical Chittorgarh PWD Intali BHadsoda New.xlsx, Bridge Berrruch Revised. Effective date unconfirmed. Trial comparison only.",
+  "deck": {
+    "item": "DECK-16.1.1.3.1",
+    "rate_per_m3": 5625,
+    "geometry": {
+      "n": 8,
+      "span": 11.2,
+      "width": 8.4,
+      "pier": 1.2,
+      "skew": 30,
+      "hfl": 87.75,
+      "deck": 89.78,
+      "thickness": 0.75
+    },
+    "reference": "Trial skew scheme; gross deck measured by centre spacing and deck width. Intali Berrruch Revised!K103 supplies the historical rate."
+  },
+  "volumes": [
+    {
+      "item": "FND-14.6.1.6",
+      "description": "Cantilever abutment footing RCC",
+      "reference": "Trial rectangular footing per abutment. Historical unit rate: Bridge Berrruch Revised!K60.",
+      "count": 2,
+      "length_m": 9.4,
+      "width_m": 5.4,
+      "depth_m": 1,
+      "rate_per_m3": 4708
+    },
+    {
+      "item": "STEM-15.5.1.1.1",
+      "description": "Cantilever abutment stem RCC",
+      "reference": "Trial uniform rectangular stem per abutment. Historical unit rate: Bridge Berrruch Revised!K80.",
+      "count": 2,
+      "length_m": 9.4,
+      "width_m": 1.2,
+      "depth_m": 4,
+      "rate_per_m3": 4596
+    },
+    {
+      "item": "RETURN-15.5.1.1.1",
+      "description": "Abutment return wall RCC",
+      "reference": "Two trial returns per abutment using mean height above footing and clear length from the stem face. Historical substructure rate.",
+      "count": 4,
+      "length_m": 4.5,
+      "width_m": 0.9,
+      "depth_m": 2.5,
+      "rate_per_m3": 4596
+    },
+    {
+      "item": "DIRT-15.5.1.1.1",
+      "description": "Dirt wall RCC",
+      "reference": "Trial wall above stem, measured separately. Historical substructure rate.",
+      "count": 2,
+      "length_m": 9.4,
+      "width_m": 0.3,
+      "depth_m": 0.75,
+      "rate_per_m3": 4596
+    }
+  ]
+}
