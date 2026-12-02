@@ -6,6 +6,23 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Remote sync and staging cleanup · 2 December 2026
+
+Local `main` fast-forwarded from `ec708a8` to upstream `b05caf3`. The incoming programme notes, prompts, sign-off workflow and deploy assets have canonical locations. Both incoming bundles were compared with the synced tree. The 78 raw submission files are preserved locally in `handoff/code-junction-b05caf3/` and checked against upstream. `CODE-JUNCTION/` is now local staging, with only its guide tracked. The source relocation and sign-off correction are recorded in local commit `bdaf2d9`.
+
+All 25 legacy inputs moved to `sources/legacy/` with their original SHA-256 hashes. Application paths, the verifier and the packager use this location. The external bridge archive drive was unavailable in this session. Historical archive evidence was checked against the relocated local copies.
+
+| Verification on Windows, CPython 3.12.14 | Result |
+| --- | --- |
+| Unit and regression suite | **174 passed**, 74.614 s |
+| Public-site publish suite | **4 passed** |
+| Offline HTTP end-to-end | **Passed** for intake, SQLite persistence, geometry, takeoff, SOM, SIRVAL and both BEDACH cases, exports and expected validation errors. Legacy external estimate-link warnings remain in the log. |
+| Chrome browser end-to-end | **10 checks passed**. Uploaded the intake workbook, submitted geometry and takeoff forms, downloaded the BOQ CSV and four new archive-case PDFs, and opened S03, S06 and S08 on the local public site. The initial browser run found an ambiguous PDF test selector. The next run needed a takeoff fixture for the required JSON field. Both were fixed in the test harness and the final run passed. |
+| Source hashes and existing generated artifacts | **Passed**, including 31 source hashes in the staged Git tree. |
+| Review ZIP | **Passed** ZIP integrity and manifest verification. |
+
+Conflict sign-off now checks the specified candidate and reports conflict closure independently. Construction readiness remains false. The build register remains at **33/39 evidence-backed items (84.6%)** and **0/7 accepted gates (0%)**. See the [gate-by-gate scorecard](PROJECT%20OBJECTIVE.MD#per-gate-progress-done-vs-due).
+
 ### CODE-JUNCTION engineering bundle integrated · 30 November 2026
 
 The `raj-design-engineering-patch` bundle in `CODE-JUNCTION` was applied to the repository at `ec708a8`. It adds 36 files and updates 3, and is additive apart from the three web/publish files.

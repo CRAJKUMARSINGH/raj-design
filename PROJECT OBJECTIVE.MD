@@ -5,9 +5,11 @@
 
 **Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`
 
-**Record date:** 30 November 2026
+**Record date:** 2 December 2026
 
 **Software version:** Windows review build targeting V1.0. All seven acceptance gates are open.
+
+**Remote integration verification (2 December 2026, upstream `b05caf3` plus staging cleanup):** 174 unit and regression tests, four publish tests, the Windows HTTP end-to-end suite and ten Chrome browser checks passed. All 31 source hashes and the review ZIP passed verification. See [STATUS.md](STATUS.md#remote-sync-and-staging-cleanup--2-december-2026) for results and remaining warnings. Evidence coverage stays at **33/39 items (84.6%)** and release acceptance stays at **0/7 gates (0%)**.
 
 **Previous software verification (29 November 2026, `master`):**
 
@@ -68,7 +70,7 @@ This rule is implemented in `repair.py` (`deck_anchorage_repairs`, `bedach_load_
 Work proceeds in this order. Items with ✅ have working, tested code. Items with 🔲 are open.
 
 ### Stage 1 — Preserve and read the sources ✅
-- Hash all source files (SHA-256). Current manifest: 29 files in `SOURCE-SHA256.txt`.
+- Hash all source files (SHA-256). Current manifest: 31 files in `SOURCE-SHA256.txt`, including 25 inputs in `sources/legacy/`.
 - Inventory every workbook: sheet order, formula nodes, print areas, drawings, charts, images, row heights, merged cells, external links.
 - Keep originals byte-for-byte. All generated output is in separate folders.
 - **Completed:** 11,308 formula nodes across 9 workbooks. All 2,295 Kherwara SOM BIFF records traced. Zero unresolved formulas across all four baseline cases (SOM, SIRVAL, BEDACH-high, BEDACH-submersible).
