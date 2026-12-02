@@ -24,7 +24,8 @@ class ReviewError(ValueError):
 
 
 def validate(entry: dict, conflict: dict) -> None:
-    missing = [k for k in REQUIRED if not str(entry.get(k, "")).strip()]
+    missing = [key for key in REQUIRED
+               if not isinstance(entry.get(key), str) or not entry[key].strip()]
     if missing:
         raise ReviewError(f"{conflict['id']}: missing {', '.join(missing)}")
     if entry["disposition"] not in DISPOSITIONS:
@@ -81,7 +82,8 @@ def release_state(reviews: dict | None = None, candidate: str | None = None) -> 
         "total": len(register),
         "open": open_ids,
         "stale_reviews": stale,
-        "construction_ready": not open_ids,
+        "all_conflicts_closed": bool(candidate) and not open_ids,
+        "construction_ready": False,
     }
 
 
@@ -110,4 +112,9 @@ def reconcile_totals(items: list[float], stated_totals: dict[str, float],
 
 
 if __name__ == "__main__":
-    print(json.dumps(release_state(), indent=2))
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--candidate", required=True, help="Commit ID or package SHA-256 under review")
+    args = parser.parse_args()
+    print(json.dumps(release_state(candidate=args.candidate), indent=2))

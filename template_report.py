@@ -347,7 +347,7 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
     else:
         bedach_type = "high-level" if pdf.case == "bedach-high" else "submersible"
         title = f"Design of {bedach_type} skew bridge across BEDACH River"
-        subtitle = "Design, abutment details and estimate | CODE-JUNCTION workbook"
+        subtitle = "Design, abutment details and estimate | archived BEDACH workbook"
     header(pdf, subtitle, title)
     is_bedach = pdf.case.startswith("bedach-")
     if is_bedach:

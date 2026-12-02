@@ -23,7 +23,12 @@ def build_package(verified=OUTPUT / "verified", destination=OUTPUT / "RAJ-DESIGN
     if any(not any(wheel.name.lower().startswith(prefix) for wheel in wheels) for prefix in needed):
         raise SystemExit("Download the pinned Windows Python 3.12 wheels into wheelhouse first.")
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode("utf-8").split("\0")
-    tracked = {ROOT / name for name in files if name and (ROOT / name).is_file()}
+    tracked = {ROOT / name for name in files
+               if name and not name.startswith("CODE-JUNCTION/")
+               and name != "reviews.json" and (ROOT / name).is_file()}
+    source_hashes = [line.split(maxsplit=1) for line in
+                     (ROOT / "SOURCE-SHA256.txt").read_text(encoding="utf-8").splitlines()]
+    sources = {ROOT / relative for _, relative in source_hashes}
     documentation = {ROOT / "CASEBOOK.md", ROOT / "DESIGN-OPTIONS.md", ROOT / "PROJECT OBJECTIVE.MD"}
     sample_folders = [OUTPUT / "som-hfl-options-reviewed", OUTPUT / "bedach-issue"]
     samples = {file for folder in sample_folders for file in folder.rglob("*")
@@ -33,11 +38,6 @@ def build_package(verified=OUTPUT / "verified", destination=OUTPUT / "RAJ-DESIGN
     sample_inputs = set((ROOT / "samples").rglob("*.json")) | set(
         (ROOT / "samples" / "som-hfl-options").glob("*.txt"))
     inventory = {file for file in (OUTPUT / "source-inventory").glob("*") if file.is_file()}
-    code_junction = {
-        file for file in (ROOT / "CODE-JUNCTION").iterdir()
-        if file.is_file() and file.suffix.lower() in {".xls", ".xlsx", ".pdf", ".txt"}
-        and not file.name.startswith("~$")
-    }
     source_checks = {
         file for folder in (
             OUTPUT / "verified" / "code-junction",
@@ -51,7 +51,7 @@ def build_package(verified=OUTPUT / "verified", destination=OUTPUT / "RAJ-DESIGN
     candidate = path.with_suffix(".zip.tmp")
     with ZipFile(candidate, "w", compression=ZIP_DEFLATED, compresslevel=1) as archive:
         for file in sorted(tracked | documentation | sample_inputs | samples | wheels | inventory
-                           | code_junction | source_checks):
+                           | sources | source_checks):
             archive.write(file, Path("RAJ-DESIGN") / file.relative_to(ROOT))
         for file in sorted(verified_samples):
             archive.write(file, Path("RAJ-DESIGN/output/verified") / file.relative_to(verified))
@@ -62,8 +62,7 @@ def build_package(verified=OUTPUT / "verified", destination=OUTPUT / "RAJ-DESIGN
             raise ValueError("Review archive integrity check failed.")
         names = archive.namelist()
         assert not any(Path(name).name.startswith("~$") for name in names)
-        for line in (ROOT / "SOURCE-SHA256.txt").read_text(encoding="utf-8").splitlines():
-            expected, relative = line.split(maxsplit=1)
+        for expected, relative in source_hashes:
             member = (Path("RAJ-DESIGN") / relative).as_posix()
             assert member in names, relative
             assert hashlib.sha256(archive.read(member)).hexdigest() == expected, relative

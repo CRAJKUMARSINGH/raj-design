@@ -17,7 +17,7 @@ from openpyxl.utils.cell import coordinate_to_tuple
 from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT / "CODE-JUNCTION"
+SOURCE = ROOT / "sources" / "legacy"
 SOM = next((ROOT / "sources").glob("Stability Analysis SUBMERSIBLE*.xlsx"))
 PAIRS = (
     "AQUEDUCT ACROSS SOM RIVER 181205",

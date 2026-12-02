@@ -211,4 +211,4 @@ def inventory_sources(sources, output, *, additional=()):
 if __name__ == "__main__":
     from pathlib import Path
     inventory_sources(Path("sources"), Path("output/source-inventory"),
-                      additional=Path("CODE-JUNCTION").glob("*.xlsx"))
+                      additional=Path("sources/legacy").glob("*.xlsx"))

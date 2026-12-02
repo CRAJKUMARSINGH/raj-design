@@ -34,12 +34,12 @@ SOM = next(SOURCES.glob("Stability Analysis SUBMERSIBLE*.xlsx"))
 SIRVAL = next(SOURCES.glob("plus Stability*.xlsx"))
 ESTIMATE = next(SOURCES.glob("plus Detailed*.xlsx"))
 BEDACH_SOURCES = {
-    "bedach-high": ROOT / "CODE-JUNCTION" / "plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx",
-    "bedach-submersible": ROOT / "CODE-JUNCTION" / "plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx",
+    "bedach-high": ROOT / "sources" / "legacy" / "plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx",
+    "bedach-submersible": ROOT / "sources" / "legacy" / "plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx",
 }
-SOM_TROUGH = ROOT / "CODE-JUNCTION" / "AQUEDUCT ACROSS SOM RIVER 181205.xlsx"
-SOM_FOOTING = ROOT / "CODE-JUNCTION" / "design of Pier Footing SOM 060905.xlsx"
-AYAD_FOOTING_COMPARISON = ROOT / "CODE-JUNCTION" / "Ayad footing Excel comparison.xlsx"
+SOM_TROUGH = ROOT / "sources" / "legacy" / "AQUEDUCT ACROSS SOM RIVER 181205.xlsx"
+SOM_FOOTING = ROOT / "sources" / "legacy" / "design of Pier Footing SOM 060905.xlsx"
+AYAD_FOOTING_COMPARISON = ROOT / "sources" / "legacy" / "Ayad footing Excel comparison.xlsx"
 
 
 def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconstructed=(),

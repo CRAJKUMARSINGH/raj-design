@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.generic import RectangleObject
 
 
-ARCHIVE = Path(__file__).resolve().parent / "CODE-JUNCTION"
+ARCHIVE = Path(__file__).resolve().parent / "sources" / "legacy"
 
 
 @dataclass(frozen=True)

@@ -14,8 +14,8 @@ class TestPrintParityMissingFiles(unittest.TestCase):
 
     def test_missing_pdf(self):
         from print_parity import print_parity_check
-        # source exists (use a real xlsx from CODE-JUNCTION), pdf does not
-        src = Path(__file__).parent / "CODE-JUNCTION" / "design of Pier Footing SOM 060905.xlsx"
+        # source exists (use a real xlsx from sources/legacy), pdf does not
+        src = Path(__file__).parent / "sources" / "legacy" / "design of Pier Footing SOM 060905.xlsx"
         result = print_parity_check(src, "nonexistent.pdf")
         self.assertEqual(result["status"], "unavailable")
 

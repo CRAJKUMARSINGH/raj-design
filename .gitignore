@@ -9,3 +9,6 @@ __pycache__/
 /history/
 /handoff/
 /wheelhouse/
+/CODE-JUNCTION/*
+!/CODE-JUNCTION/README.md
+/reviews.json

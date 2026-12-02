@@ -19,8 +19,9 @@ class SignoffTests(unittest.TestCase):
         self.assertNotIn("CONF-05", state["open"])
 
     def test_missing_registration_is_refused(self):
-        with self.assertRaises(ReviewError):
-            reviewed_register({"CONF-05": {**SIGNED, "registration": ""}})
+        for value in ("", None, 1):
+            with self.subTest(value=value), self.assertRaises(ReviewError):
+                reviewed_register({"CONF-05": {**SIGNED, "registration": value}})
 
     def test_rejected_stays_open(self):
         reg = reviewed_register({"CONF-04": {**SIGNED, "disposition": "rejected"}})
@@ -39,10 +40,14 @@ class SignoffTests(unittest.TestCase):
         self.assertIn("CONF-05", state["stale_reviews"])
         self.assertIn("CONF-05", state["open"])
 
-    def test_all_eight_signed_is_ready(self):
+    def test_all_eight_signed_closes_conflicts_for_that_candidate(self):
         from conflicts import KNOWN_CONFLICTS
-        state = release_state({c["id"]: SIGNED for c in KNOWN_CONFLICTS}, candidate="rc1")
-        self.assertTrue(state["construction_ready"])
+        reviews = {c["id"]: SIGNED for c in KNOWN_CONFLICTS}
+        state = release_state(reviews, candidate="rc1")
+        self.assertTrue(state["all_conflicts_closed"])
+        self.assertFalse(state["construction_ready"])
+        self.assertFalse(release_state(reviews, candidate="rc2")["all_conflicts_closed"])
+        self.assertFalse(release_state(reviews)["all_conflicts_closed"])
 
     def test_source_register_untouched(self):
         from conflicts import KNOWN_CONFLICTS

@@ -325,8 +325,8 @@ def review_ayad_footing(archive):
 
 
 def compare_ayad_conversion():
-    legacy_path = ROOT / "CODE-JUNCTION" / "design of Pier Footing ayad bridge.xls"
-    modern_path = ROOT / "CODE-JUNCTION" / "Ayad footing Excel comparison.xlsx"
+    legacy_path = ROOT / "sources" / "legacy" / "design of Pier Footing ayad bridge.xls"
+    modern_path = ROOT / "sources" / "legacy" / "Ayad footing Excel comparison.xlsx"
     legacy = xlrd.open_workbook(legacy_path)
     modern_values = load_workbook(modern_path, data_only=True)
     modern_formulas = load_workbook(modern_path, data_only=False)
@@ -457,7 +457,7 @@ def local_archive_matches(archive, paths):
         by_name.setdefault(path.name.casefold(), []).append(path)
         by_size.setdefault(path.stat().st_size, []).append(path)
     results = []
-    for folder in (ROOT / "CODE-JUNCTION", ROOT / "sources"):
+    for folder in (ROOT / "sources" / "legacy", ROOT / "sources"):
         for local in sorted(folder.iterdir()):
             if not local.is_file() or local.name.startswith("~$"):
                 continue

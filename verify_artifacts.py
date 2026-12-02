@@ -29,7 +29,7 @@ def verify_source_hashes():
         path.relative_to(ROOT).as_posix()
         for folder, suffixes in (
             (ROOT / "sources", {".doc", ".pdf", ".xls", ".xlsx"}),
-            (ROOT / "CODE-JUNCTION", {".pdf", ".txt", ".xls", ".xlsx"}),
+            (ROOT / "sources" / "legacy", {".pdf", ".txt", ".xls", ".xlsx"}),
         )
         for path in folder.iterdir()
         if path.is_file() and path.suffix.lower() in suffixes and not path.name.startswith("~$")
@@ -100,7 +100,7 @@ def verify_code_junction_sources():
     assert not linked["accepted_for_som_repairs"]
     assert len(report["legacy_files"]) == 7
     for source in report["legacy_files"]:
-        path = ROOT / "CODE-JUNCTION" / source["name"]
+        path = ROOT / "sources" / "legacy" / source["name"]
         assert path.read_bytes()[:8] == bytes.fromhex("d0cf11e0a1b11ae1")
     assert {item["name"] for item in report["legacy_files"] if item["has_vba"]} == {
         "AQUEDUCT ACROSS SOM RIVER 181205.xls", "PIER HFL.xls"
@@ -193,18 +193,23 @@ def verify_bridge_archive_sources():
     assert not math.isclose(values["D296"], 258.56357441323684)
     assert high_level["precedent_values"]["row_278_context"]["E278"] == "kN/m2"
     assert high_level["precedent_values"]["row_281_context"]["E281"] == "kN/m2"
-    matches = {item["local_file"]: item for item in report["local_archive_matches"]}
+    matches = {}
+    for item in report["local_archive_matches"]:
+        local_file = item["local_file"]
+        if local_file.startswith("CODE-JUNCTION/"):
+            local_file = "sources/legacy/" + local_file.removeprefix("CODE-JUNCTION/")
+        matches[local_file] = item
     for local in (
-        "CODE-JUNCTION/AQUEDUCT ACROSS SOM RIVER 181205.xls",
-        "CODE-JUNCTION/BAR SCHEDULE SOM AQUEDUCT.xls",
-        "CODE-JUNCTION/design of Pier Footing ayad bridge.xls",
-        "CODE-JUNCTION/design of Pier Footing JAKHAM 060905.xls",
-        "CODE-JUNCTION/design of Pier Footing SOM 060905.xls",
-        "CODE-JUNCTION/Estimate Som Aqueduct 181205.xls",
-        "CODE-JUNCTION/PIER HFL.xls",
-        "CODE-JUNCTION/plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx",
-        "CODE-JUNCTION/plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx",
-        *(f"CODE-JUNCTION/{drawing.filename}" for drawing in SOM_DRAWINGS),
+        "sources/legacy/AQUEDUCT ACROSS SOM RIVER 181205.xls",
+        "sources/legacy/BAR SCHEDULE SOM AQUEDUCT.xls",
+        "sources/legacy/design of Pier Footing ayad bridge.xls",
+        "sources/legacy/design of Pier Footing JAKHAM 060905.xls",
+        "sources/legacy/design of Pier Footing SOM 060905.xls",
+        "sources/legacy/Estimate Som Aqueduct 181205.xls",
+        "sources/legacy/PIER HFL.xls",
+        "sources/legacy/plus Stability Analysis HIGH LEVEL BRIDGE - BEDACH.xlsx",
+        "sources/legacy/plus Stability Analysis SUBMERSIBLE BRIDGE - BEDACH.xlsx",
+        *(f"sources/legacy/{drawing.filename}" for drawing in SOM_DRAWINGS),
     ):
         assert matches[local]["exact_archive_match"], local
     effects = report["som_footing_width_effect"]
