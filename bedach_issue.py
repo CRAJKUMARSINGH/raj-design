@@ -141,6 +141,7 @@ def compare_bbs(working, dispatch):
 
 
 def collect(archive, bundle):
+    archive = archive.resolve()
     evidence = bundle / "evidence"
     evidence.mkdir(parents=True)
     documents, accepted = [], {}
