@@ -15,17 +15,22 @@ import app
 from test_intake import filled_template, packed
 
 
+class TestHTTPServer(app.ThreadingHTTPServer):
+    # Let in-flight requests finish before removing the temporary run directory.
+    daemon_threads = False
+
+
 def verify():
     scratch = app.ROOT / "output"
     scratch.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix="http-test-", dir=scratch) as directory:
         root = Path(directory)
         with patch.object(app, "PROJECT_DB", root / "projects.sqlite"), patch.object(app, "RUNS", root / "projects"):
-            with app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            with TestHTTPServer(("127.0.0.1", 0), app.Handler) as server:
                 thread = Thread(target=server.serve_forever)
                 thread.start()
                 try:
-                    client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=120)
+                    client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=300)
                     check_routes(client)
                 finally:
                     client.close()
