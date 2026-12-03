@@ -6,6 +6,14 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Synthetic bridge matrix · 3 December 2026
+
+The initial 453-case bridge matrix found 15 advanced-case failures. Reversing a pier moment understated peak pressure by 6.716–37.029 kPa. The corrected screen evaluates both stress signs and withholds the SBC verdict under uplift. The abutment PDF now distinguishes a declined estimate from missing estimate inputs.
+
+At `2c861c2`, all 453 synthetic execution cases passed on Windows with Python 3.13.17 (151 per level, 342.7 seconds total, 0.744 seconds per case). All 453 design requests remain **Partial**. The suite generated 288 priced trial estimates and 105 unpriced takeoffs with missing rates. Fifteen requested estimates lacked measurements and 45 were declined. All 220 unit tests, the separate Windows loopback smoke check and all 31 source hash checks passed. Representative PDFs were rendered and inspected. The run used direct Python module calls and does not certify browser styling, Excel fidelity, a network-disabled installation, or the batch launcher.
+
+The local run is `outputs/2026-12-03_163954_IST_synthetic-bridge-suite/`. Its `output/` contains the per-engineer CSV, detailed report, aggregate summary, baseline pressure discrepancies and prioritised rectification register. Permanent run-folder policy is documented in README.md. Open items include a verified whole-bridge load path and skew effects, survey/discharge reconciliation, contact redistribution and settlement, detailed drawings and BBS linkage, and the complete workbook-derived report. V1.0 and construction approval remain open.
+
 The offline abutment query now records each request and returns a dated A4 landscape review PDF with technical findings and a measured estimate where available. All 453 synthetic endpoint tests passed. Of these, 75 produced a footing trial and priced estimate and 378 recorded missing inputs or due checks. The result is a preliminary footing and estimate workflow. Full structural design and acceptance remain open.
 
 ### Clean GitHub release verification · 2 December 2026
