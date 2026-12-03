@@ -365,11 +365,13 @@ def run_case(case, folder, work, template, environment):
                 kg = Decimal("1.58") * bar["count"] * bar["cut_length_mm"] / 1000
             expect(Decimal(estimate["Volume (m³)"]) == metres and Decimal(estimate["Bar mass (kg)"]) == kg,
                    "Measured quantities differ from independent calculation")
-            expect((estimate["Total"] is not None) == bool(expected_rates), "Incorrect pricing gate")
-            if expected_rates:
-                expected_cost = sum((quantity * expected_rates[code]).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
-                                    for code, quantity in (("C", metres), ("S", kg)) if quantity)
-                expect(Decimal(estimate["Total"]) == expected_cost, "Incorrect priced estimate total")
+            quantities = {"C": metres} if derived else {"C": metres, "S": kg}
+            costs = [(quantity * expected_rates[code]).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+                     for code, quantity in quantities.items() if code in expected_rates]
+            expected_subtotal = str(sum(costs)) if costs else None
+            expect(estimate["Priced subtotal"] == expected_subtotal, "Incorrect priced subtotal")
+            expect(estimate["Total"] == (expected_subtotal if len(costs) == len(quantities) else None),
+                   "Incorrect complete-estimate total or pricing gate")
             expect(all((output / name).is_file() for name in ("boq.csv", "bar-schedule.csv")), "Missing BOQ/BBS")
         else:
             expect(estimate is None, "Unexpected estimate")
