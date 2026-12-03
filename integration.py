@@ -137,10 +137,11 @@ def audit(out, project):
                 except ValueError as error:
                     metadata["shear_width_review"] = {"status": "comparison_unavailable", "reason": str(error)}
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
+            metadata["archive_drawings_withheld"] = bool(project.overrides)
             metadata["archive_drawings"] = [
                 {"section": drawing.section, "filename": drawing.filename, "notes": drawing.notes,
                  "compiled_reference_page": drawing.reference_page}
-                for drawing in available_drawings()
+                for drawing in (() if project.overrides else available_drawings())
             ]
             metadata["sheet_composition"] = compose_for_case("som", include_estimate=False)
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",

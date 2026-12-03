@@ -1,7 +1,7 @@
 """Metre-coordinate schematic drawings for the preliminary geometry model."""
 
 from html import escape
-from math import radians, tan
+from math import isfinite, radians, tan
 from pathlib import Path
 
 import ezdxf
@@ -31,23 +31,27 @@ def elevation(project):
     return lines
 
 
-def write_dxf(path, lines, annotation, waterline=False):
+def write_dxf(path, lines, annotation, waterline=False, *, afflux=False):
     document = ezdxf.new("R2013")
     document.units = units.M
     document.layers.new("BRIDGE_AXIS", dxfattribs={"color": 4})
     document.linetypes.new("DASHED", dxfattribs={"description": "HFL", "pattern": [1.0, .65, -.35]})
     document.layers.new("HFL", dxfattribs={"color": 5, "linetype": "DASHED"})
+    if afflux:
+        document.layers.new("FLOOD_WITH_AFFLUX", dxfattribs={"color": 1, "linetype": "DASHED"})
     document.layers.new("ANNOTATION", dxfattribs={"color": 7})
     model = document.modelspace()
     for i, (x, y, u, v) in enumerate(lines):
-        layer = "HFL" if waterline and i == len(lines) - 1 else "BRIDGE_AXIS"
+        layer = "HFL" if waterline and i == len(lines) - 1 - int(afflux) else "BRIDGE_AXIS"
+        if afflux and i == len(lines) - 1:
+            layer = "FLOOD_WITH_AFFLUX"
         model.add_line((x, y), (u, v), dxfattribs={"layer": layer})
     model.add_text(annotation, dxfattribs={"layer": "ANNOTATION", "height": .3,
                                            "insert": (0, max(max(y, v) for _, y, _, v in lines) + .8)})
     document.saveas(path)
 
 
-def write_svg(path, lines, annotation, waterline=False):
+def write_svg(path, lines, annotation, waterline=False, *, afflux=False):
     left = min(min(x, u) for x, _, u, _ in lines)
     right = max(max(x, u) for x, _, u, _ in lines)
     top = max(max(y, v) for _, y, _, v in lines)
@@ -62,7 +66,9 @@ def write_svg(path, lines, annotation, waterline=False):
     ]
     for i, (x, y, u, v) in enumerate(lines):
         style = ('stroke="#357db2" stroke-dasharray="7 4"'
-                 if waterline and i == len(lines) - 1 else 'stroke="#166779"')
+                 if waterline and i == len(lines) - 1 - int(afflux) else 'stroke="#166779"')
+        if afflux and i == len(lines) - 1:
+            style = 'stroke="#a33b26" stroke-dasharray="3 3"'
         markup.append(
             f'<line x1="{50 + (x-left)*scale}" y1="{56 + (top-y)*scale}" '
             f'x2="{50 + (u-left)*scale}" y2="{56 + (top-v)*scale}" {style} stroke-width="1.5"/>'
@@ -71,20 +77,30 @@ def write_svg(path, lines, annotation, waterline=False):
     path.write_text("".join(markup), encoding="utf-8")
 
 
-def export(inputs, out, *, basis=""):
+def arrangement_elevation(project, flood_with_afflux_m=None):
+    lines = elevation(project)
+    if flood_with_afflux_m is not None:
+        lines.append((0, flood_with_afflux_m, project.n * project.span, flood_with_afflux_m))
+    return lines
+
+
+def export(inputs, out, *, basis="", flood_with_afflux_m=None):
     project = GeometryProject(**inputs)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     descriptions = [
         ("plan", plan(project), f"{project.span:g} m c/c, {project.width:g} m wide, skew {project.skew:g}°"),
-        ("elevation", elevation(project),
+        ("elevation", arrangement_elevation(project, flood_with_afflux_m),
          f"Deck RL {project.deck:g} m, HFL {project.hfl:g} m, span c/c {project.span:g} m"),
     ]
     for name, lines, dimensions in descriptions:
         heading = f"{basis} {name}" if basis else name.capitalize()
+        has_afflux = name == "elevation" and flood_with_afflux_m is not None
+        if has_afflux:
+            dimensions += f", flood with afflux RL {flood_with_afflux_m:.3f} m"
         title = f"{heading} | {dimensions} | NOT FOR CONSTRUCTION"
-        write_svg(out / f"{name}.svg", lines, title, name == "elevation")
-        write_dxf(out / f"{name}.dxf", lines, title, name == "elevation")
+        write_svg(out / f"{name}.svg", lines, title, name == "elevation", afflux=has_afflux)
+        write_dxf(out / f"{name}.dxf", lines, title, name == "elevation", afflux=has_afflux)
     return project.results()
 
 
@@ -117,11 +133,16 @@ def export_legacy_geometry(book, case, out):
     sources["pier"] = f"{sheet.title}!E6 minus E5"
     values["skew"] = 0
     sources["skew"] = f"{case.upper()} preamble, Decking Arrangement (right-angle crossing)"
+    flood = book["afflux calculation"]["F79"].value if case == "som" else None
+    flood = flood if type(flood) in (int, float) and isfinite(flood) else None
+    if flood is not None:
+        sources["flood_with_afflux_m"] = "afflux calculation!F79"
     return {
+        "flood_with_afflux_m": flood,
         "inputs": values,
         "sources": sources,
         "scope": "Schematic deck and support axes. Elevation shows structural slab thickness.",
-        "results": export(values, out, basis=f"{case.upper()} workbook"),
+        "results": export(values, out, basis=f"{case.upper()} workbook", flood_with_afflux_m=flood),
     }
 
 

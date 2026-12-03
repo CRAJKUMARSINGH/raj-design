@@ -23,7 +23,7 @@ from reportlab.platypus import Paragraph
 
 from archive_drawings import available_drawings, merge_archive_drawings
 from bedach import ESTIMATE_SHEETS, numeric
-from drawings import elevation, plan
+from drawings import arrangement_elevation, plan
 from project import CASE_LABELS, GeometryProject
 from reinforcement import SHEAR_CELLS, review_legacy_shear
 from worksheet_assets import EMU_PER_POINT, archived_sheet_images, load_assets, paint_chart, paint_shape
@@ -659,22 +659,28 @@ def print_arrangement(pdf, geometry):
                    f"{project.width:g} m wide | {length:.2f} m between end support axes")
     pdf.drawString(MARGIN, TOP - 53, "Plan")
     pdf.drawString(MARGIN, TOP - 206, "Elevation")
-    high = max(project.deck, project.hfl)
-    low = min(project.deck - project.thickness, project.hfl)
+    flood = geometry.get("flood_with_afflux_m")
+    profile = arrangement_elevation(project, flood)
+    high = max(line[1] for line in profile)
+    low = min(line[1] for line in profile)
+    waterline_count = 2 if flood is not None else 1
     for lines, base, datum, drawing_scale, waterline in (
         (plan(project), TOP - 150, 0, scale, False),
-        (elevation(project), TOP - 245, high, min(scale, 72 / (high - low)), True),
+        (profile, TOP - 245, high, min(scale, 72 / (high - low)), True),
     ):
         for index, (x1, y1, x2, y2) in enumerate(lines):
-            is_waterline = waterline and index == len(lines) - 1
-            pdf.setStrokeColor(TEAL if is_waterline else INK)
-            pdf.setDash([5, 3] if is_waterline else [])
+            is_waterline = waterline and index >= len(lines) - waterline_count
+            is_afflux = is_waterline and flood is not None and index == len(lines) - 1
+            pdf.setStrokeColor(colors.HexColor("#a33b26") if is_afflux else TEAL if is_waterline else INK)
+            pdf.setDash([2, 3] if is_afflux else [5, 3] if is_waterline else [])
             pdf.line(left + x1 * drawing_scale, base + (y1 - datum) * drawing_scale,
                      left + x2 * drawing_scale, base + (y2 - datum) * drawing_scale)
     pdf.setDash([])
     pdf.drawString(MARGIN, TOP - 334,
                    f"Deck RL {project.deck:.3f} m | HFL {project.hfl:.3f} m | "
                    f"Structural slab thickness {project.thickness:g} m")
+    if flood is not None:
+        pdf.drawString(MARGIN, TOP - 350, f"Flood with afflux RL {flood:.3f} m (short dash); HFL (long dash).")
     notes = ["Support axes and slab envelope are schematic. The signed arrangement and structural details are unavailable.",
              "Metre-coordinate DXF and SVG files accompany the report. Source cells are listed in audit.json."]
     if "design_notes_span_cc_m" in geometry:
@@ -811,7 +817,8 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
     book = load_workbook(source, data_only=True, rich_text=True)
     withheld_checks = withheld_check_keys(withheld_checks)
     evidence = (review or {}).get("reconstruction_evidence", ())
-    archive = available_drawings() if case == "som" else ()
+    active_variant = bool((review or {}).get("archive_drawings_withheld"))
+    archive = available_drawings() if case == "som" and not active_variant else ()
     report_buffer = BytesIO() if archive else None
     pdf = ReviewCanvas(report_buffer if archive else output, case)
     pdf.setTitle(f"{CASE_LABELS[case]} bridge | Workbook-derived legacy review")
@@ -837,6 +844,11 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
     print_reconstruction_evidence(pdf, evidence)
     if not is_bedach:
         (print_preamble if case == "som" else print_sirval_preamble)(pdf, book)
+    if active_variant:
+        header(pdf, "Drawing applicability", "Historical drawing plates withheld for this revision")
+        pdf.setFont("Helvetica", 10)
+        pdf.drawString(MARGIN, TOP - 19, "Use the active schematic in section 11. Detailed pier, abutment and slab drawings require project-specific evidence.")
+        pdf.showPage()
     placements = []
     for number, (title, sheets) in enumerate(sections, 1):
         custom_summary = is_bedach and number in (8, 19)
@@ -882,7 +894,7 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
             placements.append((pdf.getPageNumber() - 1, drawing,
                                (MARGIN, BOTTOM, PAGE_W - 2 * MARGIN, TOP - BOTTOM - reserved)))
             pdf.showPage()
-    if case == "som":
+    if case == "som" and not active_variant:
         print_reference_plates(pdf)
     if estimate:
         estimate_book = load_workbook(estimate, data_only=True, rich_text=True)

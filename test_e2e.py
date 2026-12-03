@@ -21,6 +21,29 @@ class TestWorkbookTrialWorkflow(unittest.TestCase):
             SOM, "som", "submersible", spans=12, span=8.8, hfl=100.6, gross_volume=665.28
         )
 
+    def test_som_elevation_uses_current_hydraulic_levels(self):
+        workbook = load_workbook(SOM, data_only=True)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                pier = workbook["STABILITY CHECK FOR PIER"]
+                afflux = workbook["afflux calculation"]
+                for hfl, flood in ((100.6, 100.83), (101.6, 102.52)):
+                    pier["E8"] = hfl
+                    afflux["F79"] = flood
+                    audit = export_legacy_geometry(workbook, "som", folder)
+                    self.assertEqual(audit["sources"]["flood_with_afflux_m"], "afflux calculation!F79")
+                    doc = ezdxf.readfile(folder / "elevation.dxf")
+                    for layer, expected in (("HFL", hfl), ("FLOOD_WITH_AFFLUX", flood)):
+                        lines = doc.modelspace().query(f'LINE[layer=="{layer}"]')
+                        self.assertEqual(len(lines), 1)
+                        self.assertEqual(lines[0].dxf.start.y, expected)
+                        self.assertEqual(lines[0].dxf.end.y, expected)
+                    self.assertIn(f"flood with afflux RL {flood:.3f} m",
+                                  (folder / "elevation.svg").read_text(encoding="utf-8"))
+        finally:
+            workbook.close()
+
     def test_sirval_workbook_trial(self):
         self.check_workflow(
             SIRVAL, "sirval", "high_level", spans=8, span=11.2, hfl=87.75, gross_volume=564.48
