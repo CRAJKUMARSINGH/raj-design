@@ -37,7 +37,18 @@ class TestVerification(unittest.TestCase):
         self.assertEqual(pass_checks.get("Geometry — clear span"), "pass")
         self.assertEqual(pass_checks.get("Deck above HFL"), "review")
         self.assertEqual(pass_checks.get("Footing bearing"), "withheld")
+        self.assertEqual(pass_checks.get("Governing structural checks"), "withheld")
         self.assertFalse(result["all_pass"])
+
+    def test_structural_demands_are_reviewed_not_invented(self):
+        from verification import verify_trial_design
+        p = self._som_project()
+        result = verify_trial_design(p, structural_demands={
+            "cap_shear": {"shear_kN": 120.0, "width": 1600.0, "depth": 1200.0, "ast": 1500.0},
+        })
+        check = next(c for c in result["checks"] if c["name"] == "Governing structural checks")
+        self.assertEqual(check["status"], "review")
+        self.assertEqual(check["detail"]["governing"]["verdict"], "OK")
 
     def test_deck_below_hfl_requires_review(self):
         from project import BridgeProject

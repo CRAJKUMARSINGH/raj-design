@@ -127,9 +127,23 @@ def check_routes(client):
     assert status == 200 and b"SIRVAL high-level" in content and b"BEDACH high-level skew" in content
     assert b'href="/casebook"' in content
     assert b'href="/review-gate"' in content
+    assert b'href="/programme/register"' in content
     assert b'href="#workspace"' in content and b'id="workspace"' in content
     assert b"Conflicts closed" not in content and b"89%" not in content
+    assert b"Reviewer dispositions recorded" in content
     assert b'id="design-check-form"' in content
+    assert b"/assets/hero/som-kherwara-elevation.svg" in content
+    assert "PRELIMINARY" in content.decode("utf-8") and "REVIEW BUILD" in content.decode("utf-8")
+    status, _, content = request("GET", "/assets/hero/som-kherwara-elevation.svg")
+    assert status == 200 and b"<svg" in content and b"8.800" in content
+    status, _, _ = request("GET", "/assets/../index.html")
+    assert status == 404
+    status, _, content = request("GET", "/signoff.json")
+    signoff = json.loads(content)
+    assert status == 200 and signoff["closed"] == 0 and signoff["total"] == 8
+    assert signoff["construction_ready"] is False
+    status, _, content = request("GET", "/programme/register")
+    assert status == 200 and b"All seven release gates are open" in content
     status, _, content = request("GET", "/review-gate")
     assert status == 200 and b"How to process V1.0 acceptance" in content
     status, _, content = request("GET", "/chitorgarh.json")
@@ -137,13 +151,14 @@ def check_routes(client):
     status, _, content = request("GET", "/chitorgarh")
     assert status == 200 and b"1,646.295" in content and b"85,000" in content
     status, _, content = request("GET", "/conflicts")
-    assert status == 200 and b"Recorded choice" in content and b"Independent review" in content
+    assert status == 200 and b"Owner binding" in content and b"Independent review" in content
     status, _, content = request("GET", "/conflicts.json")
     assert status == 200
     conflicts = json.loads(content)
     assert len(conflicts) == 8 and all(
-        item["status"] == "open" and item["decision_status"] == "recorded_for_review" for item in conflicts
+        item["status"] == "open" and item["decision_status"] == "owner_bound" for item in conflicts
     )
+    assert all(item["owner_binding"]["construction"] == "not certified" for item in conflicts)
     check_intake(client, request)
     client.request("POST", "/verify", json.dumps({"alignment": "skew", "skew_deg": 20}),
                    {"Content-Type": "application/json"})
@@ -187,7 +202,23 @@ def check_routes(client):
     assert status == 200
     assert [row["deck_above_hfl_m"] for row in json.loads(content)["results"]] == [1, .6]
 
-    for path in ("/verify", "/propose", "/optimise", "/sensitivity", "/bridge-project"):
+    status, _, content = post_json("/governing", {
+        "cap_shear": {"shear_kN": 120.0, "width": 1600.0, "depth": 1200.0, "ast": 1500.0},
+    })
+    governing = json.loads(content)
+    assert status == 200 and governing["governing"]["verdict"] == "OK"
+    assert "Not certified" in governing["basis"]
+    status, _, content = request("GET", "/composition?bridge_type=submersible&alignment=square&abutment_type=wall")
+    composition = json.loads(content)
+    assert status == 200 and "HYDRAULICS" in {row["name"] for row in composition["selected"]}
+    assert "CAN-ABUTMENT FOOTING DESIGN" not in {row["name"] for row in composition["selected"]}
+    status, _, content = post_json("/composition", {
+        "bridge_type": "submersible", "alignment": "skew",
+        "abutment_type": "cantilever_rc", "include_estimate": True,
+    })
+    composition = json.loads(content)
+    assert status == 200 and "Tech Report" in {row["name"] for row in composition["selected"]}
+    for path in ("/verify", "/propose", "/optimise", "/sensitivity", "/bridge-project", "/governing", "/composition"):
         status, _, _ = post_json(path, [])
         assert status == 400, path
     status, _, _ = post_json("/verify", {"hfl_m": float("nan")})

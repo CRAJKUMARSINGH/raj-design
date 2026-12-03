@@ -12,6 +12,13 @@ RAJ-DESIGN is an offline Windows bridge design review application. It recalculat
 
 The [project objective and scorecard](PROJECT%20OBJECTIVE.MD) record the full scope, all 35 checklist items and the evidence required for release.
 
+## Standing orders
+
+These rules apply to every session on this repository.
+
+1. **Keep the session chat log.** Maintain [`SESSION-LOG.md`](SESSION-LOG.md) as the running session chat log and refresh it at least every 12 minutes while work is in progress. Append or update the latest entry only; never truncate earlier entries. (The log was renamed from `creat.md` to avoid a case-only clash with the design query guide `CREAT.MD` on case-insensitive Windows filesystems.)
+2. **Keep folders always, even if empty.** Never delete or drop a folder for being empty. In particular, `Attached_Assets/` and `CODE-JUNCTION/` are preserved folders; each is held by a `.gitkeep` file so it survives in the repository even when it holds no other content.
+
 ## Install and open on Windows
 
 Use Windows x64 with Python 3.12 for the verified dependency set. Python 3.11 can use the alternate SciPy pin in `requirements.txt`.

@@ -23,6 +23,7 @@ from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
                     bedach_title_array, compare_named_ayad_footing, deck_anchorage_repairs, plan_repairs,
                     som_external_source_repairs)
 from report import build
+from sheet_composition import compose_for_case
 from structural import compare_structural
 from template_report import SECTIONS, render
 from unresolved import write_unresolved
@@ -141,8 +142,10 @@ def audit(out, project):
                  "compiled_reference_page": drawing.reference_page}
                 for drawing in available_drawings()
             ]
+            metadata["sheet_composition"] = compose_for_case("som", include_estimate=False)
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
-                                               review=metadata)
+                                               review=metadata,
+                                               composition=metadata["sheet_composition"])
             metadata["worksheet_page_coverage"] = worksheet_page_coverage(
                 stage / "design-report.pdf", SECTIONS
             )
@@ -172,9 +175,11 @@ def audit(out, project):
             metadata["shear_review"] = workbook_shear_review(calculated)
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
             metadata["drawing_geometry"]["design_notes_span_cc_m"] = 10.8
+            metadata["sheet_composition"] = compose_for_case("sirval", include_estimate=True)
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case="sirval", estimate=stage / "estimate.xlsx", review=metadata,
-                                               withheld_checks=metadata["withheld_checks"])
+                                               withheld_checks=metadata["withheld_checks"],
+                                               composition=metadata["sheet_composition"])
         else:
             source = BEDACH_SOURCES[project.case]
             high_level = project.case == "bedach-high"
@@ -198,9 +203,11 @@ def audit(out, project):
             metadata["abutment_review"] = review_footings(archived)
             metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
             metadata["measurement_review"] = review_measurements(archived, stage / "measurements.csv")
+            metadata["sheet_composition"] = compose_for_case(project.case, include_estimate=True)
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case=project.case, review=metadata,
-                                               withheld_checks=metadata["withheld_checks"])
+                                               withheld_checks=metadata["withheld_checks"],
+                                               composition=metadata["sheet_composition"])
         metadata["project"] = project.to_dict()
         metadata["status"] = "engineering_review_required"
         metadata["limitations"] = (

@@ -26,8 +26,15 @@ from bedach_seed import SEED_CASES, bedach_seed_bytes
 from project import (BINDINGS, CASE_LABELS, INTAKE_TRIAL_FIELDS, BridgeProject,
                      GeometryProject, LegacyProject, geometry_from_intake)
 from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_takeoff
+from review_signoff import release_state
 
 
+PUBLIC_ASSETS = ROOT / "deploy" / "public" / "assets"
+PROGRAMME_PAGES = {
+    "/programme/register": ROOT / "PROGRAMME" / "REGISTER.md",
+    "/programme/integration": ROOT / "PROGRAMME" / "INTEGRATION-NOTES.md",
+    "/review-signoff": ROOT / "REVIEW-SIGNOFF.md",
+}
 RUNS = ROOT / "output" / "projects"
 DESIGN_RUNS = ROOT / "outputs"
 PROJECT_DB = ROOT / "projects.sqlite"
@@ -199,6 +206,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             self.page()
             return
+        if path == "/composition":
+            return self.serve_composition()
+        if path == "/signoff.json":
+            return self.respond(json.dumps(release_state(), indent=2), "application/json")
+        if path in PROGRAMME_PAGES:
+            return self.serve_markdown_page(PROGRAMME_PAGES[path])
+        if path.startswith("/assets/"):
+            return self.serve_public_asset(path.removeprefix("/assets/"))
         if path in ("/casebook", "/casebook.json"):
             return self.casebook(as_json=path.endswith(".json"))
         if path.startswith("/som-options/"):
@@ -312,6 +327,10 @@ confirm load cases and footing geometry before comparing stresses.</p>
             return self.import_intake()
         if self.path == "/verify":
             return self.handle_verify()
+        if self.path == "/governing":
+            return self.handle_governing()
+        if self.path == "/composition":
+            return self.handle_composition()
         if self.path == "/propose":
             return self.handle_propose()
         if self.path == "/optimise":
@@ -417,25 +436,61 @@ confirm load cases and footing geometry before comparing stresses.</p>
         self.send_header("Location", f"/runs/{run_id}")
         self.end_headers()
 
+    def serve_public_asset(self, relative):
+        root = PUBLIC_ASSETS.resolve()
+        target = (root / relative).resolve()
+        if not target.is_file() or not target.is_relative_to(root):
+            return self.send_error(404)
+        payload = target.read_bytes()
+        media = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", media)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def serve_markdown_page(self, path):
+        if not path.is_file() or not path.resolve().is_relative_to(ROOT.resolve()):
+            return self.send_error(404)
+        escaped = escape(path.read_text(encoding="utf-8"))
+        title = escape(path.name)
+        body = (
+            f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title>'
+            '<body style="font-family:monospace;max-width:900px;margin:auto;padding:24px;white-space:pre-wrap">'
+            f'{escaped}'
+            '<p><a href="/">Home</a></p></body></html>'
+        )
+        self.respond(body, "text/html")
+
     def serve_conflicts(self, *, as_json: bool):
         conflicts = conflict_register()
+        signoff = release_state()
         if as_json:
             return self.respond(json.dumps(conflicts, indent=2, ensure_ascii=False), "application/json")
         rows = "".join(
             f"<tr><td>{escape(c['id'])}</td><td>{escape(c['location'])}</td>"
-            f"<td>{escape(c['description'])}</td><td>{escape(c.get('decision', ''))}</td>"
-            f"<td>{escape(c['status'])}</td></tr>"
+            f"<td>{escape(c['description'])}</td>"
+            f"<td>{escape(c.get('owner_binding', {}).get('governs', c.get('decision', '')))}</td>"
+            f"<td>{escape(c['status'])} · PE stamp still required</td></tr>"
             for c in conflicts
         )
         body = (
             '<!doctype html><html lang="en"><meta charset="utf-8"><title>Engineering Conflicts</title>'
             '<body style="font-family:sans-serif;max-width:1050px;margin:auto;padding:24px">'
             '<h1>Engineering Conflicts</h1>'
+            '<p>Owner binding of 1 December 2026 is the computational basis for this software. '
+            'It is not a construction certificate. reviews.json is still empty.</p>'
             '<table border="1" cellpadding="6" cellspacing="0">'
             '<thead><tr><th>ID</th><th>Location</th><th>Description</th>'
-            '<th>Recorded choice</th><th>Independent review</th></tr></thead>'
+            '<th>Owner binding</th><th>Independent review</th></tr></thead>'
             f'<tbody>{rows}</tbody></table>'
-            '<p><a href="/conflicts.json">Download JSON</a> | <a href="/">Home</a></p></body></html>'
+            f'<p>Reviewer dispositions: {signoff["closed"]}/{signoff["total"]} recorded. '
+            f'Construction-ready: {"yes" if signoff["construction_ready"] else "no"}. '
+            'The software never records a PE disposition.</p>'
+            '<p><a href="/conflicts.json">Download JSON</a> · '
+            '<a href="/signoff.json">Sign-off state</a> · '
+            '<a href="/review-signoff">Sign-off procedure</a> · '
+            '<a href="/">Home</a></p></body></html>'
         )
         self.respond(body, "text/html")
 
@@ -543,11 +598,53 @@ certified for construction use.</div>
         from verification import verify_trial_design
         try:
             payload = self._read_json_body()
+            demands = payload.get("structural_demands")
             project = BridgeProject.parse(payload)
             errors = project.validate()
             if errors:
                 raise ValueError(" ".join(errors))
-            result = verify_trial_design(project)
+            result = verify_trial_design(project, structural_demands=demands)
+            response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
+        except (ValueError, TypeError, KeyError, ArithmeticError) as err:
+            return self.send_error(400, explain=str(err))
+        self.respond(response, "application/json")
+
+    def handle_governing(self):
+        from structural_governing import from_demands
+        try:
+            payload = self._read_json_body()
+            result = from_demands(payload)
+            response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
+        except (ValueError, TypeError, KeyError, ArithmeticError) as err:
+            return self.send_error(400, explain=str(err))
+        self.respond(response, "application/json")
+
+    def serve_composition(self):
+        from sheet_composition import compose
+        query = parse_qs(urlsplit(self.path).query)
+        estimate = (query.get("include_estimate") or ["false"])[0].lower() in ("1", "true", "yes")
+        try:
+            result = compose(
+                bridge_type=(query.get("bridge_type") or ["submersible"])[0],
+                alignment=(query.get("alignment") or ["square"])[0],
+                abutment_type=(query.get("abutment_type") or ["wall"])[0],
+                include_estimate=estimate,
+            )
+        except (ValueError, TypeError, KeyError) as err:
+            return self.send_error(400, explain=str(err))
+        return self.respond(json.dumps(result, indent=2, ensure_ascii=False), "application/json")
+
+    def handle_composition(self):
+        from sheet_composition import compose
+        try:
+            payload = self._read_json_body()
+            estimate = payload.get("include_estimate", False)
+            result = compose(
+                bridge_type=payload.get("bridge_type", "submersible"),
+                alignment=payload.get("alignment", "square"),
+                abutment_type=payload.get("abutment_type", "wall"),
+                include_estimate=bool(estimate),
+            )
             response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
         except (ValueError, TypeError, KeyError, ArithmeticError) as err:
             return self.send_error(400, explain=str(err))
@@ -765,6 +862,41 @@ certified for construction use.</div>
                         if (SOM_OPTIONS / "index.html").is_file() else "")
         issue_link = (' · <a href="/bedach-issue/index.html">BEDACH drawing issue check</a>'
                       if (BEDACH_ISSUE / "index.html").is_file() else "")
+        signoff = release_state()
+        elevation = PUBLIC_ASSETS / "hero" / "som-kherwara-elevation.svg"
+        pressure = PUBLIC_ASSETS / "drawings" / "bearing-pressure.svg"
+        cap_plate = PUBLIC_ASSETS / "drawings" / "pier-cap.svg"
+        footing_plate = PUBLIC_ASSETS / "drawings" / "abutment-footing-reinf.svg"
+        bbs_plate = PUBLIC_ASSETS / "drawings" / "bar-bending-schedule.html"
+        plates = []
+        if elevation.is_file():
+            plates.append(
+                '<figure><img class="plate linework" src="/assets/hero/som-kherwara-elevation.svg" '
+                'alt="Elevation of the SOM Kherwara submersible bridge: twelve spans at 8.80 metre centres, '
+                '105.6 metres overall, HFL 100.600.">'
+                '<figcaption>SOM River, Kherwara — 12 spans at 8.800 m c/c. Schematic from workbook '
+                'dimensions. PRELIMINARY — REVIEW BUILD. Not for construction.</figcaption></figure>'
+            )
+        if pressure.is_file():
+            plates.append(
+                '<figure><img class="plate linework" src="/assets/drawings/bearing-pressure.svg" '
+                'alt="Abutment footing bearing-pressure diagram, q max 160.06 kN/m², eccentricity 0.380 m.">'
+                '<figcaption>Abutment edge pressure 160.06 kN/m² from STABILITY CHECK ABUTMENT F101, '
+                'with the 3.60 / 3.80 / 4.20 m width conflict marked. PRELIMINARY — REVIEW BUILD.</figcaption></figure>'
+            )
+        extra_drawings = []
+        if cap_plate.is_file():
+            extra_drawings.append('<li><a href="/assets/drawings/pier-cap.svg">Pier cap sheet (SVG)</a></li>')
+        if footing_plate.is_file():
+            extra_drawings.append(
+                '<li><a href="/assets/drawings/abutment-footing-reinf.svg">Abutment footing reinforcement (SVG)</a></li>'
+            )
+        if bbs_plate.is_file():
+            extra_drawings.append(
+                '<li><a href="/assets/drawings/bar-bending-schedule.html">Bar bending schedule table</a></li>'
+            )
+        drawing_list = f'<ul>{"".join(extra_drawings)}</ul>' if extra_drawings else ""
+        plate_html = "".join(plates)
         body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAJ-DESIGN</title>
@@ -790,30 +922,46 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
 .btn{{display:inline-block;border-radius:6px;padding:9px 18px;font:600 14px system-ui;cursor:pointer;border:0;text-decoration:none}}
 .btn-primary{{background:#146579;color:white}} .btn-outline{{background:white;border:1.5px solid #146579;color:#146579}}
 .disclaimer{{background:#fff8e1;border-left:4px solid #f5a623;padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;color:#6b4c00}}
+.plate{{display:block;width:100%;height:auto}}
+.linework{{mix-blend-mode:multiply}}
+figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6px}}
 </style>
 <header>
   <h1>RAJ-DESIGN</h1>
   <p>Offline bridge design review and workbook replay &nbsp;·&nbsp; Rajasthan PWD methodology &nbsp;·&nbsp; v1.0 (review build)</p>
   <div class="sub">
     <div class="kpi"><div class="n">0/7</div><div class="l">Release gates accepted</div></div>
+    <div class="kpi"><div class="n">{signoff["closed"]}/{signoff["total"]}</div><div class="l">Reviewer dispositions recorded</div></div>
+    <div class="kpi"><div class="n">{"yes" if signoff["construction_ready"] else "no"}</div><div class="l">Construction-ready</div></div>
   </div>
 </header>
 <main>
 {result_html}
-<div class="disclaimer">⚠ Engineering review required before construction use. All outputs are for review only. See <a href="/review-gate">Release acceptance</a>.</div>
+<div class="disclaimer">⚠ Engineering review required before construction use. All outputs are for review only. See <a href="/review-gate">Release acceptance</a>. A conflict closes only when a qualified reviewer records a disposition; the software never records one itself.</div>
 <div style="margin:16px 0 0" class="action-row">
   <a class="btn btn-primary" href="#workspace">Open project workspace →</a>
   <a class="btn btn-outline" href="/casebook">Design casebook</a>
   <a class="btn btn-outline" href="/conflicts">Engineering decisions</a>
   <a class="btn btn-outline" href="/review-gate">Release checklist</a>
+  <a class="btn btn-outline" href="/programme/register">Programme register</a>
+  <a class="btn btn-outline" href="/composition">Applicable worksheets</a>
   <a class="btn btn-outline" href="/samples/som/design-report.pdf">SOM sample report</a>
 </div>
+
+<section>
+  <h2>Workbook geometry plates</h2>
+  <p>Exact SVG from archived span arithmetic. Image generation is not used for counts. PRELIMINARY — REVIEW BUILD.</p>
+  {plate_html if plate_html else "<p>Elevation and pressure plates are not in deploy/public/assets yet.</p>"}
+  {drawing_list}
+</section>
 
 <div class="panels" style="margin-top:20px">
 
 <section>
   <h2>Release gates</h2>
-  <p>All seven gates remain open. See the <a href="/review-gate">criteria for acceptance</a>.</p>
+  <p>All seven gates remain open. See the <a href="/review-gate">criteria for acceptance</a>,
+  the <a href="/programme/register">programme register</a> and
+  <a href="/programme/integration">CODE-JUNCTION integration notes</a>.</p>
 </section>
 
 <section>
@@ -976,7 +1124,9 @@ abutmentQuery.addEventListener("submit", async event => {{
 }});
 </script>
 <nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
- &middot; <a href="/review-gate">Release acceptance</a></p></nav>
+ &middot; <a href="/review-gate">Release acceptance</a>
+ &middot; <a href="/programme/register">Programme register</a>
+ &middot; <a href="/review-signoff">Reviewer sign-off</a></p></nav>
 <div style="margin-top:20px">
 <section><h2>User Input sheet</h2>
 <p><a href="/intake-template.xlsx">Download the User Input template</a></p>
@@ -1002,6 +1152,8 @@ The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.
 <form id="design-check-form">
 <div class="grid"><label>Design mode<select name="mode">
 <option value="verify">Trial verification</option>
+<option value="governing">Governing structural checks</option>
+<option value="composition">Applicable worksheet set</option>
 <option value="propose">Dimension proposals</option>
 <option value="sensitivity">Input sensitivity</option>
 <option value="optimise">Span and cost screening</option>
@@ -1040,6 +1192,10 @@ const exampleSite = {{hfl_m: 100.6, bed_level_m: 94, discharge_m3s: 900,
     road_width_m: 8.4, bridge_type: "submersible"}};
 const examples = {{
     verify: {{hfl_m: 100.6, deck_level_m: 101.6, n_spans: 12, span_cc_m: 8.8}},
+    governing: {{cap_shear: {{shear_kN: 120, width: 1600, depth: 1200, ast: 1500}},
+        cap_flexure: {{moment_kNm: 150, width: 1600, depth: 1200, ast: 1500}}}},
+    composition: {{bridge_type: "submersible", alignment: "skew",
+        abutment_type: "cantilever_rc", include_estimate: true}},
     propose: exampleSite,
     sensitivity: {{project: {{deck_level_m: 101.6}}, parameter: "hfl_m", values: [100.6, 101]}},
     optimise: {{site: exampleSite, constraints: {{min_freeboard_m: .2, sbc_kpa: 200,

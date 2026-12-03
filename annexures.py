@@ -34,7 +34,9 @@ def annexure_register() -> list[dict]:
     add(10, "Project geotechnical investigation", "geotechnical", "missing",
         "SOM-specific investigation and approved bearing recommendations unavailable.")
     add(11, "Workbook geometry plan and elevation", "drawing", "reference_only",
-        "Schematic plan and elevation from STABILITY CHECK FOR PIER. E5 is 7.60 m effective and E6 is 8.80 m c/c.")
+        "Schematic plan and elevation from STABILITY CHECK FOR PIER. "
+        "E6 = 8.80 m c/c. E5 is the archived Right effective span — read the cell; "
+        "do not substitute 8.00 m from Q1 prose or 7.60 m from 8.80−1.20 seating.")
     add(13, "Complete pier reinforcement detail", "drawing", "missing",
         "See section 4 for the archived reinforcement calculations.")
     add(14, "Complete bottom anchorage detail", "drawing", "missing",

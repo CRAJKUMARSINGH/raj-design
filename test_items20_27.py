@@ -128,12 +128,27 @@ class TestConflictRegister(unittest.TestCase):
         from conflicts import conflict_register, all_closed, open_conflicts, all_decisions_recorded
         for c in conflict_register():
             self.assertEqual(c["status"], "open")
-            self.assertEqual(c["decision_status"], "recorded_for_review")
+            self.assertEqual(c["decision_status"], "owner_bound")
             self.assertIn("decision", c)
             self.assertIn("decision_date", c)
+            self.assertIn("owner_binding", c)
+            self.assertEqual(c["owner_binding"]["scope"], "computational_basis")
+            self.assertEqual(c["owner_binding"]["construction"], "not certified")
         self.assertFalse(all_closed())
         self.assertTrue(all_decisions_recorded())
         self.assertEqual(len(open_conflicts()), 8)
+
+    def test_owner_bindings_name_the_governing_cell_or_code(self):
+        from conflicts import ADDITIONAL_BINDINGS, owner_binding
+        self.assertIn("11.20", owner_binding("CONF-01")["governs"])
+        self.assertIn("899.93", owner_binding("CONF-02")["governs"])
+        self.assertIn("0.785", owner_binding("CONF-03")["governs"])
+        self.assertIn("12 kN/m²", owner_binding("CONF-04")["governs"])
+        self.assertIn("Computed shear", owner_binding("CONF-05")["governs"])
+        self.assertIn("3.80", owner_binding("CONF-06")["governs"])
+        self.assertIn("1,264.83", owner_binding("CONF-07")["governs"])
+        self.assertIn("IRC:21-1987", owner_binding("CONF-08")["governs"])
+        self.assertEqual({item["id"] for item in ADDITIONAL_BINDINGS}, {"BIND-E5", "BIND-E20"})
 
 
 class TestBridgeProject(unittest.TestCase):

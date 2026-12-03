@@ -13,12 +13,14 @@ def _safe(func, *args, **kwargs):
         return None, str(exc)
 
 
-def verify_trial_design(project) -> dict:
+def verify_trial_design(project, structural_demands=None) -> dict:
     """
     Run all independent checks for the BridgeProject input set.
 
     For each check: {name, status, value, limit, units, notes}.
     Returns {project_name, checks, governing_case, all_pass, timestamp}.
+    Structural demand checks run only when the caller supplies
+    ``structural_demands``; nothing here invents a load.
     Not certified for construction use.
     """
     from design import geometry, governing_ll_reaction
@@ -176,6 +178,42 @@ def verify_trial_design(project) -> dict:
             "name": "Seismic base shear", "status": "withheld",
             "value": None, "limit": None, "units": None,
             "notes": "Weight estimate unavailable.",
+        })
+
+    # 7. Governing structural checks — design path, not archive replay.
+    if structural_demands:
+        from structural_governing import from_demands
+        sg_result, err = _safe(from_demands, structural_demands)
+        if err:
+            checks.append({
+                "name": "Governing structural checks", "status": "fail",
+                "value": None, "limit": None, "units": None,
+                "notes": err,
+            })
+        else:
+            worst = sg_result["governing"]
+            exceeds = sg_result["report"]["exceeding"]
+            status = "fail" if exceeds else "review"
+            checks.append({
+                "name": "Governing structural checks",
+                "status": status,
+                "value": worst.get("utilisation"),
+                "limit": 1.0,
+                "units": None,
+                "notes": (
+                    f"Governing: {worst.get('governing')}. "
+                    f"Method: {worst.get('method')}. "
+                    f"Exceeding: {', '.join(exceeds) or 'none'}. "
+                    "CONF-05 wording and CONF-08 edition remain open."
+                ),
+                "detail": sg_result,
+            })
+    else:
+        checks.append({
+            "name": "Governing structural checks", "status": "withheld",
+            "value": None, "limit": None, "units": None,
+            "notes": ("Supply cap shear, flexure or footing demands. "
+                      "Archive replay in structural.py is not a demand check."),
         })
 
     # Determine overall result

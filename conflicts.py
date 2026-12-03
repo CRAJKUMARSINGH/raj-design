@@ -167,27 +167,136 @@ KNOWN_CONFLICTS: list[dict] = [
 ]
 
 
+# Owner-authorised computational basis, 1 December 2026.
+# These bind the software and the project team. They do not close
+# construction review and they do not write reviews.json.
+
+OWNER_BINDINGS = {
+    "CONF-01": {
+        "governs": "11.20 m c/c and 10.00 m effective (STABILITY CHECK FOR PIER E6/E5)",
+        "reason": (
+            "The stability worksheet is the computational specification. "
+            "Design notes 10.80 / 9.60 m are a provenance record only. "
+            "Bearing seat implied by E6−E5 is 1.20 m; do not mix note spans into the checks."
+        ),
+    },
+    "CONF-02": {
+        "governs": "899.93 m³/s from HYDRAULICS!C35 (unrounded Manning)",
+        "reason": (
+            "Rounding velocity to 1.84 m/s before Q=VA is display rounding, not a hydraulic method. "
+            "Named functions and published discharge use 899.93 m³/s. "
+            "Afflux C14 = 902.15 m³/s remains as archived worksheet arithmetic for replay only."
+        ),
+    },
+    "CONF-03": {
+        "governs": "Deck Anchorage!E33 as written: 0.785 × d² / 4 (200.96 mm² at 32 mm)",
+        "reason": (
+            "That expression is not gross circular area (πd²/4 ≈ 804 mm²). "
+            "Substituting π/4 into the same expression, or dropping the /4, is a different check. "
+            "The archived coefficient is conservative (FOS 34.59 >> 2). Retain it; do not 'correct' it."
+        ),
+    },
+    "CONF-04": {
+        "governs": "SOM submersible pier net contact = biaxial − 12 kN/m² (D279 = 137.30)",
+        "reason": (
+            "12 kN/m² is exactly 0.5 × 24 kN/m³ × 1.0 m footing thickness: submerged self-weight. "
+            "It applies to the SOM submersible pier only. Do not apply it to high-level SIRVAL/Larathi."
+        ),
+    },
+    "CONF-05": {
+        "governs": "Computed shear verdict; D65 template text is not the conclusion",
+        "reason": (
+            "At 3.80 m, pier τ = 0.056 N/mm² and abutment τ ≈ 0.011 N/mm², both << Tc = 0.23. "
+            "The fixed sentence at D65 is reversed. shear_verdict() and the report govern."
+        ),
+    },
+    "CONF-06": {
+        "governs": "SOM pier footing width 3.80 m for design; 3.60 m is replay of a foreign link; 4.20 m is Ayad",
+        "reason": (
+            "G52 and the archived pier drawing are this pier. "
+            "3.60 m is an aqueduct STRESS DIAGRAM link; 4.20 m is another bridge. "
+            "Workbook E56 may still replay 3.60 m until that link is rebound; the design path uses 3.80 m."
+        ),
+    },
+    "CONF-07": {
+        "governs": "General abstract: 1,264.83 lakh (HL) and 1,158.30 lakh (submersible)",
+        "reason": (
+            "Priced abstract lines reconcile within INR 0.01. "
+            "987.60 lakh in the technical-report sentence is a stale draft and must not be republished as the total."
+        ),
+    },
+    "CONF-08": {
+        "governs": "IRC:21-1987, IRC:6-1966, IRC:78-1983 working stress",
+        "reason": (
+            "IRC:112-2020 / IRC:6-2017 is a method change, not a citation swap. "
+            "Contemporary editions run only as a parallel unranked column. "
+            "Seismic Zone II; wind governs in the archived cases."
+        ),
+    },
+}
+
+ADDITIONAL_BINDINGS = (
+    {
+        "id": "BIND-E5",
+        "location": "SOM STABILITY CHECK FOR PIER!E5",
+        "governs": "Archived worksheet E5 (Right effective span). E6 = 8.80 m c/c.",
+        "reason": (
+            "Q1 prose of 8.00 m and the annexure schematic of 7.60 m are not independent "
+            "span surveys. 7.60 m is 8.80 − 1.20 m seating; 8.00 m implies 0.80 m seating. "
+            "Read E5 from the SOM workbook. Do not substitute either prose figure."
+        ),
+    },
+    {
+        "id": "BIND-E20",
+        "location": "SOM STABILITY CHECK FOR PIER!E20 / E19",
+        "governs": "Calculation model uses E20 = 91.97 m RL with E19 = 1.50 m embedment",
+        "reason": (
+            "88.19 m RL is an investigation figure on an unconfirmed datum. "
+            "Overwriting E20 with 88.19 would mix datums. Keep 88.19 as a withheld field record."
+        ),
+    },
+)
+
+
 def conflict_register() -> list[dict]:
-    """Return conflict status alongside the recorded design decisions."""
-    return list(KNOWN_CONFLICTS)
+    """Return the eight conflicts with the owner binding attached. Status stays open."""
+    out = []
+    for conflict in KNOWN_CONFLICTS:
+        item = dict(conflict)
+        bound = OWNER_BINDINGS[item["id"]]
+        item["owner_binding"] = {**bound, "date": "2026-12-01", "scope": "computational_basis",
+                                 "construction": "not certified"}
+        item["decision_status"] = "owner_bound"
+        item["decision"] = bound["governs"]
+        out.append(item)
+    return out
 
 
 def open_conflicts() -> list[dict]:
-    """Return only conflicts with status 'open'."""
-    return [c for c in KNOWN_CONFLICTS if c["status"] == "open"]
+    """Return conflicts still open for construction review (all eight until PE sign-off)."""
+    return [c for c in conflict_register() if c["status"] == "open"]
 
 
 def all_decisions_recorded() -> bool:
     """Return True when every conflict has a decision date and selected option."""
-    return all("decision" in c and "decision_date" in c for c in KNOWN_CONFLICTS)
+    return all("decision" in c and "decision_date" in c for c in conflict_register())
 
 
 def all_closed() -> bool:
     """Return True when every registered conflict is closed after independent engineering review."""
-    return all(c["status"] == "closed" for c in KNOWN_CONFLICTS)
+    return all(c["status"] == "closed" for c in conflict_register())
 
 
 def decisions_pending_review() -> list[dict]:
-    """Return conflicts that have a recorded decision but are still open (awaiting independent review)."""
-    return [c for c in KNOWN_CONFLICTS
-            if "decision" in c and c["status"] in ("open", "recorded_for_review")]
+    """Owner-bound items still open for PE stamp."""
+    return [c for c in conflict_register() if c["status"] == "open"]
+
+
+def owner_binding(conflict_id: str) -> dict:
+    """Return the binding computational basis for one conflict."""
+    if conflict_id in OWNER_BINDINGS:
+        return OWNER_BINDINGS[conflict_id]
+    extra = {item["id"]: item for item in ADDITIONAL_BINDINGS}
+    if conflict_id in extra:
+        return extra[conflict_id]
+    raise KeyError(conflict_id)

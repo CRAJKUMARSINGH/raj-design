@@ -165,7 +165,22 @@ INR 987.60 lakh figure in the technical report text is a stale draft value.
 | CONF-07 | Estimate vs technical report total | **RECORDED FOR REVIEW** — general abstract totals govern (Q27-A) |
 | CONF-08 | IRC edition applicability | **RECORDED FOR REVIEW** — IRC:21-1987 / IRC:6-1966 / IRC:78-1983 basis (Q18-A) |
 
-**Independent disposition remains open for all eight conflicts.**
+**Owner binding 1 December 2026.** The project owner directed that the following resolutions bind the software and the team. They are the computational basis. They do **not** close construction review, do not write `reviews.json`, and do not certify the design.
+
+| ID | Binds the software to |
+| --- | --- |
+| CONF-01 | SIRVAL **11.20 m c/c** and **10.00 m** effective (E6/E5). Notes 10.80/9.60 are provenance only. |
+| CONF-02 | Published discharge **899.93 m³/s** (HYDRAULICS!C35). Afflux C14 = 902.15 is replay-only rounding. |
+| CONF-03 | **E33 as written:** `0.785 × d² / 4`. Not πd²/4. Do not drop the `/4`. |
+| CONF-04 | SOM submersible pier **net** contact = biaxial **− 12 kN/m²**. Not applied to high-level cases. |
+| CONF-05 | **Computed** shear verdict. D65 template sentence is not the conclusion. |
+| CONF-06 | SOM pier footing **3.80 m** for design. 3.60 m = foreign aqueduct link (replay). 4.20 m = Ayad (rejected). |
+| CONF-07 | Abstract **1,264.83 / 1,158.30** lakh. **987.60** is stale text. |
+| CONF-08 | **IRC:21-1987 / IRC:6-1966 / IRC:78-1983** WSM. IRC:112 is a parallel column, never a silent replacement. |
+| BIND-E5 | SOM **E5 from the worksheet**. 8.00 m (Q1 prose) and 7.60 m (8.80−1.20) are not independent surveys. |
+| BIND-E20 | Calculation uses **E20 = 91.97 m RL**, **E19 = 1.50 m**. **88.19 m** is withheld as an unconfirmed-datum field record. |
+
+Independent PE disposition of `reviews.json` remains open for all eight conflicts. Construction-ready stays false.
 
 ---
 

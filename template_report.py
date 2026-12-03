@@ -337,7 +337,8 @@ def point(marker, xs, ys, scale, offset):
     return xs[col] + dx / EMU_PER_POINT * scale, offset - ys[row] - dy / EMU_PER_POINT * scale
 
 
-def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, archive_sections=()):
+def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, archive_sections=(),
+                composition=None):
     if pdf.case == "som":
         subtitle = "Kherwara - Jawas - Suveri Road | Km 9/000"
         title = "Design of submersible bridge across SOM River"
@@ -414,6 +415,16 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
     pdf.drawString(MARGIN, 96, "Shear comparisons use worksheet limits. Reinforcement and detailing require separate review.")
     if reconstructed:
         pdf.drawString(MARGIN, 79, "Recovered links are listed on the formula reconstruction evidence page; acceptance checks are withheld.")
+    if composition:
+        counts = composition["counts"]
+        axes = (f"bridge {composition['bridge_type']} | alignment {composition['alignment']} | "
+                f"abutment {composition['abutment_type']} | estimate "
+                f"{'included' if composition['include_estimate'] else 'omitted'}")
+        pdf.setFillColor(TEAL)
+        pdf.setFont("Helvetica-Bold", 8)
+        pdf.drawString(MARGIN, 62, f"Applicable sheet composition | {axes}")
+        pdf.drawString(MARGIN, 51, f"Selected {counts['selected']} of {counts['catalogue']} catalogued sheets "
+                       f"({counts['calculation']} calculation). Sheets outside this set are omitted.")
     pdf.showPage()
 
 
@@ -791,7 +802,8 @@ def print_reference_plates(pdf):
         pdf.showPage()
 
 
-def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=()):
+def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=(),
+           composition=None):
     book = load_workbook(source, data_only=True, rich_text=True)
     withheld_checks = withheld_check_keys(withheld_checks)
     evidence = (review or {}).get("reconstruction_evidence", ())
@@ -802,16 +814,22 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
     with ZipFile(source) as package:
         assets = load_assets(package)
     is_bedach = case.startswith("bedach-")
+    if composition is None:
+        from sheet_composition import compose_for_case
+        composition = compose_for_case(case, include_estimate=bool(estimate) or is_bedach)
+    # A sheet prints only when the applicable composition selects it. The
+    # archived tabs remain the sole source; composition decides the subset.
+    selected = {row["name"] for row in composition["selected"]}
     labels = (*SECTIONS, ("Technical report and estimate", ())) if is_bedach else SECTIONS
     sections = [
         (title, tuple(name for name in (BEDACH_SECTION_SHEETS.get(number, sheets) if is_bedach else sheets)
-                      if name in book))
+                      if name in book and name in selected))
         for number, (title, sheets) in enumerate(labels, 1)
     ]
     arrangement = (review or {}).get("drawing_geometry")
     archive_sections = {drawing.section for drawing in archive}
     print_index(pdf, sections, book, bool(arrangement), reconstructed=bool(evidence),
-                archive_sections=archive_sections)
+                archive_sections=archive_sections, composition=composition)
     print_reconstruction_evidence(pdf, evidence)
     if not is_bedach:
         (print_preamble if case == "som" else print_sirval_preamble)(pdf, book)

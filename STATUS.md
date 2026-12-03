@@ -33,6 +33,66 @@ All 25 legacy inputs moved to `sources/legacy/` with their original SHA-256 hash
 
 Conflict sign-off now checks the specified candidate and reports conflict closure independently. Construction readiness remains false. The build register remains at **33/39 evidence-backed items (84.6%)** and **0/7 accepted gates (0%)**. See the [gate-by-gate scorecard](PROJECT%20OBJECTIVE.MD#per-gate-progress-done-vs-due).
 
+### Owner-binding of formula conflicts · 1 December 2026
+
+The owner directed that the computational basis bind the team. `conflicts.OWNER_BINDINGS` records that basis. `status` stays **open** (0/8 PE dispositions, `construction_ready` false). `decision_status` is **owner_bound**. Extra bindings: SOM **E5 is the archived cell** (not Q1’s 8.00 m and not 7.60 m seating arithmetic); founding **E20 = 91.97 m RL** governs the model, **88.19 m** is a withheld datum record.
+
+---
+
+
+### Applicable worksheet composition · 30 November 2026
+
+The project objective is a **composed sheet set**, not a newly authored 100-sheet Excel file. `sheet_composition.py` selects archived, interconnected tabs from bridge type (high-level / submersible), alignment (square / skew), abutment type (wall / cantilever Berruch / Viroli returns) and whether an estimate is requested. Formulae stay in the source workbooks; reconstruction donors (TROUGH, STRESS DIAGRAM) are rebound, not copied as extra tabs. The archive union counted in the module is SOM 26 + BEDACH extras + estimate + Intali 57 + intake + donors (~100 tabs). A given project receives the applicable subset (the 46-plus generation target when drawings, extras and estimate are required). `GET`/`POST /composition` expose the plan. No new engineering formula is invented.
+
+### Composition now drives report generation · 1 December 2026
+
+Sheet selection was previously advisory (API only); the report renderer chose sheets by its own `is_bedach` branch. The render pipeline now consumes the composition as the single source of truth.
+
+| Binding | Behaviour |
+| --- | --- |
+| `sheet_composition.compose_for_case(case, include_estimate)` | Maps each audit case to its axes (som → submersible/square/wall; sirval → high_level/square/wall; bedach-* → skew/cantilever_rc) and returns the composition. Unknown case refused. |
+| `template_report.render(..., composition=...)` | Derives the composition from the case when not supplied; a sheet prints only if `compose()` selects it **and** it exists in the workbook. |
+| Index page | Prints the active composition (bridge type, alignment, abutment, estimate) and the selected/total count. |
+| `integration.py` | Computes the composition per case, passes it to `render`, and records it as `sheet_composition` in `audit.json`. |
+
+Proof that composition drives output: the same SIRVAL recalculated workbook rendered as **87 pages** under the full SIRVAL composition and **6 pages** when the composition was restricted to one sheet.
+
+Verification on this machine (Python 3.11 venv, 1 December 2026):
+
+| Run | Result |
+| --- | --- |
+| `test_sheet_composition` | 14 passed (5 new case/invariant tests) |
+| Full `unittest discover` | 215 passed, 1 failed · same pre-existing `test_som_external_sources_resolve_all_direct_links` (donor `.xls` not loadable here) — no new failure |
+| Direct `render` probe | 87 pages (full composition) vs 6 pages (restricted) — selection is enforced |
+
+
+
+### CODE-JUNCTION and parallel-agent work wired into the workspace app · 30 November 2026
+
+The `CODE-JUNCTION` prompts, programme notes, SVG plates and reviewer sign-off module were already in the tree. This pass binds them to the offline Windows app (`app.py` on port 8765) without closing any gate or conflict.
+
+| Binding | Behaviour |
+| --- | --- |
+| Workspace plates | SOM elevation and abutment pressure SVGs from `deploy/public/assets/`, multiply-blend, labelled PRELIMINARY — REVIEW BUILD |
+| `/assets/...` | Read-only serve of those files; parent-path requests return 404 |
+| `/signoff.json` | Live `review_signoff.release_state()`: 0/8 dispositions, `construction_ready` false |
+| `/programme/register`, `/programme/integration`, `/review-signoff` | Programme and procedure markdown |
+| `POST /governing` | `structural_governing.from_demands` — caller supplies shear, moment or axial arguments; no invented load |
+| Trial `/verify` | Adds a withheld “Governing structural checks” row unless `structural_demands` is present |
+| Parallel agent file | `structural_governing.py` kept beside `structural.py` (archive replay). Mixed working-stress / limit-state ranking still requires `allow_mixed` |
+
+Not assimilated as engineering fact: generated PNG mood assets (hero, app mark, OG JPEG) that failed span-count QA in the source notes; those stay prompts. Gates remain 0/7. Conflicts remain 0/8 closed.
+
+Verification on this machine (Python 3.11 venv, 30 November 2026):
+
+| Run | Result |
+| --- | --- |
+| `test_structural_governing`, `TestVerification`, `test_review_signoff`, `deploy.test_publish` | 45 passed |
+| Top-level `test_*.py` + publish | 205 passed, 1 failed · `test_som_external_sources_resolve_all_direct_links` found 0 of 42 TROUGH/footing repairs (donor `.xls` files not loadable here) |
+| `verify_http.py` | New bindings returned 200 (elevation SVG, `/signoff.json` 0/8, programme register, `POST /governing`). The later SOM legacy replay still reported 51 unresolved formulas for the same missing donors. |
+
+Two inherited governing-module tests were corrected to the working-stress `Mr` of 208.84 kNm and IS 456 `Puz` of 24,151.5 kN; the functions were not changed to match the old expected values.
+
 ### CODE-JUNCTION engineering bundle integrated · 30 November 2026
 
 The `raj-design-engineering-patch` bundle in `CODE-JUNCTION` was applied to the repository at `ec708a8`. It adds 36 files and updates 3, and is additive apart from the three web/publish files.
