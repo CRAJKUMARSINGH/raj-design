@@ -95,6 +95,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
             gaps.append(str(error))
 
     estimate = None
+    measured_footing = None
     try:
         if estimate_requested and request.get("takeoff") is None:
             gaps.append("Supply measured estimate items and the applicable rates.")
@@ -103,6 +104,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
             if request.get("footing_measurement") is not None:
                 try:
                     takeoff = expand_footing_volume(takeoff, dimensions, request["footing_measurement"])
+                    measured_footing = takeoff["volumes"][-1]
                 except ValueError as error:
                     gaps.append(f"Footing quantity withheld: {error}")
             estimate = calculate(takeoff)
@@ -121,6 +123,10 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
     footprint = [dimensions.get(key) for key in ("width_m", "length_m")]
     if all(type(value) in (int, float) and isfinite(value) and value > 0 for value in footprint):
         drawings = trial_outline(output, "abutment-footing-plan", project, *footprint, "Trial footing plan")
+        if measured_footing and estimate:
+            drawings.extend(trial_outline(output, "abutment-footing-section", project,
+                                          measured_footing["length_m"], measured_footing["depth_m"],
+                                          "Gross footing section along length"))
     reference = request.get("reference_case")
     answer = {
         "run_id": run.name, "project": project, "abutment_type": abutment,
@@ -128,6 +134,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
                    if estimate_requested else "trial_ready_for_review"),
         "bearing": bearing, "estimate": estimate[0] if estimate else None, "open_items": gaps,
         "drawings": drawings,
+        "footing_measurement_used": measured_footing if estimate else None,
         "foundation_review": {"contact": contact, "settlement": settlement},
         "reference": REFERENCES.get(reference) if isinstance(reference, str) else None,
         "release_status": "engineering_review_required",
@@ -176,6 +183,12 @@ def report(path, request, answer, boq, bridge_sections=None):
         ))
     foundation = answer["foundation_review"]
     contact = foundation["contact"]
+    if "resultant" in contact:
+        offset = contact["resultant"]
+        story.append(paragraph(f"Resultant offsets along width and length: "
+                               f"{offset['eccentricity_along_width_m']:.3f} m, "
+                               f"{offset['eccentricity_along_length_m']:.3f} m. "
+                               f"Full-contact kern ratio: {offset['kern_ratio']:.3f} (limit 1.000)."))
     if contact["status"] == "uniaxial_diagnostic":
         story.append(paragraph(contact["basis"]))
         if contact["q_max_kpa"] is None:
@@ -190,7 +203,7 @@ def report(path, request, answer, boq, bridge_sections=None):
     story.extend(paragraph(item) for item in answer["open_items"])
     story.append(paragraph("Governing load combinations, sliding, overturning, settlement, scour, reinforcement and detailing require verified project checks."))
     if answer["drawings"]:
-        story.append(paragraph("Separate schematic footing plan: " + ", ".join(answer["drawings"])))
+        story.append(paragraph("Separate footing schematics: " + ", ".join(answer["drawings"])))
     if bridge_sections is not None:
         from template_report import SECTIONS
 

@@ -26,6 +26,19 @@ class FoundationTests(unittest.TestCase):
         self.assertIsNone(footing_contact_evidence(100, 2, 3, 0, 100, False)["q_max_kpa"])
         self.assertEqual(footing_contact_evidence(100, 2, 3, 6, 5, True)["status"], "linear_full_contact")
 
+    def test_biaxial_resultant_distinguishes_kern_and_footprint_edges(self):
+        interior = footing_contact_evidence(100, 2, 4, -40, 20, False)
+        self.assertEqual(interior["status"], "withheld")
+        self.assertEqual(interior["resultant"]["eccentricity_along_width_m"], .2)
+        self.assertEqual(interior["resultant"]["eccentricity_along_length_m"], -.4)
+        self.assertAlmostEqual(interior["resultant"]["kern_ratio"], 1.2)
+        self.assertFalse(interior["resultant"]["at_or_beyond_edge"])
+        for y in (-100, 100):
+            edge = footing_contact_evidence(100, 2, 4, 1, y, False)
+            self.assertTrue(edge["resultant"]["at_or_beyond_edge"])
+            self.assertIn("cannot equilibrate", edge["reason"])
+            self.assertNotIn("q_max_kpa", edge)
+
     def test_legacy_strip_widths_and_workbook_results(self):
         book = load_source_workbook(SOM, data_only=True)
         review = review_som_shear_width(book, {"D18": 3.6, "B21": 0}, {"D18": 4.2, "B21": 0})
@@ -79,6 +92,12 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(len(cases), 11)
         self.assertEqual(cases[0]["screen"], "Within active SBC")
         self.assertAlmostEqual(cases[0]["peak_difference_kpa"], 0)
+        self.assertEqual(cases[0]["service_actions"]["compression_kn"],
+                         book["STABILITY CHECK FOR PIER"]["D213"].value)
+        self.assertAlmostEqual(cases[0]["sbc_utilisation"],
+                               cases[0]["model_max_kpa"] / cases[0]["active_sbc_kpa"])
+        self.assertLessEqual(cases[0]["contact_evidence"]["resultant"]["kern_ratio"], 1)
+        self.assertIn("toe moments", cases[-1]["service_actions"]["basis"])
         adjusted = [case["workbook_max_cell"] for case in cases
                     if case["peak_difference_kpa"] > 10]
         self.assertEqual(adjusted, ["D225", "D279"])
@@ -86,7 +105,9 @@ class FoundationTests(unittest.TestCase):
         book["STABILITY CHECK FOR PIER"]["G17"] = 130
         self.assertEqual(review_som_bearing(book)[0]["screen"], "Exceeds active SBC")
         book["STABILITY CHECK FOR PIER"]["H213"] = 10_000
-        self.assertEqual(review_som_bearing(book)[0]["screen"], "Withheld: uplift")
+        uplift = review_som_bearing(book)[0]
+        self.assertEqual(uplift["screen"], "Withheld: uplift")
+        self.assertIsNone(uplift["sbc_utilisation"])
         book["STABILITY CHECK FOR PIER"]["H213"] = "#N/A"
         self.assertEqual(review_som_bearing(book)[0]["screen"], "Unavailable")
 

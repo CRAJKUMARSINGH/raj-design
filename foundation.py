@@ -98,15 +98,24 @@ def bearing_case(sheet, label, addresses, maximum, minimum, *, strip=False):
     if strip:
         force, half_width, resisting, overturning, sbc = values
         values = (force, 2 * half_width, 1, 0, force * half_width - (resisting - overturning), sbc)
+    force, width, length, moment_x, moment_y, sbc = values
     try:
         model = footing(*values)
+        contact = footing_contact_evidence(force, width, length, moment_x, moment_y, model["full_contact"])
     except ValueError:
         return {**result, "screen": "Unavailable"}
     if not model["full_contact"]:
         screen = "Withheld: uplift"
     else:
         screen = "Within active SBC" if model["within_sbc"] else "Exceeds active SBC"
-    return {**result, "model_max_kpa": model["q_max"], "model_min_kpa": model["q_min"],
+    return {**result,
+            "service_actions": {"compression_kn": force, "moment_x_knm": moment_x, "moment_y_knm": moment_y,
+                                "width_m": width, "length_m": length,
+                                "basis": "SOM toe moments transformed to the centre of a unit strip"
+                                if strip else "SOM archived signed moments about footing axes"},
+            "contact_evidence": contact,
+            "sbc_utilisation": model["q_max"] / sbc if model["full_contact"] else None,
+            "model_max_kpa": model["q_max"], "model_min_kpa": model["q_min"],
             "peak_difference_kpa": model["q_max"] - peak if finite_number(peak) is not None else None,
             "screen": screen}
 
@@ -142,14 +151,27 @@ def uniaxial_contact(force_kn, length_m, breadth_m, moment_knm):
 
 def footing_contact_evidence(force, width, length, moment_x, moment_y, full_contact):
     """Classify the available contact model for the submitted service-load case."""
+    # Moment about Y displaces the resultant along the footing width.
+    ex, ey = moment_y / force, moment_x / force
+    width_fraction, length_fraction = abs(ex) / width, abs(ey) / length
+    kern_ratio = 6 * (width_fraction + length_fraction)
+    if not all(isfinite(value) for value in (ex, ey, kern_ratio)):
+        raise ValueError("Footing resultant exceeds the numerical range.")
+    outside = max(width_fraction, length_fraction) >= .5
+    resultant = {"eccentricity_along_width_m": ex, "eccentricity_along_length_m": ey,
+                 "kern_ratio": kern_ratio, "at_or_beyond_edge": outside}
     if full_contact:
-        return {"status": "linear_full_contact", "basis": "SOM biaxial linear pressure screen."}
+        return {"status": "linear_full_contact", "basis": "SOM biaxial linear pressure screen.",
+                "resultant": resultant}
     if moment_x != 0 and moment_y != 0:
-        return {"status": "withheld", "reason": "Biaxial uplift requires a verified two-axis contact model."}
+        return {"status": "withheld", "resultant": resultant,
+                "reason": ("Resultant at or beyond the footprint edge. A finite compression-only contact area "
+                           "cannot equilibrate these actions." if outside else
+                           "Biaxial uplift requires a verified two-axis contact model.")}
     axis = "x" if moment_x != 0 else "y"
     span, breadth, moment = (length, width, moment_x) if axis == "x" else (width, length, moment_y)
     return {
-        "status": "uniaxial_diagnostic", "moment_axis": axis,
+        "status": "uniaxial_diagnostic", "moment_axis": axis, "resultant": resultant,
         "basis": "BEDACH CAN-ABUTMENT FOOTING DESIGN D5:D10, compression-only one-axis model.",
         **uniaxial_contact(force, span, breadth, moment),
     }
