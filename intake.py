@@ -253,8 +253,8 @@ def review_questions(intake):
     return questions
 
 
-def apply_intake_rates(payload, intake):
-    """Use the saved rate snapshot only for explicitly mapped measured lines."""
+def apply_intake_rates(payload, intake, *, diagnostics=None):
+    """Bind explicitly mapped rates; collect unavailable rates if a list is supplied."""
     project = intake["project"]
     if not isinstance(payload, dict) or payload.get("project") != project["name"] or (
             payload.get("currency") != project["currency"]):
@@ -262,23 +262,38 @@ def apply_intake_rates(payload, intake):
     result = dict(payload)
     available = {row["item_code"].casefold(): row for row in intake["effective_rates"]}
     references = {}
+    mapped = False
     for group, unit, field in (("volumes", "m3", "rate_per_m3"), ("bars", "kg", "rate_per_kg")):
         rows = []
-        for original in payload.get(group, []):
+        submitted = payload.get(group, [])
+        if not isinstance(submitted, list):
+            raise ValueError(f"{group} must be a list.")
+        for original in submitted:
+            if not isinstance(original, dict):
+                raise ValueError(f"Each {group} line must be an object.")
             row = dict(original)
             if "rate_item" in row:
+                mapped = True
                 code = text_entry(row.pop("rate_item"), "Rate item")
-                rate = available.get(code.casefold())
-                if not rate or rate["unit"] != unit:
-                    raise ValueError(f"Rate item {code} is unavailable for unit {unit} on the estimate date.")
                 if row.get(field) is not None or row.get("rate_components") is not None:
                     raise ValueError(f"Choose the scheduled rate or a manual rate for {code}.")
-                row[field] = rate["unit_rate"]
-                references[code] = f"{code} ({rate['source']}, effective {rate['effective_date']})"
+                rate = available.get(code.casefold())
+                if rate and rate["unit"] == unit:
+                    row[field] = rate["unit_rate"]
+                    references[code.casefold()] = f"{rate['item_code']} ({rate['source']}, effective {rate['effective_date']})"
+                else:
+                    message = (f"Rate item {code} is unavailable for unit {unit} "
+                               f"on {project.get('estimate_date') or 'an unspecified estimate date'}.")
+                    if diagnostics is None:
+                        raise ValueError(message)
+                    diagnostics.append({"group": group, "line": row.get("item", row.get("mark")),
+                                        "rate_item": code, "required_unit": unit,
+                                        "estimate_date": project.get("estimate_date"), "reason": message})
             rows.append(row)
         result[group] = rows
-    if not references:
+    if not mapped:
         raise ValueError("Supply rate_item on at least one takeoff line to use the intake rates.")
-    source = f"Intake rate schedule as of {project['estimate_date']}. " + ". ".join(references.values())
-    result["rate_basis"] = f"{result['rate_basis']}. {source}" if result.get("rate_basis") else source
+    if references:
+        source = f"Intake rate schedule as of {project['estimate_date']}. " + ". ".join(references.values())
+        result["rate_basis"] = f"{result['rate_basis']}. {source}" if result.get("rate_basis") else source
     return result

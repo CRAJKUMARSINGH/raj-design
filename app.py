@@ -60,6 +60,7 @@ ARTIFACTS = {
     "boq.csv": "Measured BOQ CSV",
     "bar-schedule.csv": "Bar bending schedule CSV",
     "takeoff-summary.json": "Takeoff summary JSON",
+    "takeoff-provenance.json": "Takeoff input and rate provenance",
     "rate-analysis.csv": "Unit-rate build-up CSV",
     "audit.json": "Provenance and results JSON",
     "pier-section.dxf": "Pier section DXF",
@@ -222,7 +223,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_chitorgarh(as_json=path.endswith(".json"))
         items = path.strip("/").split("/")
         if len(items) == 3 and items[0] == "design-queries" and re.fullmatch(RUN_PATTERN, items[1]):
-            if items[2] in {"answer.json", "design-report.pdf", "boq.csv", "bar-schedule.csv", "rate-analysis.csv"}:
+            if items[2] in {"answer.json", "design-report.pdf", "boq.csv", "bar-schedule.csv", "rate-analysis.csv",
+                            "abutment-footing-plan.dxf", "abutment-footing-plan.svg"}:
                 file = DESIGN_RUNS / items[1] / "output" / items[2]
                 if file.is_file():
                     return self.send_download(file.name, file.read_bytes())
@@ -312,7 +314,7 @@ confirm load cases and footing geometry before comparing stresses.</p>
             except (ValueError, TypeError, ArithmeticError) as error:
                 return self.send_error(400, explain=str(error))
             link = f"/design-queries/{answer['run_id']}"
-            answer["downloads"] = {name: f"{link}/{name}" for name in ("design-report.pdf", "answer.json")}
+            answer["downloads"] = {name: f"{link}/{name}" for name in ("design-report.pdf", "answer.json", *answer["drawings"])}
             if answer["estimate"]:
                 answer["downloads"].update({name: f"{link}/{name}" for name in ("boq.csv", "bar-schedule.csv", "rate-analysis.csv")})
             return self.respond(json.dumps(answer, ensure_ascii=False, allow_nan=False), "application/json")
@@ -353,7 +355,8 @@ confirm load cases and footing geometry before comparing stresses.</p>
                     return self.page(kind, payload)
                 raise ValueError("Select a valid project type.")
             if kind == "takeoff":
-                inputs = json.loads(data["project_json"][0])
+                submitted_takeoff = json.loads(data["project_json"][0])
+                inputs = submitted_takeoff
                 geometry_run = data.get("geometry_run", [""])[0]
                 source = None
                 if geometry_run:
@@ -368,6 +371,7 @@ confirm load cases and footing geometry before comparing stresses.</p>
                     if source is None:
                         raise ValueError("Choose a saved run that contains deck geometry.")
                 inputs = expand_deck_volume(inputs, source=source)
+                rate_diagnostics = []
                 rate_intake = data.get("rate_intake", [""])[0]
                 if rate_intake:
                     with closing(database()) as db:
@@ -375,8 +379,10 @@ confirm load cases and footing geometry before comparing stresses.</p>
                                             (rate_intake,)).fetchone()
                     if not record:
                         raise ValueError("Select a saved intake for the rate schedule.")
-                    inputs = apply_intake_rates(inputs, json.loads(record[0]))
+                    inputs = apply_intake_rates(inputs, json.loads(record[0]), diagnostics=rate_diagnostics)
                 takeoff = calculate_takeoff(inputs)
+                if rate_diagnostics:
+                    takeoff[0]["Unavailable scheduled rates"] = rate_diagnostics
             elif kind == "geometry":
                 intake_id = data.get("intake_run", [""])[0]
                 provenance = None
@@ -412,13 +418,17 @@ confirm load cases and footing geometry before comparing stresses.</p>
         folder = RUNS / run_id
         try:
             if kind == "geometry":
-                export(inputs, folder, basis="Intake schematic" if provenance else "")
+                export(inputs, folder, basis=f"{provenance['project_name']} {run_id[:8]}" if provenance else "")
                 if provenance:
                     results["Intake project"] = provenance["project_name"]
                     (folder / "intake-geometry.json").write_text(
                         json.dumps(provenance, indent=2, allow_nan=False), encoding="utf-8")
             elif kind == "takeoff":
                 results = export_takeoff(folder, takeoff)
+                (folder / "takeoff-provenance.json").write_text(json.dumps({
+                    "submitted": submitted_takeoff, "geometry_run": geometry_run or None,
+                    "rate_intake": rate_intake or None, "rate_diagnostics": rate_diagnostics,
+                }, indent=2, allow_nan=False), encoding="utf-8")
             else:
                 results = audit(folder, project)
             save_run(kind, inputs, results, folder, run_id)

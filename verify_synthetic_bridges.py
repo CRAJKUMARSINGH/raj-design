@@ -26,12 +26,13 @@ from reportlab.lib.pagesizes import A4, landscape
 
 from design import abutment, pier_stability_check
 from design_query import IST, run_design_query, write_json
-from drawings import export
+from drawings import export, trial_outline
 from hydraulics import manning_flow, som_bed_slope, som_river_section
 from intake import (PROJECT_FIELDS, apply_intake_rates, read_intake, review_questions,
                     template_bytes)
 from project import BridgeProject, geometry_from_intake
 from sheet_composition import compose_from_project
+from takeoff import expand_deck_volume
 from verification import verify_trial_design
 
 
@@ -101,6 +102,7 @@ def fixture(level, index):
                                                   (n * span + 2 * span, hfl)],
         "longitudinal": [] if level == 2 and choice == 3 else [(0, bed), (240, bed - rng.choice((.5, .75, 1)))],
         "estimate_requested": estimate, "estimate_date": estimate_date, "rates": rates,
+        "derive_nominal_deck_if_unmeasured": estimate and not measured,
         "takeoff": {"project": name, "currency": "INR",
                     "volumes": [{"item": "C-01", "description": "Synthetic footing concrete", "count": 2,
                                  "length_m": bl, "width_m": bw, "depth_m": .6,
@@ -173,7 +175,7 @@ def run_case(case, folder, work, template, environment):
         expect(intake is not None, "Intake dependency failed")
         trial = geometry_from_intake(intake, dict(n=p.n_spans, span=p.span_cc_m, pier=p.pier_width_m,
                                                   thickness=p.deck_thickness_m, deck=p.deck_level_m))
-        result = export(vars(trial), output, basis=p.site_name)
+        result = export(vars(trial), output, basis=folder.name)
         observed["geometry"] = result
         close(result["length"], p.n_spans * p.span_cc_m, "Bridge length")
         close(result["deck_concrete_m3"], p.n_spans * p.span_cc_m * p.deck_width_m * p.deck_thickness_m,
@@ -265,36 +267,74 @@ def run_case(case, folder, work, template, environment):
     exercise("Abutment strip", strip_stage)
 
     def report_stage():
+        sections = {"1": [case["basis"], f"Project revision: {folder.name}."],
+                    "9": [f"Cross-section stations: {len(case['cross'])}; longitudinal stations: {len(case['longitudinal'])}."],
+                    "10": [f"Submitted foundation type: {p.foundation_type}; allowable pressure: {p.sbc_kpa} kPa.",
+                           "A verified geotechnical investigation and resistance model are due."]}
+        if "hydraulics" in observed:
+            hydraulics = observed["hydraulics"]
+            sections["2"] = [f"Legacy Manning screening flow: {hydraulics['discharge_m3_s']:.3f} m3/s.",
+                             f"Submitted design discharge: {p.discharge_m3s} m3/s. Reconciliation is due."]
+        else:
+            sections["2"] = [withheld.get("Manning discharge", "Survey hydraulics unavailable.")]
+        if "geometry" in observed:
+            sections["11"] = [f"{p.n_spans} spans at {p.span_cc_m:g} m c/c; deck width {p.deck_width_m:g} m.",
+                              f"Skew {p.skew_deg:g} degrees. Linked schematics: plan.dxf and elevation.dxf."]
+            if p.n_spans > 1 and p.deck_level_m - p.deck_thickness_m > p.bed_level_m:
+                files = trial_outline(output, "pier-exposed-outline", folder.name, p.pier_width_m,
+                                      p.deck_level_m - p.deck_thickness_m - p.bed_level_m,
+                                      "Pier elevation from bed to soffit")
+                sections["12"] = ["Exposed pier outline only, from surveyed bed datum to trial soffit.",
+                                  "Files: " + ", ".join(files)]
+        if "pier_pressure" in observed:
+            pier = observed["pier_pressure"]
+            sections["3"] = [pier["screen"], f"Supplied service case. Peak linear stress diagnostic "
+                             f"{pier['q_max_biaxial_kpa']:.3f} kPa. Governing combinations are due."]
+        if "abutment_strip" in observed:
+            strip = observed["abutment_strip"]
+            sections["7"] = [f"Legacy wall strip at supplied actions: sliding ratio {strip['sliding']:.3f}; "
+                             f"overturning ratio {strip['overturning']:.3f}. Acceptance criteria are due."]
+        sections["8"] = ["See the service-load footing check and withholding status in the technical report."]
+        sections["17"] = ["See the footing plan where submitted inputs passed validation. Full abutment section is due."]
+        observed["bridge_sections"] = sections
+
         takeoff = case["takeoff"]
+        derived = case.get("derive_nominal_deck_if_unmeasured", False)
+        if derived:
+            expect("geometry" in observed, "Cannot measure a deck from unavailable geometry")
+            takeoff = expand_deck_volume({
+                "project": p.site_name, "currency": "INR",
+                "deck": {"item": "DECK", "rate_item": "C", "geometry": vars(geometry_from_intake(
+                    intake, dict(n=p.n_spans, span=p.span_cc_m, pier=p.pier_width_m,
+                                 thickness=p.deck_thickness_m, deck=p.deck_level_m))),
+                         "reference": f"Active geometry revision {folder.name}"},
+            })
+            withheld["Remaining measurements"] = "Gross deck concrete only. Footing concrete and bar cuts are due."
+            sections["estimate_scope"] = [withheld["Remaining measurements"]]
         expected_rates = {}
+        rate_diagnostics = []
         if takeoff:
             expect(intake is not None, "Intake dependency failed")
             for code, _, _, rate, effective, _ in sorted(case["rates"], key=lambda row: row[4]):
                 if effective <= case["estimate_date"]:
                     expected_rates[code] = rate
-            if expected_rates:
-                takeoff = apply_intake_rates(takeoff, intake)
-                expect(takeoff["volumes"][0]["rate_per_m3"] == expected_rates["C"] and
-                       takeoff["bars"][0]["rate_per_kg"] == expected_rates["S"], "Incorrect effective-date rates")
-            else:
-                try:
-                    apply_intake_rates(takeoff, intake)
-                except ValueError as error:
-                    withheld["Estimate pricing"] = str(error)
-                else:
-                    raise AssertionError("Unavailable rates were accepted")
-                # Submit measurements without rate references to retain unpriced quantities.
-                takeoff = {**takeoff, **{group: [{k: v for k, v in line.items() if k != "rate_item"}
-                                        for line in takeoff[group]] for group in ("volumes", "bars")}}
+            takeoff = apply_intake_rates(takeoff, intake, diagnostics=rate_diagnostics)
+            expect(takeoff["volumes"][0].get("rate_per_m3") == expected_rates.get("C"), "Incorrect concrete rate")
+            if not derived:
+                expect(takeoff["bars"][0].get("rate_per_kg") == expected_rates.get("S"), "Incorrect steel rate")
+            if rate_diagnostics:
+                withheld["Estimate pricing"] = " ".join(item["reason"] for item in rate_diagnostics)
         else:
             withheld["Estimate"] = ("No submitted measurements." if case["estimate_requested"] else
                                     "Estimate explicitly declined.")
+        write_json(incoming / "rate-diagnostics.json", rate_diagnostics)
+        write_json(incoming / "report-sections.json", sections)
         request = {"project": p.site_name, "query": case["basis"],
                    "abutment_type": "gravity" if case["abutment_type"] == "wall" else "cantilever",
                    "footing": case["footing"], "takeoff": takeoff,
                    "estimate_requested": case["estimate_requested"]}
         write_json(incoming / "report-request.json", request)
-        answer = run_design_query(work, request)
+        answer = run_design_query(work, request, bridge_sections=sections, rate_diagnostics=rate_diagnostics)
         for artifact in (work / answer["run_id"] / "output").iterdir():
             copyfile(artifact, output / artifact.name)
         observed["report_answer"] = answer
@@ -310,21 +350,25 @@ def run_case(case, folder, work, template, environment):
             expect(bearing["full_contact"] == (pressure >= eccentric), "Incorrect contact gate")
             if pressure < eccentric:
                 expect(bearing["q_max"] is None and bearing["within_sbc"] is None, "Uplift verdict leaked")
-                withheld["Abutment footing pressure"] = "Full-contact model invalid under uplift."
+                withheld["Abutment footing pressure"] = bearing["withholding_reason"]
             else:
                 close(bearing["q_max"], pressure + eccentric, "Abutment peak pressure")
                 expect(bearing["within_sbc"] == (pressure + eccentric <= f["sbc_kpa"]), "Incorrect SBC verdict")
         estimate = answer["estimate"]
         if takeoff:
-            volume, bar = takeoff["volumes"][0], takeoff["bars"][0]
-            metres = Decimal(str(volume["length_m"])) * Decimal(str(volume["width_m"])) * Decimal(".6") * 2
-            kg = Decimal("1.58") * bar["count"] * bar["cut_length_mm"] / 1000
+            if derived:
+                metres = p.n_spans * Decimal(str(p.span_cc_m)) * Decimal(str(p.deck_width_m)) * Decimal(str(p.deck_thickness_m))
+                kg = Decimal(0)
+            else:
+                volume, bar = takeoff["volumes"][0], takeoff["bars"][0]
+                metres = Decimal(str(volume["length_m"])) * Decimal(str(volume["width_m"])) * Decimal(".6") * 2
+                kg = Decimal("1.58") * bar["count"] * bar["cut_length_mm"] / 1000
             expect(Decimal(estimate["Volume (m³)"]) == metres and Decimal(estimate["Bar mass (kg)"]) == kg,
                    "Measured quantities differ from independent calculation")
             expect((estimate["Total"] is not None) == bool(expected_rates), "Incorrect pricing gate")
             if expected_rates:
                 expected_cost = sum((quantity * expected_rates[code]).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
-                                    for code, quantity in (("C", metres), ("S", kg)))
+                                    for code, quantity in (("C", metres), ("S", kg)) if quantity)
                 expect(Decimal(estimate["Total"]) == expected_cost, "Incorrect priced estimate total")
             expect(all((output / name).is_file() for name in ("boq.csv", "bar-schedule.csv")), "Missing BOQ/BBS")
         else:
@@ -334,6 +378,12 @@ def run_case(case, folder, work, template, environment):
                abs(float(page.mediabox.height) - landscape(A4)[1]) < .01 for page in pages), "Invalid A4 report")
         content = "\n".join(page.extract_text() for page in pages)
         expect(p.site_name in content and "ENGINEERING REVIEW REQUIRED" in content, "Missing PDF identity or warning")
+        expect("Original 18-section index" in content and "18. Details of Approach Slab" in content,
+               "Missing indexed bridge evidence")
+        if answer["bearing"] and not answer["bearing"]["full_contact"]:
+            expect("Bearing verdict withheld" in content, "Missing uplift reason in PDF")
+        for name in answer["drawings"]:
+            expect((output / name).is_file(), f"Missing footing schematic {name}")
         if not case["estimate_requested"]:
             expect("Estimate declined" in content and
                    all("estimate items" not in gap for gap in answer["open_items"]),
@@ -353,7 +403,9 @@ def git(*args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--replay", type=Path, help="Replay the exact submitted.json from one case")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--replay", type=Path, help="Replay the exact submitted.json from one case")
+    selection.add_argument("--quick", action="store_true", help="Run a representative 30-case regression")
     args = parser.parse_args()
     root = Path("outputs") / stamp("synthetic-bridge-suite")
     (root / "input").mkdir(parents=True)
@@ -379,7 +431,7 @@ def main():
     started = perf_counter()
     print(root.resolve(), flush=True)
     for tier, level in enumerate(LEVELS):
-        for index in range(1, 152):
+        for index in range(1, 11) if args.quick else range(1, 152):
             case = fixture(tier, index)
             folder = Path("outputs") / stamp(f"{level}_eng-{index:03d}")
             audit = run_case(case, folder, root / "query-runs", template, environment)
@@ -388,7 +440,7 @@ def main():
             answer = observed.get("report_answer", {})
             estimate = answer.get("estimate")
             pricing = ("Declined" if not case["estimate_requested"] else "Missing measurements"
-                       if not case["takeoff"] else "No result" if not estimate else "Missing rates"
+                       if not (case["takeoff"] or case["derive_nominal_deck_if_unmeasured"]) else "No result" if not estimate else "Missing rates"
                        if estimate["Total"] is None else "Priced")
             rows.append({"engineer_id": case["engineer_id"], "level": level, "folder": folder.name,
                          "request": f"{p['bridge_type']}, {p['n_spans']} x {p['span_cc_m']} m, "
@@ -397,7 +449,11 @@ def main():
                                     f"estimate {'requested' if case['estimate_requested'] else 'declined'} "
                                     f"as of {case['estimate_date']}",
                          "delivered": ", ".join(observed), "status": audit["status"],
-                         "execution": audit["execution"], "pricing": pricing, "seconds": round(audit["seconds"], 4),
+                         "execution": audit["execution"], "pricing": pricing,
+                         "estimate_scope": ("Nominal deck only" if case["derive_nominal_deck_if_unmeasured"] else
+                                            "Submitted measurements" if case["takeoff"] else "None"),
+                         "indexed_report": "bridge_sections" in observed and bool(answer),
+                         "seconds": round(audit["seconds"], 4),
                          "flags": "; ".join([*audit["failures"], *audit["withheld"], *answer.get("open_items", [])])})
             failures.update(audit["failures"].keys())
             withholding.update(audit["withheld"].keys())

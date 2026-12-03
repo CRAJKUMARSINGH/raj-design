@@ -21,4 +21,32 @@ class Tests(unittest.TestCase):
   self.assertIsNone(result['within_sbc'])
  def test_invalid(self):
   with self.assertRaises(ValueError): geometry(8,1,8,2,0,0,0)
-if __name__=='__main__':unittest.main()
+class PressureRegression(unittest.TestCase):
+    def test_sign_reversals_and_axis_swap(self):
+        from itertools import product
+        from design import pier_stability_check
+
+        for x_sign, y_sign in product((-1, 1), repeat=2):
+            with self.subTest(x_sign=x_sign, y_sign=y_sign):
+                mx, my = 48 * x_sign, 16 * y_sign
+                cases = (footing(600, 2, 4, mx, my, 90),
+                         footing(600, 4, 2, my, mx, 90))
+                for result in cases:
+                    self.assertEqual((result["q_min"], result["q_max"]), (60, 90))
+                    self.assertIs(result["within_sbc"], True)
+                pier = pier_stability_check(600, mx, my, 8, 32 / 6, 16 / 6, 90)
+                self.assertEqual((pier["q_min_biaxial_kpa"], pier["q_max_biaxial_kpa"]), (60, 90))
+
+    def test_kern_boundary_and_pressure_range(self):
+        at_kern = footing(120, 2, 2, -20, 20, 60)
+        self.assertEqual(at_kern["q_min"], 0)
+        self.assertIs(at_kern["within_sbc"], True)
+        lifted = footing(120, 2, 2, -20.01, 20, 200)
+        self.assertIsNone(lifted["within_sbc"])
+        self.assertIn("uplift", lifted["withholding_reason"])
+        with self.assertRaisesRegex(ValueError, "numerical range"):
+            footing(120, 1e-300, 1e-300, 0, 0, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

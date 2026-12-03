@@ -14,6 +14,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
 from design import footing
+from drawings import trial_outline
 from takeoff import calculate, export_takeoff
 
 
@@ -37,7 +38,7 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
 
 
-def run_design_query(root, request):
+def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()):
     if not isinstance(request, dict):
         raise ValueError("Submit a JSON object.")
     query = request.get("query", "")
@@ -80,7 +81,7 @@ def run_design_query(root, request):
             if not all(isfinite(bearing[key]) for key in ("q_min", "q_max")):
                 raise ValueError("The submitted footing inputs exceed the numerical range.")
             if not bearing["full_contact"]:
-                gaps.append("The full-contact model predicts uplift. Supply a verified contact and stability assessment.")
+                gaps.append(bearing["withholding_reason"] + " Supply a verified contact and stability assessment.")
                 bearing["q_min"] = bearing["q_max"] = None
             elif not bearing["within_sbc"]:
                 gaps.append("Calculated bearing demand exceeds the supplied allowable pressure.")
@@ -98,25 +99,33 @@ def run_design_query(root, request):
                 raise ValueError("Use the same project name for the query and the estimate.")
             if estimate[0]["Unpriced lines"]:
                 gaps.append("Supply rates for the unpriced estimate lines.")
+            if rate_diagnostics:
+                estimate[0]["Unavailable scheduled rates"] = list(rate_diagnostics)
+                gaps.extend(item["reason"] for item in rate_diagnostics)
             export_takeoff(output, estimate)
     except (ValueError, ArithmeticError, TypeError, KeyError) as error:
         estimate = None
         gaps.append(f"Estimate input: {error}")
+    drawings = []
+    if bearing is not None:
+        drawings = trial_outline(output, "abutment-footing-plan", project,
+                                 dimensions["width_m"], dimensions["length_m"], "Trial footing plan")
     reference = request.get("reference_case")
     answer = {
         "run_id": run.name, "project": project, "abutment_type": abutment,
         "status": ("inputs_or_checks_due" if gaps else "trial_and_estimate_ready_for_review"
                    if estimate_requested else "trial_ready_for_review"),
         "bearing": bearing, "estimate": estimate[0] if estimate else None, "open_items": gaps,
+        "drawings": drawings,
         "reference": REFERENCES.get(reference) if isinstance(reference, str) else None,
         "release_status": "engineering_review_required",
     }
     write_json(output / "answer.json", answer)
-    report(output / "design-report.pdf", request, answer, estimate[1] if estimate else [])
+    report(output / "design-report.pdf", request, answer, estimate[1] if estimate else [], bridge_sections)
     return answer
 
 
-def report(path, request, answer, boq):
+def report(path, request, answer, boq, bridge_sections=None):
     styles = getSampleStyleSheet()
     doc = SimpleDocTemplate(str(path), pagesize=landscape(A4), leftMargin=36, rightMargin=36,
                             topMargin=34, bottomMargin=37, title="RAJ-DESIGN | Abutment trial")
@@ -143,7 +152,7 @@ def report(path, request, answer, boq):
         story.append(paragraph("Biaxial linear full-contact footing model at the supplied service loads.", "Heading2"))
         dimensions = request["footing"]
         story.append(table(["Submitted input", "Value"],
-                           [(label, dimensions[key]) for key, label in FOOTING_INPUTS.items()], [350, 170]))
+                           [(label, f"{dimensions[key]:.8g}") for key, label in FOOTING_INPUTS.items()], [350, 170]))
         bearing = answer["bearing"]
         story.append(paragraph(
             f"Calculated edge pressures: {bearing['q_min']:.3f} to {bearing['q_max']:.3f} kPa."
@@ -152,7 +161,19 @@ def report(path, request, answer, boq):
     story.append(paragraph("Outstanding design checks", "Heading2"))
     story.extend(paragraph(item) for item in answer["open_items"])
     story.append(paragraph("Governing load combinations, sliding, overturning, settlement, scour, reinforcement and detailing require verified project checks."))
+    if answer["drawings"]:
+        story.append(paragraph("Separate schematic footing plan: " + ", ".join(answer["drawings"])))
+    if bridge_sections is not None:
+        from template_report import SECTIONS
+
+        story.extend([PageBreak(), paragraph("Original 18-section index and preliminary bridge evidence", "Heading1")])
+        for index, (title, _) in enumerate(SECTIONS, 1):
+            story.append(paragraph(f"{index:02d}. {title}", "Heading3"))
+            story.extend(paragraph(line) for line in bridge_sections.get(
+                str(index), ["Open. Verified project calculations or details are required."]))
     story.extend([PageBreak(), paragraph("2. Estimate and bill of quantities", "Heading1")])
+    if bridge_sections is not None:
+        story.extend(paragraph(line) for line in bridge_sections.get("estimate_scope", ()))
     estimate = answer["estimate"]
     if estimate:
         story.append(paragraph(f"{estimate['Currency']} | {estimate['Rate basis']} | Total: {estimate['Total'] or 'Awaiting complete rates'}"))

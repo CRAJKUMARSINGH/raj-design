@@ -84,6 +84,18 @@ def check_intake(client, request):
     status, _, summary = request("GET", destination + "/takeoff-summary.json")
     assert status == 200 and json.loads(summary)["Total"] == "360.00"
 
+    takeoff["volumes"].append({**takeoff["volumes"][0], "item": "Y", "rate_item": "MISSING"})
+    status, destination, _ = request("POST", "/takeoff", {
+        "project_json": json.dumps(takeoff), "rate_intake": route.rsplit("/", 1)[1],
+    })
+    assert status == 303
+    status, _, summary = request("GET", destination + "/takeoff-summary.json")
+    partial = json.loads(summary)
+    assert status == 200 and partial["Total"] is None and partial["Priced subtotal"] == "360.00"
+    assert partial["Unavailable scheduled rates"][0]["line"] == "Y"
+    status, _, provenance = request("GET", destination + "/takeoff-provenance.json")
+    assert status == 200 and json.loads(provenance)["submitted"] == takeoff
+
     trial = {"n": 3, "span": 11, "pier": 1.2, "thickness": 0.75, "deck": 102}
     status, _, _ = request("POST", "/geometry", {**trial, "intake_run": route.rsplit("/", 1)[1]})
     assert status == 400

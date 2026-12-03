@@ -109,6 +109,29 @@ class IntakeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unit m3"):
             apply_intake_rates(inputs, data)
 
+    def test_partial_dated_rates_preserve_measurements_and_subtotal(self):
+        book = filled_template()
+        book["Project"]["B8"] = "2026-11-01"
+        book["Unit Rates"].append(("S01", "Rebar", "kg", 65, "2026-11-02", "Later schedule"))
+        intake = read_intake(packed(book))
+        submitted = {"project": "Test bridge", "currency": "INR",
+                     "volumes": [{"item": "V01", "description": "Concrete", "reference": "D1",
+                                  "count": 2, "length_m": 2, "width_m": 1, "depth_m": 1,
+                                  "rate_item": " c01 "}],
+                     "bars": [{"member": "Trial", "mark": "B01", "reference": "D1", "count": 5,
+                               "diameter_mm": 16, "cut_length_mm": 1000, "unit_mass_kg_m": 1.58,
+                               "rate_item": "s01"}]}
+        diagnostics = []
+        bound = apply_intake_rates(submitted, intake, diagnostics=diagnostics)
+        summary, _, bars = calculate(bound)
+        self.assertEqual(summary["Priced subtotal"], "360.00")
+        self.assertIsNone(summary["Total"])
+        self.assertEqual(summary["Bar mass (kg)"], "7.90")
+        self.assertEqual(len(bars), 1)
+        self.assertEqual(diagnostics[0]["line"], "B01")
+        self.assertEqual(diagnostics[0]["estimate_date"], "2026-11-01")
+        self.assertEqual(submitted["volumes"][0]["rate_item"], " c01 ")
+
     def test_missing_or_invalid_data_reports_sheet_and_row(self):
         book = filled_template()
         book["Cross-sections"]["B3"] = 0

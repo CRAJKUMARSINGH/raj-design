@@ -88,6 +88,19 @@ def export(inputs, out, *, basis=""):
     return project.results()
 
 
+def trial_outline(out, stem, project_name, width, height, description):
+    """Export a supplied rectangular trial outline in metre coordinates."""
+    if width <= 0 or height <= 0:
+        raise ValueError("A schematic outline requires two positive dimensions.")
+    lines = [(0, 0, width, 0), (width, 0, width, height),
+             (width, height, 0, height), (0, height, 0, 0)]
+    title = f"{project_name} | {description} | {width:g} x {height:g} m | NOT FOR CONSTRUCTION"
+    files = [f"{stem}.dxf", f"{stem}.svg"]
+    write_dxf(out / files[0], lines, title)
+    write_svg(out / files[1], lines, title)
+    return files
+
+
 def export_legacy_geometry(book, case, out):
     """Draw SOM or SIRVAL at the stability workbook geometry, with source locations."""
     sheet = book["STABILITY CHECK FOR PIER"]

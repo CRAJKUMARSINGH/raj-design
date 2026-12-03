@@ -1,6 +1,6 @@
 """Independent preliminary engineering functions. SI units; not certified design."""
 from decimal import Decimal, ROUND_HALF_UP, ROUND_UP
-from math import cos,radians,isfinite
+from math import cos, fsum, radians, isfinite
 
 def geometry(n,span,width,pier,skew,hfl,deck):
     if not all(isfinite(x) for x in (n, span, width, pier, skew, hfl, deck)):
@@ -11,15 +11,32 @@ def geometry(n,span,width,pier,skew,hfl,deck):
     if clear<=0: raise ValueError('Nonpositive normal opening')
     return dict(length=n*span,piers=int(n)-1,normal_clear_span=clear,skew_support_length=width/c,deck_area=n*span*width,deck_above_hfl=deck-hfl)
 
-def footing(P,B,L,Mx,My,sbc):
-    if not all(isfinite(x) for x in (P,B,L,Mx,My,sbc)) or min(P,B,L,sbc)<=0:
-        raise ValueError('Finite loads and positive compression, dimensions and SBC required')
-    q=P/(B*L); dx=6*My/(L*B*B); dy=6*Mx/(B*L*L)
-    corners=[q+i*dx+j*dy for i in (-1,1) for j in (-1,1)]
-    full_contact = min(corners) >= 0
-    return dict(q_min=min(corners),q_max=max(corners),full_contact=full_contact,
-                within_sbc=max(corners)<=sbc if full_contact else None,
-                model='linear full-contact trial; invalid for uplift')
+def pressure_extrema(mean, increment_x, increment_y):
+    """Extrema of a linear pressure field over a rectangular contact area."""
+    if not all(isfinite(value) for value in (mean, increment_x, increment_y)):
+        raise ValueError("Pressure components must be finite.")
+    x, y = abs(increment_x), abs(increment_y)
+    try:
+        return fsum((mean, -x, -y)), fsum((mean, x, y))
+    except OverflowError as error:
+        raise ValueError("Pressure extrema exceed the numerical range.") from error
+
+
+def footing(P, B, L, Mx, My, sbc):
+    if not all(isfinite(x) for x in (P, B, L, Mx, My, sbc)) or min(P, B, L, sbc) <= 0:
+        raise ValueError("Finite loads and positive compression, dimensions and SBC required")
+    area = B * L
+    if not isfinite(area) or area == 0:
+        raise ValueError("Footing area exceeds the numerical range.")
+    average = P / area
+    q_min, q_max = pressure_extrema(average, 6 * (Mx / L) / area, 6 * (My / B) / area)
+    full_contact = q_min >= 0
+    return dict(q_min=q_min, q_max=q_max, full_contact=full_contact,
+                within_sbc=q_max <= sbc if full_contact else None,
+                withholding_reason=None if full_contact else
+                "A corner is in tension; the full-contact model is invalid under uplift.",
+                model="linear full-contact trial; invalid for uplift")
+
 
 def abutment(P,B,Mv,Mh,H,mu,sbc):
     """SOM abutment checks on the workbook basis.
@@ -344,9 +361,7 @@ def pier_stability_check(vertical_kn: float, long_moment_knm: float, trans_momen
     q_trans = trans_moment_knm / iyy_m3
     q_max_long = q_mean + abs(q_long)
     q_max_trans = q_mean + abs(q_trans)
-    corner_increment = abs(q_long) + abs(q_trans)
-    q_max_biaxial = q_mean + corner_increment
-    q_min_biaxial = q_mean - corner_increment
+    q_min_biaxial, q_max_biaxial = pressure_extrema(q_mean, q_long, q_trans)
     within_sbc = q_max_biaxial <= sbc_kpa if q_min_biaxial >= 0 else None
     if q_min_biaxial < 0:
         screen = "Partial contact — full-contact model invalid"
@@ -363,6 +378,7 @@ def pier_stability_check(vertical_kn: float, long_moment_knm: float, trans_momen
         "q_max_biaxial_kpa": q_max_biaxial,
         "q_min_biaxial_kpa": q_min_biaxial,
         "within_sbc": within_sbc,
+        "withholding_reason": screen if within_sbc is None else None,
         "governing_case": "biaxial maximum",
         "screen": screen,
         "basis": "SOM STABILITY CHECK FOR PIER, full-contact linear stress. Source: SOM rows 213-229.",
