@@ -12,6 +12,8 @@ The active arrangement now draws HFL from `STABILITY CHECK FOR PIER!E8` and floo
 
 The SBC-only replay used 12 t/m². The active bearing screen changed from within to exceeding capacity and the workbook-derived waterline coordinates stayed fixed. Cached values changed in 603 cells in the HFL replay and three in the SBC replay. The baseline retains eight historical drawing attachments and five historical slab illustrations. Modified SOM reports withhold those references and identify the active schematic and missing detail evidence. The run evidence is under `outputs/2026-12-03_183910_IST_live-drawing-hfl/` and `outputs/2026-12-03_183911_IST_live-drawing-sbc/`.
 
+Additional isolated workbook replays verified Manning roughness (0.033 to 0.040, discharge 899.930 to 742.442 m³/s), silt factor (1.50 to 1.80, mean scour 5.820 to 5.470 m), and rock embedment (1.50 to 0.80 m, pier footing RL 91.970 to 92.670 m) in calculated cells and published worksheet text or summaries. None of these six replay audits showed unresolved rows. The embedment variant has 37 review rows and requires engineering review. The isolated code commit passed 227 unit tests and the Windows loopback HTTP suite. All 31 source hashes matched.
+
 Detailed pier, abutment and slab geometry, founding-level binding, and broader legacy input mappings still require independently verified source relationships. The separate geometry, composition and takeoff workflows do not automatically author changes into the legacy workbooks. No engineering gate closed.
 
 
