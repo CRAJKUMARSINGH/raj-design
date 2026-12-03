@@ -224,7 +224,8 @@ class Handler(BaseHTTPRequestHandler):
         items = path.strip("/").split("/")
         if len(items) == 3 and items[0] == "design-queries" and re.fullmatch(RUN_PATTERN, items[1]):
             if items[2] in {"answer.json", "design-report.pdf", "boq.csv", "bar-schedule.csv", "rate-analysis.csv",
-                            "abutment-footing-plan.dxf", "abutment-footing-plan.svg"}:
+                            "abutment-footing-plan.dxf", "abutment-footing-plan.svg",
+                            "abutment-footing-section.dxf", "abutment-footing-section.svg"}:
                 file = DESIGN_RUNS / items[1] / "output" / items[2]
                 if file.is_file():
                     return self.send_download(file.name, file.read_bytes())

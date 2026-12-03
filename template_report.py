@@ -607,8 +607,9 @@ def print_som_bearing_review(pdf, cases):
     pdf.setFont("Helvetica", 9)
     pdf.drawString(MARGIN, TOP - 15,
                    "Linear elastic contact check using the recalculated workbook loads and active SBC.")
-    columns = ((MARGIN + 8, "Load case"), (246, "Worksheet peak"),
-               (350, "Model peak"), (448, "Model minimum"), (558, "Active SBC"), (650, "Screen"))
+    columns = ((MARGIN + 8, "Load case"), (211, "Worksheet peak"),
+               (310, "Model peak"), (405, "Model minimum"), (508, "Active SBC"),
+               (586, "Demand / SBC"), (684, "Screen"))
     y = TOP - 45
     pdf.setFillColor(TEAL)
     pdf.rect(MARGIN, y - 9, PAGE_W - MARGIN * 2, 23, fill=1, stroke=0)
@@ -625,14 +626,17 @@ def print_som_bearing_review(pdf, cases):
         pdf.setFont("Helvetica", 9)
         pressures = [display_number(case.get(key)) for key in (
             "workbook_max_kpa", "model_max_kpa", "model_min_kpa", "active_sbc_kpa")]
-        for (x, _), value in zip(columns, (case["case"], *pressures, case["screen"])):
+        use = case.get("sbc_utilisation")
+        utilisation = display_number(use, decimals=3) if use is not None else "Withheld"
+        for (x, _), value in zip(columns, (case["case"], *pressures, utilisation, case["screen"])):
             pdf.drawString(x, y, value)
     y -= 29
     notes = (
         "Pressures are in kN/m². The abutment uses a one-metre strip and a resultant before workbook rounding.",
         "SOM pier worksheet D225 and D279 deduct 12 kN/m² from the peak. Confirm the basis of the deductions.",
         "Fixed conclusions in the workbook are historical. Sliding, overturning and detailing require separate checks.",
-        "See audit.json for load and pressure cell references. Site bearing capacity still requires confirmation.",
+        "See audit.json for signed service actions, pressure cell references, contact geometry and SBC utilisation.",
+        "Contact ratios and bearing comparisons are preliminary. Settlement and biaxial redistribution remain open.",
     )
     for note in notes:
         pdf.drawString(MARGIN, y, note)
