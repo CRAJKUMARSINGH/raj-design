@@ -46,6 +46,11 @@ def run_design_query(root, request):
     project = request.get("project") or "Abutment enquiry"
     if not isinstance(project, str) or len(project) > 100:
         raise ValueError("Use a project name of up to 100 characters.")
+    estimate_requested = request.get("estimate_requested", True)
+    if type(estimate_requested) is not bool:
+        raise ValueError("Estimate requested must be true or false.")
+    if not estimate_requested and request.get("takeoff") is not None:
+        raise ValueError("Request an estimate before submitting takeoff items.")
     slug = re.sub(r"[^a-z0-9]+", "-", project.lower()).strip("-")[:45] or "abutment"
     run = Path(root) / (datetime.now(IST).strftime("%Y-%m-%d_%H%M%S_IST_") + slug + "-" + uuid4().hex[:12])
     (run / "input").mkdir(parents=True)
@@ -85,9 +90,9 @@ def run_design_query(root, request):
 
     estimate = None
     try:
-        if request.get("takeoff") is None:
+        if estimate_requested and request.get("takeoff") is None:
             gaps.append("Supply measured estimate items and the applicable rates.")
-        else:
+        elif estimate_requested:
             estimate = calculate(request["takeoff"])
             if estimate[0]["Project"] != project:
                 raise ValueError("Use the same project name for the query and the estimate.")
@@ -100,7 +105,8 @@ def run_design_query(root, request):
     reference = request.get("reference_case")
     answer = {
         "run_id": run.name, "project": project, "abutment_type": abutment,
-        "status": "inputs_or_checks_due" if gaps else "trial_and_estimate_ready_for_review",
+        "status": ("inputs_or_checks_due" if gaps else "trial_and_estimate_ready_for_review"
+                   if estimate_requested else "trial_ready_for_review"),
         "bearing": bearing, "estimate": estimate[0] if estimate else None, "open_items": gaps,
         "reference": REFERENCES.get(reference) if isinstance(reference, str) else None,
         "release_status": "engineering_review_required",
@@ -152,8 +158,10 @@ def report(path, request, answer, boq):
         story.append(paragraph(f"{estimate['Currency']} | {estimate['Rate basis']} | Total: {estimate['Total'] or 'Awaiting complete rates'}"))
         story.append(table(["Item", "Description", "Reference", "Unit", "Quantity", "Rate", "Amount"],
                            [row[1:] for row in boq], [61, 148, 168, 46, 86, 92, 126]))
-    else:
+    elif request.get("estimate_requested", True):
         story.append(paragraph("Estimate withheld pending measurements and rate inputs."))
+    else:
+        story.append(paragraph("Estimate declined in the submitted request."))
     def footer(canvas, document):
         canvas.setFont("Helvetica", 9)
         canvas.drawString(36, 19, "RAJ-DESIGN | ENGINEERING REVIEW REQUIRED")

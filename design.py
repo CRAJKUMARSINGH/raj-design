@@ -329,8 +329,8 @@ def pier_stability_check(vertical_kn: float, long_moment_knm: float, trans_momen
     """
     Biaxial bending pier stability check — SOM STABILITY CHECK FOR PIER rows 213–229.
 
-    Full-contact linear stress distribution (no uplift check). Returns mean and extreme
-    fibre pressures; governing case is the maximum of the biaxial combinations.
+    Full-contact linear stress distribution. Returns signed stress increments and
+    extreme fibre pressures; withholds the bearing verdict when a corner is in tension.
     # Source: SOM STABILITY CHECK FOR PIER rows 213–229
     Not certified for construction use.
     """
@@ -342,11 +342,12 @@ def pier_stability_check(vertical_kn: float, long_moment_knm: float, trans_momen
     q_mean = vertical_kn / csa_m2
     q_long = long_moment_knm / ixx_m3
     q_trans = trans_moment_knm / iyy_m3
-    q_max_long = q_mean + q_long
-    q_max_trans = q_mean + q_trans
-    q_max_biaxial = q_mean + q_long + q_trans
-    q_min_biaxial = q_mean - q_long - q_trans
-    within_sbc = q_max_biaxial <= sbc_kpa
+    q_max_long = q_mean + abs(q_long)
+    q_max_trans = q_mean + abs(q_trans)
+    corner_increment = abs(q_long) + abs(q_trans)
+    q_max_biaxial = q_mean + corner_increment
+    q_min_biaxial = q_mean - corner_increment
+    within_sbc = q_max_biaxial <= sbc_kpa if q_min_biaxial >= 0 else None
     if q_min_biaxial < 0:
         screen = "Partial contact — full-contact model invalid"
     elif not within_sbc:

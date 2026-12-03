@@ -34,7 +34,8 @@ SKIP_DIRS = {".venv", ".git", "node_modules", "output", "outputs",
 def present_markdown():
     found = set()
     for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
+        dirs[:] = [name for name in dirs if name not in SKIP_DIRS
+                   and not (Path(base, name) / "pyvenv.cfg").is_file()]
         for name in files:
             if name.lower().endswith(".md"):
                 found.add(Path(base, name).relative_to(ROOT).as_posix())

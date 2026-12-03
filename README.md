@@ -2,7 +2,9 @@
 
 ## Standing order for design runs and test evidence
 
-Save each design request and intentional test run locally under `outputs/` in a unique `YYYY-MM-DD_HHMMSS_IST_<design-or-suite-slug>` folder using Asia/Kolkata time. Keep submitted inputs and assumptions in `input/` and the answer, report, drawings, estimates and validation evidence in `output/`. For suites, give each case its own run folder and record exact inputs, observed results, pass or fail status and errors. Record the revision, environment, totals and any mocked services in the suite summary. Use synthetic inputs for shared test evidence. Keep confidential files and credentials out of deployment and published reports.
+Save every design request and artifact-producing test run locally under `outputs/` in a unique `YYYY-MM-DD_HHMMSS_IST_<design-or-suite-slug>` folder using Asia/Kolkata time. This is permanent repository policy. Keep submitted inputs and assumptions in `input/` and the answer, report, drawings, estimates and validation evidence in `output/`. Give each suite case and rerun its own folder and record exact inputs, observed results, pass or fail status and errors. Record the revision, environment, totals and any mocked services in the suite summary. Use synthetic inputs for shared test evidence. Keep confidential files and credentials out of deployment and published reports.
+
+Run `python verify_synthetic_bridges.py` from the repository root for 453 deterministic bridge trials. The suite writes `per-engineer.csv` and `summary.json`, with the posted intake XLSX, exact JSON and audit retained under each case folder. Replay one case with `python verify_synthetic_bridges.py --replay <case-folder>/input/submitted.json`. An execution pass means the checks behaved as expected. A partial design means the available preliminary components ran and full bridge design remains open.
 
 The localhost **Abutment design query** provides an offline review PDF with an index, technical report and estimate.
 

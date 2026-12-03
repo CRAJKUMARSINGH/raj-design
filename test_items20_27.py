@@ -88,6 +88,15 @@ class TestIRCLoads(unittest.TestCase):
         self.assertLess(result["q_max_biaxial_kpa"], 300)
         self.assertIn("screen", result)
 
+    def test_pier_pressure_with_signed_moments_and_loss_of_contact(self):
+        from design import pier_stability_check
+
+        result = pier_stability_check(100, -70, 10, 2, 1, 1, 200)
+        self.assertEqual(result["q_long_kpa"], -70)
+        self.assertEqual(result["q_max_biaxial_kpa"], 130)
+        self.assertEqual(result["q_min_biaxial_kpa"], -30)
+        self.assertIsNone(result["within_sbc"])
+
     def test_skew_load_distribution(self):
         """At 25° skew, 10.8 m span, 8.4 m width → normal span ≈ 9.78 m, support length ≈ 9.27 m."""
         from design import skew_load_distribution
