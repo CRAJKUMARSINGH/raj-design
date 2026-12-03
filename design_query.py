@@ -107,9 +107,9 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
         estimate = None
         gaps.append(f"Estimate input: {error}")
     drawings = []
-    if bearing is not None:
-        drawings = trial_outline(output, "abutment-footing-plan", project,
-                                 dimensions["width_m"], dimensions["length_m"], "Trial footing plan")
+    footprint = [dimensions.get(key) for key in ("width_m", "length_m")]
+    if all(type(value) in (int, float) and isfinite(value) and value > 0 for value in footprint):
+        drawings = trial_outline(output, "abutment-footing-plan", project, *footprint, "Trial footing plan")
     reference = request.get("reference_case")
     answer = {
         "run_id": run.name, "project": project, "abutment_type": abutment,

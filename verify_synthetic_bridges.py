@@ -382,6 +382,7 @@ def run_case(case, folder, work, template, environment):
                "Missing indexed bridge evidence")
         if answer["bearing"] and not answer["bearing"]["full_contact"]:
             expect("Bearing verdict withheld" in content, "Missing uplift reason in PDF")
+        expect(len(answer["drawings"]) == 2, "Submitted footing dimensions should produce two outline formats")
         for name in answer["drawings"]:
             expect((output / name).is_file(), f"Missing footing schematic {name}")
         if not case["estimate_requested"]:
