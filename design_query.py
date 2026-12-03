@@ -101,7 +101,10 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
         elif estimate_requested:
             takeoff = request["takeoff"]
             if request.get("footing_measurement") is not None:
-                takeoff = expand_footing_volume(takeoff, dimensions, request["footing_measurement"])
+                try:
+                    takeoff = expand_footing_volume(takeoff, dimensions, request["footing_measurement"])
+                except ValueError as error:
+                    gaps.append(f"Footing quantity withheld: {error}")
             estimate = calculate(takeoff)
             if estimate[0]["Project"] != project:
                 raise ValueError("Use the same project name for the query and the estimate.")
