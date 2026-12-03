@@ -127,6 +127,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
 
 def report(path, request, answer, boq, bridge_sections=None):
     styles = getSampleStyleSheet()
+    styles["Heading3"].keepWithNext = True
     doc = SimpleDocTemplate(str(path), pagesize=landscape(A4), leftMargin=36, rightMargin=36,
                             topMargin=34, bottomMargin=37, title="RAJ-DESIGN | Abutment trial")
     def paragraph(value, style="BodyText"):
@@ -143,9 +144,12 @@ def report(path, request, answer, boq, bridge_sections=None):
     story = [paragraph("RAJ-DESIGN", "Title"), paragraph(answer["project"], "Heading1"),
              paragraph("Abutment trial and estimate | Engineering review required"),
              Spacer(1, 18), paragraph("Index", "Heading2"),
-             paragraph("1. Technical report and design basis"), paragraph("2. Estimate and bill of quantities"),
+             paragraph("1. Technical report and design basis")]
+    if bridge_sections is not None:
+        story.append(paragraph("Original 18-section index and preliminary bridge evidence"))
+    story.extend([paragraph("2. Estimate and bill of quantities"),
              PageBreak(), paragraph("1. Technical report and design basis", "Heading1"),
-             paragraph(request["query"]), paragraph(f"Abutment type: {answer['abutment_type'] or 'Awaiting selection'}")]
+             paragraph(request["query"]), paragraph(f"Abutment type: {answer['abutment_type'] or 'Awaiting selection'}")])
     if answer["reference"]:
         story.append(paragraph(answer["reference"]))
     if answer["bearing"]:

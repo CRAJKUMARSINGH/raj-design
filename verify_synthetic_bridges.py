@@ -288,7 +288,7 @@ def run_case(case, folder, work, template, environment):
                                   "Files: " + ", ".join(files)]
         if "pier_pressure" in observed:
             pier = observed["pier_pressure"]
-            sections["3"] = [pier["screen"], f"Supplied service case. Peak linear stress diagnostic "
+            sections["3"] = [pier["screen"].replace("\u2264", "at or below").replace("kN/m\u00b2", "kPa"), f"Supplied service case. Peak linear stress diagnostic "
                              f"{pier['q_max_biaxial_kpa']:.3f} kPa. Governing combinations are due."]
         if "abutment_strip" in observed:
             strip = observed["abutment_strip"]
