@@ -1,5 +1,11 @@
 # RAJ-DESIGN
 
+## Standing order for design runs and test evidence
+
+Save each design request and intentional test run locally under `outputs/` in a unique `YYYY-MM-DD_HHMMSS_IST_<design-or-suite-slug>` folder using Asia/Kolkata time. Keep submitted inputs and assumptions in `input/` and the answer, report, drawings, estimates and validation evidence in `output/`. For suites, give each case its own run folder and record exact inputs, observed results, pass or fail status and errors. Record the revision, environment, totals and any mocked services in the suite summary. Use synthetic inputs for shared test evidence. Keep confidential files and credentials out of deployment and published reports.
+
+The localhost **Abutment design query** provides an offline review PDF with an index, technical report and estimate. See the [design query guide](CREAT.MD) for input and output details.
+
 RAJ-DESIGN is an offline Windows bridge design review application. It recalculates the supplied SOM, SIRVAL and BEDACH workbook formulas, produces workbook-derived reports, and generates preliminary plan and elevation drawings. The current build is for engineering review. The V1.0 gate is open in [STATUS.md](STATUS.md).
 
 [Project objective and acceptance register](PROJECT%20OBJECTIVE.MD)

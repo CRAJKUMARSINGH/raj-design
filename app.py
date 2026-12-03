@@ -18,6 +18,7 @@ from casebook import load_casebook
 from chitorgarh import estimate_foundation, estimate_substructure, reference_payload
 from conflicts import conflict_register
 from drawings import export
+from design_query import FOOTING_INPUTS, RUN_PATTERN, run_design_query
 from integration import ROOT, audit
 from intake import apply_intake_rates, read_intake, review_questions, template_bytes
 from survey_review import review_intake_survey
@@ -28,6 +29,7 @@ from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_t
 
 
 RUNS = ROOT / "output" / "projects"
+DESIGN_RUNS = ROOT / "outputs"
 PROJECT_DB = ROOT / "projects.sqlite"
 SAMPLE_RUNS = ROOT / "output" / "verified"
 SOM_OPTIONS = ROOT / "output" / "som-hfl-options-reviewed"
@@ -211,6 +213,12 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/chitorgarh", "/chitorgarh.json"):
             return self.serve_chitorgarh(as_json=path.endswith(".json"))
         items = path.strip("/").split("/")
+        if len(items) == 3 and items[0] == "design-queries" and re.fullmatch(RUN_PATTERN, items[1]):
+            if items[2] in {"answer.json", "design-report.pdf", "boq.csv", "bar-schedule.csv", "rate-analysis.csv"}:
+                file = DESIGN_RUNS / items[1] / "output" / items[2]
+                if file.is_file():
+                    return self.send_download(file.name, file.read_bytes())
+            return self.send_error(404)
         if len(items) in (2, 3):
             collection, key, *artifact = items
             if collection == "bridge-project" and re.fullmatch(r"[0-9a-f]{32}", key) and not artifact:
@@ -290,6 +298,16 @@ confirm load cases and footing geometry before comparing stresses.</p>
                             "text/html")
 
     def do_POST(self):
+        if self.path == "/design-queries":
+            try:
+                answer = run_design_query(DESIGN_RUNS, self._read_json_body(limit=262144))
+            except (ValueError, TypeError, ArithmeticError) as error:
+                return self.send_error(400, explain=str(error))
+            link = f"/design-queries/{answer['run_id']}"
+            answer["downloads"] = {name: f"{link}/{name}" for name in ("design-report.pdf", "answer.json")}
+            if answer["estimate"]:
+                answer["downloads"].update({name: f"{link}/{name}" for name in ("boq.csv", "bar-schedule.csv", "rate-analysis.csv")})
+            return self.respond(json.dumps(answer, ensure_ascii=False, allow_nan=False), "application/json")
         if self.path == "/intake":
             return self.import_intake()
         if self.path == "/verify":
@@ -887,6 +905,76 @@ a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
 </section>
 
 <div id="workspace">
+<section><h2>Abutment design query</h2>
+<form id="abutment-query-form">
+<p>Submit your question with the data you have, or load a synthetic example to see the required entries.</p>
+<label>Project name<input name="project" maxlength="100"></label>
+<label>Design query<textarea name="query" rows="3" maxlength="2000" required></textarea></label>
+<label>Abutment type<select name="abutment_type"><option value="">Undecided</option>
+<option value="cantilever">Cantilever</option><option value="gravity">Gravity</option></select></label>
+<label>Archive reference<select name="reference_case"><option value="">None selected</option>
+<option value="som">SOM</option><option value="bedach">BEDACH dispatch</option></select></label>
+<div class="grid">{''.join(number_input(key, label) for key, label in FOOTING_INPUTS.items())}</div>
+<label>Measured estimate JSON (optional)<textarea name="takeoff" rows="4"></textarea></label>
+<p><button type="submit">Generate review PDF</button>
+<button id="abutment-query-example" type="button">Load synthetic example</button></p>
+<p id="abutment-query-status" role="status"></p><ul id="abutment-query-results"></ul>
+</form></section>
+<script>
+const abutmentQuery = document.querySelector("#abutment-query-form");
+document.querySelector("#abutment-query-example").addEventListener("click", () => {{
+  const fields = {{
+    project: "Synthetic cantilever trial",
+    query: "Check this illustrative footing and price the measured concrete.",
+    abutment_type: "cantilever", compression_kn: 1200, width_m: 4, length_m: 5,
+    moment_x_knm: 30, moment_y_knm: 45, sbc_kpa: 200
+  }};
+  for (const [name, value] of Object.entries(fields)) abutmentQuery.elements.namedItem(name).value = value;
+  abutmentQuery.elements.namedItem("takeoff").value = JSON.stringify({{
+    project: fields.project, currency: "INR", rate_basis: "Synthetic example",
+    volumes: [{{item: "C-1", description: "Footing concrete", reference: "Synthetic drawing F-1",
+      count: 1, length_m: 5, width_m: 4, depth_m: 0.5, rate_per_m3: 3000}}]
+  }}, null, 2);
+}});
+abutmentQuery.addEventListener("submit", async event => {{
+  event.preventDefault();
+  const status = document.querySelector("#abutment-query-status");
+  const results = document.querySelector("#abutment-query-results");
+  results.replaceChildren();
+  status.textContent = "Generating report…";
+  const button = abutmentQuery.querySelector("button");
+  button.disabled = true;
+  try {{
+    const data = Object.fromEntries(new FormData(abutmentQuery));
+    const footing = {{}};
+    for (const input of abutmentQuery.querySelectorAll('input[type="number"]')) {{
+      if (data[input.name] !== "") footing[input.name] = Number(data[input.name]);
+      delete data[input.name];
+    }}
+    data.footing = footing;
+    data.takeoff = data.takeoff.trim() ? JSON.parse(data.takeoff) : null;
+    const response = await fetch("/design-queries", {{method: "POST",
+      headers: {{"Content-Type": "application/json"}}, body: JSON.stringify(data)}});
+    if (!response.ok) throw Error("Check the submitted inputs and try again.");
+    const answer = await response.json();
+    status.textContent = answer.open_items.length ? "Draft saved. Inputs or checks are due." : "Trial and estimate saved for review.";
+    for (const item of answer.open_items) {{
+      const li = document.createElement("li");
+      li.textContent = item;
+      results.append(li);
+    }}
+    for (const [name, url] of Object.entries(answer.downloads)) {{
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.textContent = name;
+      link.href = url;
+      li.append(link);
+      results.append(li);
+    }}
+  }} catch (error) {{ status.textContent = error.message; }}
+  finally {{ button.disabled = false; }}
+}});
+</script>
 <nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
  &middot; <a href="/review-gate">Release acceptance</a></p></nav>
 <div style="margin-top:20px">

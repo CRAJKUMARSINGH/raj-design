@@ -6,6 +6,8 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+The offline abutment query now records each request and returns a dated A4 landscape review PDF with technical findings and a measured estimate where available. All 453 synthetic endpoint tests passed. Of these, 75 produced a footing trial and priced estimate and 378 recorded missing inputs or due checks. The result is a preliminary footing and estimate workflow. Full structural design and acceptance remain open. [Run record and evidence](CREAT.MD)
+
 ### Clean GitHub release verification · 2 December 2026
 
 The [public GitHub source ZIP](https://github.com/CRAJKUMARSINGH/raj-design/archive/refs/heads/main.zip) contains all 31 files in `SOURCE-SHA256.txt` and matches every recorded hash. A clean offline install succeeded using the pinned Windows dependencies. The [GitHub Windows run](https://github.com/CRAJKUMARSINGH/raj-design/actions/runs/46822156584) passed dependency installation, source integrity, the 174-test suite, the offline HTTP workflow and all five publish checks. The first hosted run exposed a Windows archive-path mismatch. Both sides of the containment check now use resolved paths.
