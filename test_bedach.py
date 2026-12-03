@@ -142,3 +142,32 @@ class BedachTests(unittest.TestCase):
             self.assertEqual(load_workbook(copy)["Tech Report"].array_formulae, {"D3": "D3:K3"})
             self.assertEqual(len(write_workbook(submersible, copy, {})), 11)
             self.assertIn("Bridge measurements", load_workbook(copy).sheetnames)
+
+
+class TestArchivedSkewLoadBenchmark(unittest.TestCase):
+    def test_compatible_and_incompatible_archived_load_chains(self):
+        from bedach import review_skew_load_benchmark
+        from integration import BEDACH_SOURCES
+        from workbook import load_source_workbook
+
+        for key, should_replay in (("bedach-high", True), ("bedach-submersible", False)):
+            with self.subTest(case=key):
+                archived = load_source_workbook(BEDACH_SOURCES[key], data_only=True)
+                formulas = load_source_workbook(BEDACH_SOURCES[key])
+                try:
+                    result = review_skew_load_benchmark(archived, formulas)
+                    self.assertEqual(result["skew_deg"], 30)
+                    self.assertAlmostEqual(result["cosine_delta"], 0.0001326906210243)
+                    self.assertEqual(result["structural_skew"]["status"], "withheld")
+                    replay = result["live_load_assembly"]
+                    if should_replay:
+                        self.assertTrue(replay["matches"])
+                        self.assertAlmostEqual(replay["recomputed_kn"], 788.2663473053892)
+                        formulas["LLOAD"]["I173"] = "=I170+I171"
+                        modified = review_skew_load_benchmark(archived, formulas)
+                        self.assertIn("LLOAD!I173", modified["live_load_assembly"]["source_formula_differences"])
+                    else:
+                        self.assertEqual(replay["status"], "withheld")
+                finally:
+                    archived.close()
+                    formulas.close()

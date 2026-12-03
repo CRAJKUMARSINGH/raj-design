@@ -14,11 +14,12 @@ from openpyxl.utils import column_index_from_string
 from pypdf import PdfReader
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
-from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
+from pdf_layout import (CONTENT_WIDTH, MARGIN_PT, PAGE_H, PAGE_SIZE, PAGE_W,
+                        SUBHEADER_Y, page_furniture)
 from reportlab.platypus import Paragraph
 
 from archive_drawings import available_drawings, merge_archive_drawings
@@ -75,10 +76,9 @@ BEDACH_SECTION_SHEETS = {
     19: ESTIMATE_SHEETS,
 }
 
-PAGE_W, PAGE_H = landscape(A4)
-MARGIN = 30
-TOP = PAGE_H - 57
-BOTTOM = 35
+MARGIN = MARGIN_PT
+TOP = PAGE_H - MARGIN_PT
+BOTTOM = MARGIN_PT
 INK = colors.HexColor("#18364b")
 RULE = colors.HexColor("#d4dfe6")
 TEAL = colors.HexColor("#156d73")
@@ -87,23 +87,16 @@ RECONSTRUCTED_CHECK_MESSAGE = "Check withheld: reconstructed inputs require engi
 
 class ReviewCanvas(Canvas):
     def __init__(self, path, case):
-        super().__init__(path if isinstance(path, BytesIO) else str(path), pagesize=landscape(A4))
+        super().__init__(path if isinstance(path, BytesIO) else str(path), pagesize=PAGE_SIZE)
         self.case = case
 
 
 def header(pdf, section, title):
-    pdf.setFillColor(INK)
-    pdf.setFont("Helvetica-Bold", 13)
-    pdf.drawString(MARGIN, PAGE_H - 24, title)
+    page_furniture(pdf, title, subtitle=section)
     pdf.setFont("Helvetica", 8)
-    pdf.drawString(MARGIN, PAGE_H - 39, section)
+    pdf.setFillColor(INK)
     river = pdf.case.split("-")[0].upper()
-    pdf.drawRightString(PAGE_W - MARGIN, PAGE_H - 39, f"{river} RIVER | LEGACY REVIEW")
-    pdf.setStrokeColor(RULE)
-    pdf.line(MARGIN, PAGE_H - 45, PAGE_W - MARGIN, PAGE_H - 45)
-    pdf.drawString(MARGIN, 19, "ENGINEERING REVIEW REQUIRED | NOT FOR CONSTRUCTION")
-    pdf.drawRightString(PAGE_W - MARGIN, 19, str(pdf.getPageNumber()))
-
+    pdf.drawRightString(PAGE_W - MARGIN, SUBHEADER_Y, f"{river} RIVER | LEGACY REVIEW")
 
 def withheld_check_keys(checks):
     return {tuple(item.rsplit("!", 1)) if isinstance(item, str) else item for item in checks}
@@ -361,9 +354,10 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
             ("Deck level (m)", display_number(note["M8"].value, decimals=3)),
             ("Spans in preamble", spans[1] if spans else "Unavailable"),
         )):
-            x = MARGIN + index * 267
+            card_step = CONTENT_WIDTH / 3
+            x = MARGIN + index * card_step
             pdf.setFillColor(colors.HexColor("#eaf3f3"))
-            pdf.roundRect(x, TOP - 46, 247, 42, 4, fill=1, stroke=0)
+            pdf.roundRect(x, TOP - 46, card_step - 10, 42, 4, fill=1, stroke=0)
             pdf.setFillColor(TEAL)
             pdf.setFont("Helvetica", 8)
             pdf.drawString(x + 10, TOP - 18, label)
@@ -436,6 +430,8 @@ def print_reconstruction_evidence(pdf, evidence):
     pdf.addOutlineEntry("Formula reconstruction evidence", "reconstruction-evidence")
     columns = (("Cell", 100), ("Original", 205), ("Replayed formula", 150),
                ("Local source evidence", 165), ("Basis", 160))
+    scale = CONTENT_WIDTH / sum(width for _, width in columns)
+    columns = tuple((label, width * scale) for label, width in columns)
     xs = list(accumulate((width for _, width in columns), initial=MARGIN))
     y = TOP - 18
     pdf.setFont("Helvetica", 9)
@@ -490,7 +486,7 @@ def bedach_review_summary(pdf, number, review):
         heading = "Cantilever abutments and return walls"
         caption = "Eccentricity screen using the archived axial load, longitudinal moment and footing length."
         columns = ("Worksheet", "Length (m)", "Ecc. (m)", "Source pressure", "Contact screen", "Model peak")
-        positions = (40, 265, 328, 393, 512, 733)
+        positions = (MARGIN + 8, 265, 328, 393, 512, 733)
         entries = []
         for row in review["abutment_review"]:
             peak = (row.get("uniaxial_contact") or {}).get("q_max_kpa")
@@ -508,7 +504,7 @@ def bedach_review_summary(pdf, number, review):
         estimate = review["estimate_review"]
         caption = estimate["basis"]
         columns = ("Source", "Amount (INR)", "Reference")
-        positions = (40, 425, 595)
+        positions = (MARGIN + 8, 425, 595)
         entries = [
             ("Recomputed quantity × rate total", display_number(estimate["abstract_recomputed_inr"]), "Priced lines in Abstract"),
             ("Archived cost abstract", display_number(estimate["abstract_archived_inr"]), estimate["abstract_cell"]),
@@ -812,6 +808,56 @@ def print_reference_plates(pdf):
         pdf.showPage()
 
 
+def print_som_live_load_evidence(pdf, evidence):
+    header(pdf, "3. Stability Check for Pier in Different Load Cases", "SOM live-load reaction assembly")
+    pdf.setFont("Helvetica", 10)
+    if evidence.get("status") == "withheld":
+        pdf.drawString(MARGIN, TOP - 18, "Verification withheld: " + evidence["reason"])
+        pdf.showPage()
+        return
+    pdf.drawString(MARGIN, TOP - 18, evidence["basis"])
+    pdf.drawString(MARGIN, TOP - 33, evidence["scope"])
+    columns = (MARGIN, MARGIN + 140, MARGIN + 370, MARGIN + 500, MARGIN + 620)
+    pdf.setFont("Helvetica-Bold", 9)
+    for x, label in zip(columns, ("Worksheet", "Upstream LLOAD components", "Recomputed (t)",
+                                  "Worksheet (t)", "Envelope status")):
+        pdf.drawString(x, TOP - 61, label)
+    pdf.setFont("Helvetica", 9)
+    for index, cell in enumerate(evidence["cases"]):
+        entries = (cell["source"], ", ".join(cell["components_t"]),
+                   display_number(cell["recomputed_t"], decimals=4), display_number(cell["worksheet_t"], decimals=4),
+                   "Reference only" if not cell["applicable"] else "Included")
+        for x, field in zip(columns, entries):
+            pdf.drawString(x, TOP - 82 - index * 18, field)
+    pdf.drawString(MARGIN, TOP - 184,
+                   f"Recomputed maximum: {evidence['recomputed_kn']:.3f} kN from {evidence['governing_source']}.")
+    pdf.drawString(MARGIN, TOP - 200,
+                   "Assembly agrees with worksheet" if evidence["matches"] else "Assembly discrepancy requires review")
+    pdf.showPage()
+
+
+def print_bedach_skew_evidence(pdf, evidence):
+    header(pdf, "3. Stability Check for Pier in Different Load Cases", "BEDACH archived skew and live-load evidence")
+    pdf.setFont("Helvetica", 10)
+    lines = [
+        f"{evidence['sheet']} | E5 right effective span: {evidence['right_effective_span_m']} m; "
+        f"E6 centre spacing: {evidence['span_cc_m']} m; J5 skew: {evidence['skew_deg']} degrees.",
+        f"J7 archived cosine: {display_number(evidence['archived_cosine'], decimals=9)}; "
+        f"recomputed: {display_number(evidence['recomputed_cosine'], decimals=9)}; "
+        f"archived minus recomputed: {display_number(evidence['cosine_delta'], decimals=9)}.",
+        evidence["structural_skew"]["reason"],
+    ]
+    assembly = evidence["live_load_assembly"]
+    if assembly.get("status") == "withheld":
+        lines.append(assembly["reason"])
+    else:
+        status = "matches LL-ABSTRACT K2" if assembly["matches"] else "differs from the archived summary"
+        lines.append(f"Archived reaction assembly: {assembly['recomputed_kn']:.3f} kN; {status}.")
+    for row, line in enumerate(lines, 1):
+        pdf.drawString(MARGIN, TOP - 18 * row, line)
+    pdf.showPage()
+
+
 def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=(),
            composition=None):
     book = load_workbook(source, data_only=True, rich_text=True)
@@ -861,10 +907,16 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
             )
             print_sheet(pdf, book, book[name], assets[name], f"{number}. {title}",
                         bookmark, outline_level=int(child), withheld_checks=withheld_checks)
+        if is_bedach and number == 3 and (review or {}).get("skew_load_benchmark"):
+            print_bedach_skew_evidence(pdf, review["skew_load_benchmark"])
         if is_bedach and number == 10:
             print_sbc_exhibits(pdf, source)
         if case == "som" and number == 2:
             print_hydraulic_summary(pdf, book)
+        if case == "som" and number == 3:
+            load_evidence = (review or {}).get("structural_comparison", {}).get("upstream_live_load_envelope")
+            if load_evidence:
+                print_som_live_load_evidence(pdf, load_evidence)
         if case == "som" and number == 5 and review and "bearing_review" in review:
             print_som_bearing_review(pdf, review["bearing_review"])
             if "shear_width_review" in review:

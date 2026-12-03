@@ -1,7 +1,7 @@
 """Cross-check archived BEDACH estimate and footing worksheets."""
 
 import csv
-from math import fsum, isclose, isfinite, prod
+from math import cos, fsum, isclose, isfinite, prod, radians
 
 from foundation import uniaxial_contact
 
@@ -14,6 +14,42 @@ ABUTMENT_FOOTINGS = {
 
 def numeric(value):
     return type(value) in (int, float) and isfinite(value)
+
+
+def review_skew_load_benchmark(book, formula_book):
+    """Record BEDACH skew provenance and replay the live-load assembly where source formulas agree."""
+    from structural import verify_som_governing_reaction
+
+    sheet = book["STABILITY CHECK FOR PIER"]
+    angle, factor = sheet["J5"].value, sheet["J7"].value
+    geometric = cos(radians(angle)) if numeric(angle) and abs(angle) < 90 else None
+    evidence = {
+        "sheet": sheet.title, "right_effective_span_m": sheet["E5"].value,
+        "span_cc_m": sheet["E6"].value, "skew_deg": angle, "archived_cosine": factor,
+        "recomputed_cosine": geometric,
+        "cosine_delta": factor - geometric if geometric is not None and numeric(factor) else None,
+        "source_cells": ["E5", "E6", "J5", "J7"],
+        "structural_skew": {"status": "withheld", "reason": "The archive does not validate skew load redistribution."},
+    }
+    expected = {
+        "LLOAD": {"I173": "=ROUND(I170+I171,0)", "I204": "=I201+I202", "H228": "=H225+H226",
+                  "H252": "=H249+H250", "H273": "=0.9*(I201+I171)", "H274": "=0.9*(I202+I170)"},
+        "loadsumm ": {"C13": "=LLOAD!I173", "C14": "=LLOAD!I204", "C15": "=LLOAD!H228",
+                      "C16": "=LLOAD!H252", "C17": "=LLOAD!H273+LLOAD!H274"},
+        "LL-ABSTRACT": {"H2": "=MAX('loadsumm '!C13,'loadsumm '!C14,'loadsumm '!C15,'loadsumm '!C17)",
+                        "K2": "=H2*10"},
+    }
+    differences = [f"{name}!{cell}" for name, cells in expected.items() for cell, formula in cells.items()
+                   if formula_book[name][cell].value != formula]
+    if differences:
+        evidence["live_load_assembly"] = {"status": "withheld", "source_formula_differences": differences,
+                                          "reason": "The archived formula chain differs from the verified assembly."}
+    else:
+        try:
+            evidence["live_load_assembly"] = verify_som_governing_reaction(book, archive="BEDACH")
+        except ValueError as error:
+            evidence["live_load_assembly"] = {"status": "withheld", "reason": str(error)}
+    return evidence
 
 
 def review_estimate(book, csv_path):

@@ -6,7 +6,13 @@ Save every design request and artifact-producing test run locally under `outputs
 
 Run `python verify_synthetic_bridges.py` from the repository root for 453 deterministic bridge trials or add `--quick` for 30 representative trials. The suite writes `per-engineer.csv` and `summary.json`, with the posted intake XLSX, exact JSON and audit retained under each case folder. Replay one case with `python verify_synthetic_bridges.py --replay <case-folder>/input/submitted.json`. An execution pass means the checks behaved as expected. A partial design means the available preliminary components ran and full bridge design remains open.
 
+Use `python verify_synthetic_bridges.py --bsr` for the Rajasthan PWD 2025-26 rate replay. In the takeoff form, select a saved INR intake with its estimate date and use the exact `rate_item` code for a matching measured line. The registry supports `raj-bsr:11.4-v` for M25 open-foundation concrete, `raj-bsr:11.7` for installed HYSD foundation steel, and `raj-bsr:13.1-ii` for M25 superstructure concrete. Choose a code only when the item scope and schedule apply. The codes resolve from 1 April 2025 to 31 March 2026 for Rajasthan PWD road and bridge works other than NH and PMGSY. The takeoff provenance download records the item, effective date, PDF filename and page, printed rate and unit, and any unit conversion. Unsupported or out-of-period codes stay unpriced.
+
+
 The localhost **Abutment design query** provides an offline review PDF with an index, technical report and estimate.
+
+For the JSON abutment query, use `footing_measurement` with `item`, `count`, `thickness_m`, and a measurement `reference` to extend `takeoff` with a gross rectangular footing line. The width and length come from the submitted `footing`. Submit reinforcement as measured `takeoff.bars` with drawing references, quantities, cut lengths and unit masses. A missing thickness withholds the concrete line and preserves any valid submitted bar takeoff. Biaxial uplift and settlement decisions remain subject to verified engineering inputs.
+
 
 RAJ-DESIGN is an offline Windows bridge design review application. It recalculates the supplied SOM, SIRVAL and BEDACH workbook formulas, produces workbook-derived reports, and generates preliminary plan and elevation drawings. The current build is for engineering review. The V1.0 gate is open in [STATUS.md](STATUS.md).
 
@@ -109,6 +115,8 @@ To bring deck concrete into a takeoff, select an existing preliminary geometry, 
 .venv\Scripts\python.exe verify_artifacts.py
 .venv\Scripts\python.exe verify_http.py
 ```
+
+Generated engineering PDFs use A4 landscape with a 15 mm content margin on each edge. Running headers and review footers sit in the margin bands. Preserved source PDFs retain their original page geometry.
 
 `design-report.pdf` is the landscape worksheet publication. `recalculated.xlsx` retains the original workbook parts and writes fresh values to worksheet formula caches. `legacy.csv` and `legacy.pdf` contain the cell audit. `audit.json` records input overrides, compatibility edits, counts, reconstruction evidence, withheld checks and selected named-function results. SIRVAL also exports its historical estimate workbook and audit. Formula inventory and print settings appear under `output/source-inventory/`.
 

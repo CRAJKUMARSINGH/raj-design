@@ -165,6 +165,44 @@ def ll_abstract_governing(load_summary) -> dict:
     }
 
 
+def verify_som_governing_reaction(book, *, archive="SOM"):
+    """Reassemble the verified legacy live-load envelope from upstream reaction components."""
+    from math import isclose
+    from hydraulics import decimal_round
+
+    loads, summary, abstract = book["LLOAD"], book["loadsumm "], book["LL-ABSTRACT"]
+    cases = []
+    for summary_row, cells, applicable in (
+        (13, ("I170", "I171"), True), (14, ("I201", "I202"), True),
+        (15, ("H225", "H226"), True), (16, ("H249", "H250"), False),
+        (17, ("I201", "I171", "I202", "I170"), True),
+    ):
+        components = {cell: loads[cell].value for cell in cells}
+        if any(type(value) not in (float, int) or not isfinite(value) or value < 0
+               for value in components.values()):
+            raise ValueError(f"Invalid upstream LLOAD reaction for loadsumm C{summary_row}.")
+        values = list(components.values())
+        if summary_row == 13:
+            reaction = decimal_round(sum(values), 0)
+        elif summary_row == 17:
+            reaction = .9 * sum(values[:2]) + .9 * sum(values[2:])
+        else:
+            reaction = sum(values)
+        published = summary[f"C{summary_row}"].value
+        cases.append({"source": f"'loadsumm '!C{summary_row}", "upstream_sheet": "LLOAD",
+                      "components_t": components, "applicable": applicable, "recomputed_t": reaction,
+                      "worksheet_t": published, "matches": type(published) in (float, int)
+                      and isclose(reaction, published, rel_tol=1e-10, abs_tol=1e-9)})
+    governing = max((case for case in cases if case["applicable"]), key=lambda case: case["recomputed_t"])
+    source = abstract["K2"].value
+    reaction_kn = governing["recomputed_t"] * 10
+    return {"basis": f"{archive} LLOAD assembly and LL-ABSTRACT H2/K2; archived 10 kN/t convention.",
+            "cases": cases, "governing_source": governing["source"], "recomputed_kn": reaction_kn,
+            "worksheet_kn": source, "matches": all(case["matches"] for case in cases)
+            and type(source) in (float, int) and isclose(reaction_kn, source, rel_tol=1e-10, abs_tol=1e-8),
+            "scope": "Upstream reaction assembly only. Axle positioning and governing design combinations require verification."}
+
+
 def compare_structural(book) -> dict:
     """Compare named structural calculations with the active SOM worksheet outputs."""
     from math import isclose
@@ -191,6 +229,10 @@ def compare_structural(book) -> dict:
         "hoop_d88_provided_mm2": comparison(steel, "D88", hoop["ash_provided_mm2"]),
     }
 
+    try:
+        results["upstream_live_load_envelope"] = verify_som_governing_reaction(book)
+    except (KeyError, ValueError) as error:
+        results["upstream_live_load_envelope"] = {"status": "withheld", "reason": str(error)}
     results["pier_steel_check"] = compare_pier_minimum_steel(steel)
 
     return results

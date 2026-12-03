@@ -6,6 +6,40 @@ import unittest
 from pathlib import Path
 
 
+class TestGeneratedPdfLayout(unittest.TestCase):
+    def test_story_frame_has_exact_unpadded_margins(self):
+        from io import BytesIO
+        from pypdf import PdfReader
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.platypus import Paragraph
+        from pdf_layout import MARGIN_PT, PAGE_SIZE, review_document
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.pdf"
+            document = review_document(path, "Layout contract")
+            frame = document.pageTemplates[0].frames[0]
+            margin = 15 * 72 / 25.4
+            self.assertAlmostEqual(MARGIN_PT, margin)
+            for x, y in ((frame._x1, frame._y1), (PAGE_SIZE[0] - frame._x2, PAGE_SIZE[1] - frame._y2)):
+                self.assertAlmostEqual(x, margin)
+                self.assertAlmostEqual(y, margin)
+            self.assertEqual((frame._leftPadding, frame._rightPadding, frame._topPadding, frame._bottomPadding),
+                             (0, 0, 0, 0))
+            document.build([Paragraph("Review content", getSampleStyleSheet()["BodyText"])])
+            page = PdfReader(BytesIO(path.read_bytes())).pages[0]
+            self.assertAlmostEqual(float(page.mediabox.width), PAGE_SIZE[0], places=3)
+            self.assertAlmostEqual(float(page.mediabox.height), PAGE_SIZE[1], places=3)
+            self.assertIn("ENGINEERING REVIEW REQUIRED", page.extract_text())
+
+    def test_review_canvas_uses_the_same_page_bounds(self):
+        from pdf_layout import MARGIN_PT, PAGE_H
+        from template_report import BOTTOM, MARGIN, TOP
+
+        self.assertEqual(MARGIN, MARGIN_PT)
+        self.assertEqual(BOTTOM, MARGIN_PT)
+        self.assertEqual(TOP, PAGE_H - MARGIN_PT)
+
+
 class TestPrintParityMissingFiles(unittest.TestCase):
     def test_missing_source(self):
         from print_parity import print_parity_check

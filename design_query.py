@@ -9,13 +9,13 @@ import re
 from uuid import uuid4
 
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+from reportlab.platypus import LongTable, PageBreak, Paragraph, Spacer, TableStyle
 
 from design import footing
 from drawings import trial_outline
 from foundation import footing_contact_evidence
+from pdf_layout import CONTENT_WIDTH, review_document
 from takeoff import calculate, expand_footing_volume, export_takeoff
 
 
@@ -96,6 +96,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
 
     estimate = None
     measured_footing = None
+    footing_quantity_withheld = False
     try:
         if estimate_requested and request.get("takeoff") is None:
             gaps.append("Supply measured estimate items and the applicable rates.")
@@ -106,10 +107,14 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
                     takeoff = expand_footing_volume(takeoff, dimensions, request["footing_measurement"])
                     measured_footing = takeoff["volumes"][-1]
                 except ValueError as error:
+                    footing_quantity_withheld = True
                     gaps.append(f"Footing quantity withheld: {error}")
             estimate = calculate(takeoff)
             if estimate[0]["Project"] != project:
                 raise ValueError("Use the same project name for the query and the estimate.")
+            if footing_quantity_withheld:
+                estimate[0]["Total"] = None
+                estimate[0]["Footing quantity"] = "Withheld"
             if estimate[0]["Unpriced lines"]:
                 gaps.append("Supply rates for the unpriced estimate lines.")
             if rate_diagnostics:
@@ -147,14 +152,14 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
 def report(path, request, answer, boq, bridge_sections=None):
     styles = getSampleStyleSheet()
     styles["Heading3"].keepWithNext = True
-    doc = SimpleDocTemplate(str(path), pagesize=landscape(A4), leftMargin=36, rightMargin=36,
-                            topMargin=34, bottomMargin=37, title="RAJ-DESIGN | Abutment trial")
+    doc = review_document(path, "RAJ-DESIGN | Abutment trial")
     def paragraph(value, style="BodyText"):
         return Paragraph(escape(str(value)), styles[style])
 
     def table(headers, rows, widths):
         cells = [[paragraph(value) for value in row] for row in [headers, *rows]]
-        return LongTable(cells, colWidths=widths, repeatRows=1, style=TableStyle([
+        scale = CONTENT_WIDTH / sum(widths)
+        return LongTable(cells, colWidths=[width * scale for width in widths], repeatRows=1, style=TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#CFE2EA")),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#F1F6F8"), colors.white]),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -217,15 +222,13 @@ def report(path, request, answer, boq, bridge_sections=None):
         story.extend(paragraph(line) for line in bridge_sections.get("estimate_scope", ()))
     estimate = answer["estimate"]
     if estimate:
-        story.append(paragraph(f"{estimate['Currency']} | {estimate['Rate basis']} | Total: {estimate['Total'] or 'Awaiting complete rates'}"))
+        pending_total = ("Awaiting footing quantity" if estimate.get("Footing quantity") == "Withheld"
+                         else "Awaiting complete rates")
+        story.append(paragraph(f"{estimate['Currency']} | {estimate['Rate basis']} | Total: {estimate['Total'] or pending_total}"))
         story.append(table(["Item", "Description", "Reference", "Unit", "Quantity", "Rate", "Amount"],
                            [row[1:] for row in boq], [61, 148, 168, 46, 86, 92, 126]))
     elif request.get("estimate_requested", True):
         story.append(paragraph("Estimate withheld pending measurements and rate inputs."))
     else:
         story.append(paragraph("Estimate declined in the submitted request."))
-    def footer(canvas, document):
-        canvas.setFont("Helvetica", 9)
-        canvas.drawString(36, 19, "RAJ-DESIGN | ENGINEERING REVIEW REQUIRED")
-        canvas.drawRightString(landscape(A4)[0] - 36, 19, f"Page {document.page}")
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    doc.build(story)

@@ -372,7 +372,7 @@ confirm load cases and footing geometry before comparing stresses.</p>
                     if source is None:
                         raise ValueError("Choose a saved run that contains deck geometry.")
                 inputs = expand_deck_volume(inputs, source=source)
-                rate_diagnostics = []
+                rate_diagnostics, resolved_rates = [], []
                 rate_intake = data.get("rate_intake", [""])[0]
                 if rate_intake:
                     with closing(database()) as db:
@@ -380,7 +380,8 @@ confirm load cases and footing geometry before comparing stresses.</p>
                                             (rate_intake,)).fetchone()
                     if not record:
                         raise ValueError("Select a saved intake for the rate schedule.")
-                    inputs = apply_intake_rates(inputs, json.loads(record[0]), diagnostics=rate_diagnostics)
+                    inputs = apply_intake_rates(inputs, json.loads(record[0]), diagnostics=rate_diagnostics,
+                                                resolved_rates=resolved_rates)
                 takeoff = calculate_takeoff(inputs)
                 if rate_diagnostics:
                     takeoff[0]["Unavailable scheduled rates"] = rate_diagnostics
@@ -429,6 +430,7 @@ confirm load cases and footing geometry before comparing stresses.</p>
                 (folder / "takeoff-provenance.json").write_text(json.dumps({
                     "submitted": submitted_takeoff, "geometry_run": geometry_run or None,
                     "rate_intake": rate_intake or None, "rate_diagnostics": rate_diagnostics,
+                    "resolved_rates": resolved_rates,
                 }, indent=2, allow_nan=False), encoding="utf-8")
             else:
                 results = audit(folder, project)

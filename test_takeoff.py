@@ -61,3 +61,29 @@ class TakeoffTests(unittest.TestCase):
             self.assertAlmostEqual(item["named"], item["workbook"])
         self.assertAlmostEqual(result["gross_circular_area_mm2"], 804.247719, places=5)
         self.assertEqual(result["uplift_area_factor"]["source_meaning"], "Number of spans")
+
+
+class TestWithheldFootingEstimate(unittest.TestCase):
+    def test_missing_footing_thickness_keeps_only_the_priced_subtotal(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from design_query import run_design_query
+
+        project = "Synthetic trial"
+        request = {
+            "project": project, "query": "Review measured bar cuts and footing quantity.",
+            "abutment_type": "cantilever", "footing": {"width_m": 2, "length_m": 2},
+            "footing_measurement": {"item": "F1", "count": 2, "reference": "Trial F1; thickness due"},
+            "takeoff": {"project": project, "currency": "INR", "rate_basis": "Test input only",
+                        "bars": [{"member": "Footing", "mark": "B1", "reference": "Trial B1",
+                                  "count": 2, "diameter_mm": 16, "cut_length_mm": 1000,
+                                  "unit_mass_kg_m": 1.58, "rate_per_kg": 92}]},
+        }
+        with TemporaryDirectory() as folder:
+            answer = run_design_query(Path(folder), request)
+        self.assertEqual(answer["estimate"]["Priced subtotal"], "290.72")
+        self.assertEqual(answer["estimate"]["Bar mass (kg)"], "3.16")
+        self.assertIsNone(answer["estimate"]["Total"])
+        self.assertEqual(answer["estimate"]["Footing quantity"], "Withheld")
+        self.assertIsNone(answer["footing_measurement_used"])
+        self.assertIn("Footing quantity withheld", " ".join(answer["open_items"]))

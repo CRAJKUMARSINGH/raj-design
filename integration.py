@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from anchorage import review_som_anchorage
 from annexures import annexure_register
 from archive_drawings import available_drawings
-from bedach import review_estimate, review_footings, review_measurements
+from bedach import review_estimate, review_footings, review_measurements, review_skew_load_benchmark
 from drawings import export_legacy_geometry
 from engine import calculate, sheet_values
 from foundation import review_som_bearing, review_som_shear_width
@@ -143,6 +143,10 @@ def audit(out, project):
                  "compiled_reference_page": drawing.reference_page}
                 for drawing in (() if project.overrides else available_drawings())
             ]
+            try:
+                metadata["structural_comparison"] = compare_structural(calculated)
+            except (ValueError, TypeError, KeyError) as error:
+                metadata["structural_comparison_unavailable"] = str(error)
             metadata["sheet_composition"] = compose_for_case("som", include_estimate=False)
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
                                                review=metadata,
@@ -162,10 +166,6 @@ def audit(out, project):
                     metadata[key] = review(calculated)
                 except (ValueError, TypeError) as error:
                     metadata[f"{key}_unavailable"] = str(error)
-            try:
-                metadata["structural_comparison"] = compare_structural(calculated)
-            except (ValueError, TypeError, KeyError) as error:
-                metadata["structural_comparison_unavailable"] = str(error)
         elif project.case == "sirval":
             anchorage, evidence = deck_anchorage_repairs(SIRVAL, "sirval", SOM)
             metadata = run_workbook(SIRVAL, stage, {}, reconstructed=anchorage,
@@ -202,6 +202,11 @@ def audit(out, project):
             calculated = load_workbook(stage / "recalculated.xlsx", data_only=True)
             metadata["shear_review"] = workbook_shear_review(calculated)
             metadata["abutment_review"] = review_footings(archived)
+            with_forms = load_source_workbook(source)
+            try:
+                metadata["skew_load_benchmark"] = review_skew_load_benchmark(archived, with_forms)
+            finally:
+                with_forms.close()
             metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
             metadata["measurement_review"] = review_measurements(archived, stage / "measurements.csv")
             metadata["sheet_composition"] = compose_for_case(project.case, include_estimate=True)

@@ -6,6 +6,15 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Shared A4 landscape PDF layout · 3 December 2026
+
+The workbook publication, calculation register and abutment query now share a 15 mm content boundary on all four sides and running headers and footers in the margin bands. The calculation and query frames use zero extra padding, while worksheet columns, estimate tables and the reconstruction evidence scale to the usable width. Source PDFs retain their original geometry.
+
+The Windows worktree passed 234 unit tests and the loopback HTTP suite. Seven supplied workbook scenarios completed with zero unresolved rows. Independent checks verified A4 landscape and margin-rule coordinates across 15 PDFs and 2,378 pages, verified regenerated OOXML assets, and matched all 31 original source hashes. Representative pages were rendered and inspected. Poppler still reports a display-font warning for Symbol. Evidence starts at `outputs/2026-12-03_185803_IST_pdf15-som/`.
+
+No engineering gate closed. Detailed live geometry and founding-level bindings, verified input mappings and annexures, and the contemporary code profile remain open.
+
+
 ### Live SOM arrangement verification · 3 December 2026
 
 The active arrangement now draws HFL from `STABILITY CHECK FOR PIER!E8` and flood level with afflux from `afflux calculation!F79` in the report, elevation DXF and elevation SVG. The baseline showed 100.600 and 100.830 m RL. The HFL variant showed 101.600 and 102.520 m RL. The deck top remained 101.600 m. The raw DXF line coordinates match the workbook and the rendered PDF shows flood level with afflux crossing above the deck. The plan span and width stayed fixed in the HFL experiment.
@@ -15,6 +24,44 @@ The SBC-only replay used 12 t/m². The active bearing screen changed from within
 Additional isolated workbook replays verified Manning roughness (0.033 to 0.040, discharge 899.930 to 742.442 m³/s), silt factor (1.50 to 1.80, mean scour 5.820 to 5.470 m), and rock embedment (1.50 to 0.80 m, pier footing RL 91.970 to 92.670 m) in calculated cells and published worksheet text or summaries. None of these six replay audits showed unresolved rows. The embedment variant has 37 review rows and requires engineering review. The isolated code commit passed 227 unit tests and the Windows loopback HTTP suite. All 31 source hashes matched.
 
 Detailed pier, abutment and slab geometry, founding-level binding, and broader legacy input mappings still require independently verified source relationships. The separate geometry, composition and takeoff workflows do not automatically author changes into the legacy workbooks. No engineering gate closed.
+
+
+### Archived service actions and footing evidence · 3 December 2026
+
+The full Windows BSR replay passed 453/453 in 646.8 seconds. All designs remain Partial. The run retained 408 priced estimates, 801 PDF-traced prices, 376 matched pier pressures, 406 full-contact footing pressures, 30 exceedances and 15 uplift holds. It retained all 453 evidence indexes and the 408 Manning input reports. The foundation screen adds signed resultant offsets and the full-contact kern ratio. Interior biaxial uplift and settlement remain withheld. A resultant on or outside an edge is flagged separately.
+
+The SOM replay records signed service actions and bearing utilisation from their worksheet cells. Independent corner arithmetic matched the 11 archived service cases. The upstream C17 live-load envelope matched 788.266 kN. The workbook-derived PDF has 106 pages, with the updated bearing table on page 50. These are archived review screens. Whole-bridge demand and resistance, verified biaxial redistribution, settlement and complete detailing remain open.
+
+Measured footing inputs now generate a matching gross longitudinal section. Three HTTP cases checked dimensions, edge and interior uplift, and preservation of bars when thickness is absent. The 15 nominal-deck cases still lack measured thickness, counts and referenced BBS. The local measurement request register records the inputs due. All 229 unit tests passed. See `outputs/2026-12-03_172828_IST_synthetic-bridge-suite/` and `outputs/2026-12-03_172846_IST_som-archived-actions/`. No engineering gate closed.
+
+
+### BEDACH skew evidence and incomplete takeoffs (3 December 2026)
+
+The BEDACH high-level archive matches the verified legacy live-load formula chain and reproduces 788.266 kN at LL-ABSTRACT K2. Its 147-page workbook report publishes the archived 30-degree skew and the J7 cosine discrepancy on page 42. J7 is 0.866158094 against a recomputed 0.866025404. The benchmark records the discrepancy and withholds structural skew redistribution. The submersible archive has literal or different load-chain cells, so the independent assembly is withheld there. The SOM stale-summary perturbation regression remains in force.
+
+An explicitly requested footing measurement with incomplete dimensions now leaves the priced subtotal and valid bar quantities available while withholding the total. The 15 deck-only synthetic cases still need measured footing thickness, counts, and referenced bar schedules. Their submitted footprints are retained in the measurement-request register. No rates were added or changed.
+
+Evidence is recorded under `outputs/2026-12-03_173027_IST_bedach-high-skew-report/` and `outputs/2026-12-03_173028_IST_skew-contact-matched/`. All designs remain **Partial**. Governing design combinations, skew redistribution, biaxial partial contact, settlement, detailed drawings and complete workbook reporting remain open.
+
+
+### Continuous refinement · 3 December 2026
+
+Replayed the same 453 synthetic engineering inputs using the locally supplied Rajasthan PWD 2025–26 schedule for the dated test scenarios. At `850f887` with the recorded working-tree rate integration, 453/453 cases passed in 468.7 seconds on Windows and all designs remained **Partial**. Against the 17:01:31 baseline, priced trial estimates rose from 298 to 408, cases with missing rates fell from 110 to zero, and 45 estimate declines were retained. All 15 nominal-deck cases have a priced gross deck line and continue to withhold footing and bar quantities. All 801 resolved price lines record the exact PDF filename, page, item code and printed and converted units. The applicable schedule window is 1 April 2025 to 31 March 2026.
+
+The abutment trial now exposes the archived BEDACH one-axis compression-only contact diagnostic when exactly one moment is nonzero and linear full contact is lost. Two-axis uplift still withholds the contact result and bearing verdict. Settlement remains withheld for missing site-specific ground profiles, stiffness and criteria. The paired audit matched 376 pier and 406 full-contact footing pressures, including 15 signed-moment pier cases, and preserved 30 bearing-capacity exceedances and 15 uplift withholdings.
+
+The gross footing takeoff can join a measured thickness, count and drawing reference to the submitted footprint. It keeps separately measured bars and their reported lengths if thickness is missing. Four Windows loopback cases verified the linked quantity and contact paths. The suite retains all 453 evidence indexes, includes survey-station evidence in all 453 reports, and records the Manning model inputs in 408. The 227-unit-test rerun passed with run-local scratch after an initial missing temporary SIRVAL workbook. All 31 original source hashes matched.
+
+Evidence is under `outputs/2026-12-03_171552_IST_synthetic-bridge-suite/`. Priority remains independently verified whole-bridge demands and resistance, biaxial contact and settlement, the complete workbook-derived report, and drawing-led quantities and deductions. No engineering gate closed.
+
+
+### Archived load assembly and contact evidence (3 December 2026)
+
+The SOM audit independently assembles the archived live-load reactions from LLOAD upstream components. It compares all five loadsumm rows and reproduces 788.266 kN at LL-ABSTRACT K2. The three-lane row is retained as reference evidence outside the workbook envelope. A perturbation changes the reconstructed result and flags a stale worksheet summary. This verifies the archived assembly from its input components. Axle placement, governing design combinations and structural skew effects remain due.
+
+A matched 100-case rerun against the 17:08 BSR baseline passed. Priced trials remained 97, supplied footing and bar measurements remained 82, and deck-only estimates remained 15. All 15 signed-moment pier cases, 30 footing capacity exceedances and 15 uplift withholdings retained their expected outcomes. The rerun explicitly reports settlement withholding in 100 cases. Each of the 15 deck-only cases still requires footing thickness, count and quantity reference, and bar marks, counts, cuts, unit masses and references. The measured-footing path uses submitted data. The BSR rate bindings and engineering review status remain in force.
+
+The comparison and next-actions log are in `outputs/2026-12-03_172048_IST_continuous-refinement/`. The SOM workbook run produced a 106-page report with the verified live-load assembly table on page 38. Its audit retained 2,258 matches and 33 review rows. All 46 targeted tests passed. All designs remain **Partial**. Independent governing combinations, biaxial partial contact, settlement, detailed GAD and reinforcement, and full report evidence remain open.
 
 
 ### Post-suite refinement · 3 December 2026
@@ -27,6 +74,14 @@ The local comparison is under `outputs/2026-12-03_170131_IST_synthetic-bridge-su
 
 All designs remain **Partial**. Next priorities are the verified whole-bridge demand and resistance path, biaxial contact redistribution and settlement, and the source-bound workbook report with complete drawings and quantities. Applicable contemporary IRC/IS bindings, documented deductions and approved rate coverage are still due. The indexed evidence supplement runs through the synthetic/replay package. Linking the ordinary application report flow to a complete active bridge revision is open.
 
+
+### Rajasthan PWD BSR pricing replay (3 December 2026)
+
+The dated lookup now accepts three explicitly selected 2025-26 Rajasthan PWD codes from the supplied road and bridge schedule for works other than NH and PMGSY. PDF page 61 gives M25 open-foundation concrete at INR 3,940/m3 (item 11.4 V) and installed HYSD foundation reinforcement at INR 92,000/t (item 11.7). PDF page 66 gives M25 superstructure concrete at INR 4,794/m3 (item 13.1 II). The run audit records each source page, item, printed value and unit, normalized rate, applicable year and PDF hash.
+
+The full Windows BSR replay passed 453/453 in 360.6 seconds. Compared with the 16:39 baseline, priced estimates rose from 288 to 408 and missing-rate cases fell from 105 to zero. The increase includes 15 nominal gross-deck concrete estimates where other measurements remain due. Forty-five requests declined an estimate. The replay retained correct results for the 15 negative-moment pier cases, 30 footing capacity exceedances and 15 withheld uplift verdicts. The 225 unit tests, source-rate verification and BSR loopback pricing check passed. See `outputs/2026-12-03_170800_IST_synthetic-bridge-suite/` for individual runs and the comparison.
+
+All 453 designs remain **Partial**. The preliminary review package follows the original 18-section index where evidence exists. Verified governing load cases, skew and contact checks, full measurements, detailed GAD and reinforcement drawings, and the complete workbook-derived narrative remain open. Future BSR rows require scope, date and unit verification before binding.
 
 ### Synthetic bridge matrix · 3 December 2026
 

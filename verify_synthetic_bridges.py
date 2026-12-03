@@ -268,12 +268,16 @@ def run_case(case, folder, work, template, environment):
 
     def report_stage():
         sections = {"1": [case["basis"], f"Project revision: {folder.name}."],
-                    "9": [f"Cross-section stations: {len(case['cross'])}; longitudinal stations: {len(case['longitudinal'])}."],
+                    "9": ["Synthetic survey datum. Stations below are distance in metres and level in metres RL.",
+                          "Cross-section: " + ("; ".join(f"{x:g} m / {z:g} m RL" for x, z in case["cross"]) or "Withheld, no section supplied."),
+                          "Longitudinal profile: " + ("; ".join(f"{x:g} m / {z:g} m RL" for x, z in case["longitudinal"]) or "Withheld, no longitudinal profile supplied.")],
                     "10": [f"Submitted foundation type: {p.foundation_type}; allowable pressure: {p.sbc_kpa} kPa.",
                            "A verified geotechnical investigation and resistance model are due."]}
         if "hydraulics" in observed:
             hydraulics = observed["hydraulics"]
             sections["2"] = [f"Legacy Manning screening flow: {hydraulics['discharge_m3_s']:.3f} m3/s.",
+                             f"Area {hydraulics['area_m2']:.3f} m2, wetted perimeter {hydraulics['perimeter_m']:.3f} m, "
+                             f"Manning n {p.roughness_n:g}, slope 1 in {hydraulics['slope_reciprocal']:g}.",
                              f"Submitted design discharge: {p.discharge_m3s} m3/s. Reconciliation is due."]
         else:
             sections["2"] = [withheld.get("Manning discharge", "Survey hydraulics unavailable.")]
@@ -301,6 +305,10 @@ def run_case(case, folder, work, template, environment):
         takeoff = case["takeoff"]
         derived = case.get("derive_nominal_deck_if_unmeasured", False)
         if derived:
+            observed["quantity_readiness"] = {
+                "footing": {"status": "withheld", "missing": ["measured thickness", "footing count", "quantity reference"]},
+                "bars": {"status": "withheld", "missing": ["bar marks", "counts", "cut lengths", "unit masses", "drawing reference"]},
+            }
             expect("geometry" in observed, "Cannot measure a deck from unavailable geometry")
             takeoff = expand_deck_volume({
                 "project": p.site_name, "currency": "INR",
@@ -311,14 +319,30 @@ def run_case(case, folder, work, template, environment):
             })
             withheld["Remaining measurements"] = "Gross deck concrete only. Footing concrete and bar cuts are due."
             sections["estimate_scope"] = [withheld["Remaining measurements"]]
+        bsr_mode = case.get("bsr_pricing", False)
+        if bsr_mode and takeoff:
+            code = "raj-bsr:13.1-ii" if derived else "raj-bsr:11.4-v"
+            takeoff = {**takeoff, "volumes": [{**line, "rate_item": code} for line in takeoff["volumes"]],
+                       "bars": [{**line, "rate_item": "raj-bsr:11.7"} for line in takeoff.get("bars", [])]}
+            sections["estimate_scope"] = [*sections.get("estimate_scope", ()),
+                "Synthetic pricing scope: Rajasthan PWD road/bridge works, excluding NH and PMGSY. "
+                "Measured items model M25 open-foundation concrete and installed HYSD, or M25 superstructure concrete."]
         expected_rates = {}
-        rate_diagnostics = []
+        rate_diagnostics, resolved_rates = [], []
         if takeoff:
             expect(intake is not None, "Intake dependency failed")
             for code, _, _, rate, effective, _ in sorted(case["rates"], key=lambda row: row[4]):
                 if effective <= case["estimate_date"]:
                     expected_rates[code] = rate
-            takeoff = apply_intake_rates(takeoff, intake, diagnostics=rate_diagnostics)
+            if bsr_mode:
+                expected_rates = ({"C": 4794} if derived else {"C": 3940, "S": 92}) if (
+                    "2025-04-01" <= case["estimate_date"] <= "2026-03-31") else {}
+            takeoff = apply_intake_rates(takeoff, intake, diagnostics=rate_diagnostics, resolved_rates=resolved_rates)
+            if bsr_mode:
+                actual_sources = {(rate["source_item"], rate["pdf_page"]) for rate in resolved_rates}
+                expected_sources = ({("13.1 II", 66)} if derived else {("11.4 V", 61), ("11.7", 61)}) if expected_rates else set()
+                expect(actual_sources == expected_sources and all(rate.get("source_pdf") for rate in resolved_rates),
+                       "Incorrect BSR rate source")
             expect(takeoff["volumes"][0].get("rate_per_m3") == expected_rates.get("C"), "Incorrect concrete rate")
             if not derived:
                 expect(takeoff["bars"][0].get("rate_per_kg") == expected_rates.get("S"), "Incorrect steel rate")
@@ -327,7 +351,9 @@ def run_case(case, folder, work, template, environment):
         else:
             withheld["Estimate"] = ("No submitted measurements." if case["estimate_requested"] else
                                     "Estimate explicitly declined.")
+        observed["resolved_rates"] = resolved_rates
         write_json(incoming / "rate-diagnostics.json", rate_diagnostics)
+        write_json(output / "rate-provenance.json", resolved_rates)
         write_json(incoming / "report-sections.json", sections)
         request = {"project": p.site_name, "query": case["basis"],
                    "abutment_type": "gravity" if case["abutment_type"] == "wall" else "cantilever",
@@ -349,11 +375,13 @@ def run_case(case, folder, work, template, environment):
             bearing = answer["bearing"]
             expect(bearing["full_contact"] == (pressure >= eccentric), "Incorrect contact gate")
             if pressure < eccentric:
+                expect(answer["foundation_review"]["contact"]["status"] == "withheld", "Biaxial uplift contact leaked")
                 expect(bearing["q_max"] is None and bearing["within_sbc"] is None, "Uplift verdict leaked")
                 withheld["Abutment footing pressure"] = bearing["withholding_reason"]
             else:
                 close(bearing["q_max"], pressure + eccentric, "Abutment peak pressure")
                 expect(bearing["within_sbc"] == (pressure + eccentric <= f["sbc_kpa"]), "Incorrect SBC verdict")
+        expect(answer["foundation_review"]["settlement"]["status"] == "withheld", "Unexpected settlement result")
         estimate = answer["estimate"]
         if takeoff:
             if derived:
@@ -409,6 +437,7 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--replay", type=Path, help="Replay the exact submitted.json from one case")
     selection.add_argument("--quick", action="store_true", help="Run a representative 30-case regression")
+    parser.add_argument("--bsr", action="store_true", help="Use the verified Rajasthan PWD 2025-26 pricing scope")
     args = parser.parse_args()
     root = Path("outputs") / stamp("synthetic-bridge-suite")
     (root / "input").mkdir(parents=True)
@@ -436,6 +465,9 @@ def main():
     for tier, level in enumerate(LEVELS):
         for index in range(1, 11) if args.quick else range(1, 152):
             case = fixture(tier, index)
+            if args.bsr:
+                case["bsr_pricing"] = True
+                case["rates"] = []
             folder = Path("outputs") / stamp(f"{level}_eng-{index:03d}")
             audit = run_case(case, folder, root / "query-runs", template, environment)
             p = case["project"]

@@ -294,3 +294,28 @@ class PierMinimumSteelTests(unittest.TestCase):
         self.assertEqual(compare_pier_minimum_steel(sheet)["comparisons"]["D50"]["named"], 36000)
         sheet["D42"] = None
         self.assertEqual(compare_pier_minimum_steel(sheet)["status"], "withheld")
+
+
+class TestUpstreamLiveLoadEnvelope(unittest.TestCase):
+    def test_archive_upstream_reactions_and_changed_component(self):
+        from openpyxl import load_workbook
+        from integration import SOM
+        from structural import verify_som_governing_reaction
+
+        book = load_workbook(SOM, data_only=True)
+        try:
+            result = verify_som_governing_reaction(book)
+            self.assertTrue(result["matches"])
+            self.assertAlmostEqual(result["recomputed_kn"], 788.2663473053892)
+            self.assertEqual(result["governing_source"], "'loadsumm '!C17")
+            self.assertGreater(result["cases"][3]["recomputed_t"], result["cases"][4]["recomputed_t"])
+            self.assertFalse(result["cases"][3]["applicable"])
+            book["LLOAD"]["I201"] = book["LLOAD"]["I201"].value + 1
+            changed = verify_som_governing_reaction(book)
+            self.assertFalse(changed["matches"])
+            self.assertAlmostEqual(changed["recomputed_kn"] - result["recomputed_kn"], 9)
+            book["LLOAD"]["I201"] = None
+            with self.assertRaisesRegex(ValueError, "Invalid upstream"):
+                verify_som_governing_reaction(book)
+        finally:
+            book.close()

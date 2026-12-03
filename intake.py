@@ -6,6 +6,7 @@ from math import isfinite
 import re
 from zipfile import BadZipFile, ZipFile
 
+from bsr_rates import resolve_bsr_rate
 from lxml.etree import XMLSyntaxError
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -253,7 +254,7 @@ def review_questions(intake):
     return questions
 
 
-def apply_intake_rates(payload, intake, *, diagnostics=None):
+def apply_intake_rates(payload, intake, *, diagnostics=None, resolved_rates=None):
     """Bind explicitly mapped rates; collect unavailable rates if a list is supplied."""
     project = intake["project"]
     if not isinstance(payload, dict) or payload.get("project") != project["name"] or (
@@ -277,9 +278,12 @@ def apply_intake_rates(payload, intake, *, diagnostics=None):
                 code = text_entry(row.pop("rate_item"), "Rate item")
                 if row.get(field) is not None or row.get("rate_components") is not None:
                     raise ValueError(f"Choose the scheduled rate or a manual rate for {code}.")
-                rate = available.get(code.casefold())
+                rate = (resolve_bsr_rate(code, project.get("estimate_date"), project["currency"])
+                        if code.casefold().startswith("raj-bsr:") else available.get(code.casefold()))
                 if rate and rate["unit"] == unit:
                     row[field] = rate["unit_rate"]
+                    if resolved_rates is not None:
+                        resolved_rates.append({**rate, "line": row.get("item", row.get("mark")), "group": group})
                     references[code.casefold()] = f"{rate['item_code']} ({rate['source']}, effective {rate['effective_date']})"
                 else:
                     message = (f"Rate item {code} is unavailable for unit {unit} "

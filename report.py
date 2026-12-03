@@ -3,11 +3,11 @@ from pathlib import Path
 from collections import Counter
 from xml.sax.saxutils import escape
 from openpyxl.formula.tokenizer import Tokenizer
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, KeepTogether
+from reportlab.platypus import Paragraph, Spacer, PageBreak, KeepTogether
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib import colors
 from engine import calculate
+from pdf_layout import review_document
 from workbook import load_source_workbook
 
 def fmt(x):
@@ -75,9 +75,7 @@ def build(path,out,overrides,baseline=None,*,replayed=None):
  story.extend([p('RAJ-DESIGN','Title'),p('Legacy engineering computation record','Heading1'),p('Source: '+path.name),p('Experimental legacy calculation engine. Original worksheet wording is retained as historical context.'),p('Computed cells are compared with original workbook caches. Missing dependencies are marked unresolved.'),p('Baseline comparison: '+str(dict(counts)),'Heading2'),p('DIFFERS can also result from intentional input overrides. Range substitutions are not expanded. Worksheet text may contain stale conclusions.'),p('Calculation chapters','Heading2')])
  for name,local,_ in sections:story.append(p(name+' — '+str(sum(local.values()))+' calculations; '+', '.join(f'{k}: {v}' for k,v in local.items())))
  for i,(name,local,blocks) in enumerate(sections,1):story.extend([PageBreak(),p(f'{i:02d} / {name}','Heading1'),p('Original worksheet sequence | '+str(dict(local))),Spacer(1,8),*blocks])
- def footer(c,d):
-  W,H=landscape(A4);c.setStrokeColor(colors.HexColor('#12666d'));c.line(30,H-27,W-30,H-27);c.setFont('Helvetica',8);c.setFillColor(colors.HexColor('#243746'));c.drawString(30,H-19,'RAJ-DESIGN  /  LEGACY COMPUTATION RECORD');c.drawString(30,17,'UNVERIFIED ENGINEERING OUTPUT  |  NOT FOR CONSTRUCTION');c.drawRightString(W-30,17,str(d.page))
- SimpleDocTemplate(str(out),pagesize=landscape(A4),leftMargin=32,rightMargin=32,topMargin=36,bottomMargin=30).build(story,onFirstPage=footer,onLaterPages=footer)
+ review_document(out, 'RAJ-DESIGN | Legacy computation record').build(story)
  with out.with_suffix('.csv').open('w',newline='',encoding='utf-8-sig') as f:
   cw=csv.writer(f);cw.writerow(['sheet','cell','source_context','formula','substitution','cached','computed','status','replayed_formula']);cw.writerows(rows)
  print(dict(counts))
