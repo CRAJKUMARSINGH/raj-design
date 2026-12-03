@@ -51,5 +51,3 @@ All seven release gates are open (0/7). Items with evidence: 33/39 (84.6%). Impl
 | 39 | Latest estimate intake (INITIAL BASE EXCEL SHARED) | 6 | — | Latest estimate source folder (not supplied) |
 
 Open items (6): verified annexures, contemporary IRC profile, signed drawings, qualified review, `plus*` formula recovery, latest estimate intake. Each maps to an unowned row above until W1 assigns it.
-
-Section deliverables that depend on these rows: [`./REPORT-CONTENT-PLAN.md`](./REPORT-CONTENT-PLAN.md), [`./TRACEABILITY-MATRIX.md`](./TRACEABILITY-MATRIX.md), [`./SHEET-REGISTER.md`](./SHEET-REGISTER.md).
