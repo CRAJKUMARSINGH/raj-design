@@ -30,11 +30,6 @@ from review_signoff import release_state
 
 
 PUBLIC_ASSETS = ROOT / "deploy" / "public" / "assets"
-PROGRAMME_PAGES = {
-    "/programme/register": ROOT / "PROGRAMME" / "REGISTER.md",
-    "/programme/integration": ROOT / "PROGRAMME" / "INTEGRATION-NOTES.md",
-    "/review-signoff": ROOT / "REVIEW-SIGNOFF.md",
-}
 RUNS = ROOT / "output" / "projects"
 DESIGN_RUNS = ROOT / "outputs"
 PROJECT_DB = ROOT / "projects.sqlite"
@@ -210,8 +205,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_composition()
         if path == "/signoff.json":
             return self.respond(json.dumps(release_state(), indent=2), "application/json")
-        if path in PROGRAMME_PAGES:
-            return self.serve_markdown_page(PROGRAMME_PAGES[path])
         if path.startswith("/assets/"):
             return self.serve_public_asset(path.removeprefix("/assets/"))
         if path in ("/casebook", "/casebook.json"):
@@ -449,19 +442,6 @@ confirm load cases and footing geometry before comparing stresses.</p>
         self.end_headers()
         self.wfile.write(payload)
 
-    def serve_markdown_page(self, path):
-        if not path.is_file() or not path.resolve().is_relative_to(ROOT.resolve()):
-            return self.send_error(404)
-        escaped = escape(path.read_text(encoding="utf-8"))
-        title = escape(path.name)
-        body = (
-            f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title>'
-            '<body style="font-family:monospace;max-width:900px;margin:auto;padding:24px;white-space:pre-wrap">'
-            f'{escaped}'
-            '<p><a href="/">Home</a></p></body></html>'
-        )
-        self.respond(body, "text/html")
-
     def serve_conflicts(self, *, as_json: bool):
         conflicts = conflict_register()
         signoff = release_state()
@@ -489,7 +469,6 @@ confirm load cases and footing geometry before comparing stresses.</p>
             'The software never records a PE disposition.</p>'
             '<p><a href="/conflicts.json">Download JSON</a> · '
             '<a href="/signoff.json">Sign-off state</a> · '
-            '<a href="/review-signoff">Sign-off procedure</a> · '
             '<a href="/">Home</a></p></body></html>'
         )
         self.respond(body, "text/html")
@@ -943,7 +922,6 @@ figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6p
   <a class="btn btn-outline" href="/casebook">Design casebook</a>
   <a class="btn btn-outline" href="/conflicts">Engineering decisions</a>
   <a class="btn btn-outline" href="/review-gate">Release checklist</a>
-  <a class="btn btn-outline" href="/programme/register">Programme register</a>
   <a class="btn btn-outline" href="/composition">Applicable worksheets</a>
   <a class="btn btn-outline" href="/samples/som/design-report.pdf">SOM sample report</a>
 </div>
@@ -959,9 +937,7 @@ figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6p
 
 <section>
   <h2>Release gates</h2>
-  <p>All seven gates remain open. See the <a href="/review-gate">criteria for acceptance</a>,
-  the <a href="/programme/register">programme register</a> and
-  <a href="/programme/integration">CODE-JUNCTION integration notes</a>.</p>
+  <p>All seven gates remain open. See the <a href="/review-gate">criteria for acceptance</a>.</p>
 </section>
 
 <section>
@@ -1124,9 +1100,7 @@ abutmentQuery.addEventListener("submit", async event => {{
 }});
 </script>
 <nav aria-label="Project references"><p><a href="/casebook">Design casebook</a>{options_link}{issue_link}
- &middot; <a href="/review-gate">Release acceptance</a>
- &middot; <a href="/programme/register">Programme register</a>
- &middot; <a href="/review-signoff">Reviewer sign-off</a></p></nav>
+ &middot; <a href="/review-gate">Release acceptance</a></p></nav>
 <div style="margin-top:20px">
 <section><h2>User Input sheet</h2>
 <p><a href="/intake-template.xlsx">Download the User Input template</a></p>

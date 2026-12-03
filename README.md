@@ -4,7 +4,7 @@
 
 Save each design request and intentional test run locally under `outputs/` in a unique `YYYY-MM-DD_HHMMSS_IST_<design-or-suite-slug>` folder using Asia/Kolkata time. Keep submitted inputs and assumptions in `input/` and the answer, report, drawings, estimates and validation evidence in `output/`. For suites, give each case its own run folder and record exact inputs, observed results, pass or fail status and errors. Record the revision, environment, totals and any mocked services in the suite summary. Use synthetic inputs for shared test evidence. Keep confidential files and credentials out of deployment and published reports.
 
-The localhost **Abutment design query** provides an offline review PDF with an index, technical report and estimate. See the [design query guide](CREAT.MD) for input and output details.
+The localhost **Abutment design query** provides an offline review PDF with an index, technical report and estimate.
 
 RAJ-DESIGN is an offline Windows bridge design review application. It recalculates the supplied SOM, SIRVAL and BEDACH workbook formulas, produces workbook-derived reports, and generates preliminary plan and elevation drawings. The current build is for engineering review. The V1.0 gate is open in [STATUS.md](STATUS.md).
 
@@ -16,8 +16,7 @@ The [project objective and scorecard](PROJECT%20OBJECTIVE.MD) record the full sc
 
 These rules apply to every session on this repository.
 
-1. **Keep the session chat log.** Maintain [`SESSION-LOG.md`](SESSION-LOG.md) as the running session chat log and refresh it at least every 12 minutes while work is in progress. Append or update the latest entry only; never truncate earlier entries. (The log was renamed from `creat.md` to avoid a case-only clash with the design query guide `CREAT.MD` on case-insensitive Windows filesystems.)
-2. **Keep folders always, even if empty.** Never delete or drop a folder for being empty. In particular, `Attached_Assets/` and `CODE-JUNCTION/` are preserved folders; each is held by a `.gitkeep` file so it survives in the repository even when it holds no other content.
+1. **Keep folders always, even if empty.** Never delete or drop a folder for being empty. In particular, `Attached_Assets/` and `CODE-JUNCTION/` are preserved folders; each is held by a `.gitkeep` file so it survives in the repository even when it holds no other content.
 
 ## Install and open on Windows
 

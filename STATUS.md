@@ -6,7 +6,7 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
-The offline abutment query now records each request and returns a dated A4 landscape review PDF with technical findings and a measured estimate where available. All 453 synthetic endpoint tests passed. Of these, 75 produced a footing trial and priced estimate and 378 recorded missing inputs or due checks. The result is a preliminary footing and estimate workflow. Full structural design and acceptance remain open. [Run record and evidence](CREAT.MD)
+The offline abutment query now records each request and returns a dated A4 landscape review PDF with technical findings and a measured estimate where available. All 453 synthetic endpoint tests passed. Of these, 75 produced a footing trial and priced estimate and 378 recorded missing inputs or due checks. The result is a preliminary footing and estimate workflow. Full structural design and acceptance remain open.
 
 ### Clean GitHub release verification · 2 December 2026
 
@@ -76,7 +76,6 @@ The `CODE-JUNCTION` prompts, programme notes, SVG plates and reviewer sign-off m
 | Workspace plates | SOM elevation and abutment pressure SVGs from `deploy/public/assets/`, multiply-blend, labelled PRELIMINARY — REVIEW BUILD |
 | `/assets/...` | Read-only serve of those files; parent-path requests return 404 |
 | `/signoff.json` | Live `review_signoff.release_state()`: 0/8 dispositions, `construction_ready` false |
-| `/programme/register`, `/programme/integration`, `/review-signoff` | Programme and procedure markdown |
 | `POST /governing` | `structural_governing.from_demands` — caller supplies shear, moment or axial arguments; no invented load |
 | Trial `/verify` | Adds a withheld “Governing structural checks” row unless `structural_demands` is present |
 | Parallel agent file | `structural_governing.py` kept beside `structural.py` (archive replay). Mixed working-stress / limit-state ranking still requires `allow_mixed` |

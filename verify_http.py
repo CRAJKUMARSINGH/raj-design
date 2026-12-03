@@ -127,7 +127,6 @@ def check_routes(client):
     assert status == 200 and b"SIRVAL high-level" in content and b"BEDACH high-level skew" in content
     assert b'href="/casebook"' in content
     assert b'href="/review-gate"' in content
-    assert b'href="/programme/register"' in content
     assert b'href="#workspace"' in content and b'id="workspace"' in content
     assert b"Conflicts closed" not in content and b"89%" not in content
     assert b"Reviewer dispositions recorded" in content
@@ -142,8 +141,6 @@ def check_routes(client):
     signoff = json.loads(content)
     assert status == 200 and signoff["closed"] == 0 and signoff["total"] == 8
     assert signoff["construction_ready"] is False
-    status, _, content = request("GET", "/programme/register")
-    assert status == 200 and b"All seven release gates are open" in content
     status, _, content = request("GET", "/review-gate")
     assert status == 200 and b"How to process V1.0 acceptance" in content
     status, _, content = request("GET", "/chitorgarh.json")

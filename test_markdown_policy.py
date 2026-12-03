@@ -19,16 +19,11 @@ ALLOWED = {
     "AGENTS.md",                       # workspace rules
     "CASEBOOK.md",                     # packaged by package_review.py
     "CODE-JUNCTION/README.md",         # keeps the reserved folder in git
-    "CREAT.MD",                        # design query guide, linked from README and STATUS
     "DESIGN-DECISIONS.md",             # referenced by integration.py
     "DESIGN-OPTIONS.md",               # packaged by package_review.py
-    "PROGRAMME/INTEGRATION-NOTES.md",  # served at /programme/integration
-    "PROGRAMME/REGISTER.md",           # served at /programme/register
     "PROJECT OBJECTIVE.MD",            # packaged by package_review.py
     "README.md",                       # read by deploy/test_publish.py
     "REVIEW-GATE.md",                  # served at /review-gate, asserted in tests
-    "REVIEW-SIGNOFF.md",               # served at /review-signoff
-    "SESSION-LOG.md",                  # standing-order session log
     "STATUS.md",                       # read by deploy/test_publish.py
 }
 
