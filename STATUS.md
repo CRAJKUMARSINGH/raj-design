@@ -6,6 +6,17 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Post-suite refinement · 3 December 2026
+
+At `d10e771`, the full synthetic matrix again passed 453/453 on Windows with Python 3.13.17. The pairwise comparison verified identical submitted engineering inputs across runs. A new explicit estimate option used the existing gross deck measurement in 15 requests without takeoff lines. Ten produced a priced nominal deck line and five had no effective rate. The overall count rose from 288 to 298 priced estimates. There were 110 estimates with missing rates, up from 105, and 45 declines. Footing quantities and bar cuts remain due in the 15 nominal-deck cases.
+
+All 376 eligible pier pressure screens, including 15 signed-moment cases, and all 406 full-contact footing pressures matched independent corner calculations. All 30 bearing-capacity exceedances and 15 uplift withholdings were retained. JSON and PDF now carry an explicit uplift reason. Every case received a preliminary report with the original 18-section evidence index and a footing footprint in DXF/SVG. The suite also produced 408 exposed pier outlines. It retains exact report inputs and rate diagnostics. A valid priced subtotal and measured quantities survive individual missing scheduled rates.
+
+The local comparison is under `outputs/2026-12-03_170131_IST_synthetic-bridge-suite/`. It contains the per-engineer CSV, aggregate summary, before/after delta, updated rectification register and representative renders. The full rerun took 502.6 seconds in a session with concurrent checks. The 223 unit tests, Windows loopback workflows, 31 source hash checks, and six targeted mixed-rate and nominal-deck cases across all three levels passed. The runner supports full, quick and individual replay modes.
+
+All designs remain **Partial**. Next priorities are the verified whole-bridge demand and resistance path, biaxial contact redistribution and settlement, and the source-bound workbook report with complete drawings and quantities. Applicable contemporary IRC/IS bindings, documented deductions and approved rate coverage are still due. The indexed evidence supplement runs through the synthetic/replay package. Linking the ordinary application report flow to a complete active bridge revision is open.
+
+
 ### Synthetic bridge matrix · 3 December 2026
 
 The initial 453-case bridge matrix found 15 advanced-case failures. Reversing a pier moment understated peak pressure by 6.716–37.029 kPa. The corrected screen evaluates both stress signs and withholds the SBC verdict under uplift. The abutment PDF now distinguishes a declined estimate from missing estimate inputs.

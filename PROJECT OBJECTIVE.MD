@@ -5,9 +5,11 @@
 
 **Repository:** `C:\Users\Rajkumar\RAJ-DESIGN`
 
-**Record date:** 2 December 2026
+**Record date:** 3 December 2026
 
 **Software version:** Windows review build targeting V1.0. All seven acceptance gates are open.
+
+**Synthetic refinement verification (3 December 2026):** The same 453 submitted engineering trials passed again. Shared pier/footing corner-pressure logic preserved all 15 signed-moment cases, 30 allowable-bearing exceedance flags and 15 uplift withholdings. Dated partial pricing retains priced subtotals and unpriced quantities. Ten additional trials received a priced nominal gross deck line from the active synthetic geometry. The 18-section preliminary evidence report, 453 footing footprints and 408 exposed pier outlines are linked to case records. The complete workbook-derived report, verified structural demands and checks, detailed drawings, measurement deductions, and current IRC/IS bindings remain open. This verification closes no engineering acceptance gate. See [STATUS.md](STATUS.md#post-suite-refinement--3-december-2026) for the baseline comparison and local evidence.
 
 **Remote integration verification (2 December 2026, upstream `b05caf3` plus staging cleanup):** 174 unit and regression tests, four publish tests, the Windows HTTP end-to-end suite and ten Chrome browser checks passed. All 31 source hashes and the review ZIP passed verification. See [STATUS.md](STATUS.md#remote-sync-and-staging-cleanup--2-december-2026) for results and remaining warnings. Evidence coverage stays at **33/39 items (84.6%)** and release acceptance stays at **0/7 gates (0%)**.
 
