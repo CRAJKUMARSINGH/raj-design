@@ -6,6 +6,15 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### Live SOM arrangement verification · 3 December 2026
+
+The active arrangement now draws HFL from `STABILITY CHECK FOR PIER!E8` and flood level with afflux from `afflux calculation!F79` in the report, elevation DXF and elevation SVG. The baseline showed 100.600 and 100.830 m RL. The HFL variant showed 101.600 and 102.520 m RL. The deck top remained 101.600 m. The raw DXF line coordinates match the workbook and the rendered PDF shows flood level with afflux crossing above the deck. The plan span and width stayed fixed in the HFL experiment.
+
+The SBC-only replay used 12 t/m². The active bearing screen changed from within to exceeding capacity and the workbook-derived waterline coordinates stayed fixed. Cached values changed in 603 cells in the HFL replay and three in the SBC replay. The baseline retains eight historical drawing attachments and five historical slab illustrations. Modified SOM reports withhold those references and identify the active schematic and missing detail evidence. The run evidence is under `outputs/2026-12-03_183910_IST_live-drawing-hfl/` and `outputs/2026-12-03_183911_IST_live-drawing-sbc/`.
+
+Detailed pier, abutment and slab geometry, founding-level binding, and broader legacy input mappings still require independently verified source relationships. The separate geometry, composition and takeoff workflows do not automatically author changes into the legacy workbooks. No engineering gate closed.
+
+
 ### Post-suite refinement · 3 December 2026
 
 At `d10e771`, the full synthetic matrix again passed 453/453 on Windows with Python 3.13.17. The pairwise comparison verified identical submitted engineering inputs across runs. A new explicit estimate option used the existing gross deck measurement in 15 requests without takeoff lines. Ten produced a priced nominal deck line and five had no effective rate. The overall count rose from 288 to 298 priced estimates. There were 110 estimates with missing rates, up from 105, and 45 declines. Footing quantities and bar cuts remain due in the 15 nominal-deck cases.
