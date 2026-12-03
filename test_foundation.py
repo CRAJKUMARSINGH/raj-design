@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from bedach import review_footings
-from foundation import legacy_shear_strip, review_som_bearing, review_som_shear_width, uniaxial_contact
+from foundation import footing_contact_evidence, legacy_shear_strip, review_som_bearing, review_som_shear_width, uniaxial_contact
 from template_report import text_value, withheld_check_keys
 from integration import BEDACH_SOURCES, SOM
 from unresolved import linked_filenames, source_dependency, write_unresolved
@@ -13,6 +13,19 @@ from workbook import load_source_workbook
 
 
 class FoundationTests(unittest.TestCase):
+    def test_contact_evidence_respects_axes_and_outside_edge(self):
+        for x, y, axis, expected_length, expected_peak in (
+            (-90, 0, "x", 1.8, 200 / (2 * 1.8)),
+            (0, -60, "y", 1.2, 200 / (3 * 1.2)),
+        ):
+            result = footing_contact_evidence(100, 2, 3, x, y, False)
+            self.assertEqual(result["moment_axis"], axis)
+            self.assertAlmostEqual(result["contact_length_m"], expected_length)
+            self.assertAlmostEqual(result["q_max_kpa"], expected_peak)
+        self.assertEqual(footing_contact_evidence(100, 2, 3, 10, 90, False)["status"], "withheld")
+        self.assertIsNone(footing_contact_evidence(100, 2, 3, 0, 100, False)["q_max_kpa"])
+        self.assertEqual(footing_contact_evidence(100, 2, 3, 6, 5, True)["status"], "linear_full_contact")
+
     def test_legacy_strip_widths_and_workbook_results(self):
         book = load_source_workbook(SOM, data_only=True)
         review = review_som_shear_width(book, {"D18": 3.6, "B21": 0}, {"D18": 4.2, "B21": 0})

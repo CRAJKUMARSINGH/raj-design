@@ -15,7 +15,8 @@ from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplat
 
 from design import footing
 from drawings import trial_outline
-from takeoff import calculate, export_takeoff
+from foundation import footing_contact_evidence
+from takeoff import calculate, expand_footing_volume, export_takeoff
 
 
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
@@ -50,7 +51,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
     estimate_requested = request.get("estimate_requested", True)
     if type(estimate_requested) is not bool:
         raise ValueError("Estimate requested must be true or false.")
-    if not estimate_requested and request.get("takeoff") is not None:
+    if not estimate_requested and any(request.get(key) is not None for key in ("takeoff", "footing_measurement")):
         raise ValueError("Request an estimate before submitting takeoff items.")
     slug = re.sub(r"[^a-z0-9]+", "-", project.lower()).strip("-")[:45] or "abutment"
     run = Path(root) / (datetime.now(IST).strftime("%Y-%m-%d_%H%M%S_IST_") + slug + "-" + uuid4().hex[:12])
@@ -72,12 +73,16 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
     if not supported:
         gaps.append("Select a cantilever or gravity trial, or provide a verified model for another type.")
     bearing = None
+    contact = {"status": "withheld", "reason": "Validated service-load and footing inputs are due."}
+    settlement = {"status": "withheld", "reason":
+                  "Site-specific ground profile, stiffness and settlement criteria are due."}
     if supported and not missing:
         values = [dimensions[field] for field in FOOTING_INPUTS]
         try:
             if any(type(value) not in (int, float) or not isfinite(value) for value in values):
                 raise ValueError("Footing inputs must be finite numbers.")
             bearing = footing(*values)
+            contact = footing_contact_evidence(*values[:-1], bearing["full_contact"])
             if not all(isfinite(bearing[key]) for key in ("q_min", "q_max")):
                 raise ValueError("The submitted footing inputs exceed the numerical range.")
             if not bearing["full_contact"]:
@@ -94,7 +99,10 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
         if estimate_requested and request.get("takeoff") is None:
             gaps.append("Supply measured estimate items and the applicable rates.")
         elif estimate_requested:
-            estimate = calculate(request["takeoff"])
+            takeoff = request["takeoff"]
+            if request.get("footing_measurement") is not None:
+                takeoff = expand_footing_volume(takeoff, dimensions, request["footing_measurement"])
+            estimate = calculate(takeoff)
             if estimate[0]["Project"] != project:
                 raise ValueError("Use the same project name for the query and the estimate.")
             if estimate[0]["Unpriced lines"]:
@@ -117,6 +125,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
                    if estimate_requested else "trial_ready_for_review"),
         "bearing": bearing, "estimate": estimate[0] if estimate else None, "open_items": gaps,
         "drawings": drawings,
+        "foundation_review": {"contact": contact, "settlement": settlement},
         "reference": REFERENCES.get(reference) if isinstance(reference, str) else None,
         "release_status": "engineering_review_required",
     }
@@ -162,6 +171,18 @@ def report(path, request, answer, boq, bridge_sections=None):
             f"Calculated edge pressures: {bearing['q_min']:.3f} to {bearing['q_max']:.3f} kPa."
             if bearing["full_contact"] else "Bearing verdict withheld because the footing loses contact."
         ))
+    foundation = answer["foundation_review"]
+    contact = foundation["contact"]
+    if contact["status"] == "uniaxial_diagnostic":
+        story.append(paragraph(contact["basis"]))
+        if contact["q_max_kpa"] is None:
+            story.append(paragraph("One-axis resultant at or beyond the footing edge."))
+        else:
+            story.append(paragraph(f"One-axis diagnostic: {contact['contact_length_m']:.3f} m contact length, "
+                                   f"{contact['q_max_kpa']:.3f} kPa compression-only peak. Engineering review required."))
+    elif contact["status"] == "withheld":
+        story.append(paragraph(contact["reason"]))
+    story.append(paragraph("Settlement withheld. " + foundation["settlement"]["reason"]))
     story.append(paragraph("Outstanding design checks", "Heading2"))
     story.extend(paragraph(item) for item in answer["open_items"])
     story.append(paragraph("Governing load combinations, sliding, overturning, settlement, scour, reinforcement and detailing require verified project checks."))

@@ -7,13 +7,26 @@ import unittest
 
 from anchorage import review_som_anchorage
 from integration import SOM
-from takeoff import calculate, export_takeoff
+from takeoff import calculate, expand_footing_volume, export_takeoff
 from workbook import load_source_workbook
 
 
 class TakeoffTests(unittest.TestCase):
     def setUp(self):
         self.sample = json.loads(Path("samples/takeoff-example.json").read_text(encoding="utf-8"))
+
+    def test_footing_volume_uses_submitted_thickness_and_retains_bar_cuts(self):
+        submitted = {key: value for key, value in self.sample.items() if key != "volumes"}
+        geometry = {"width_m": 2, "length_m": 3}
+        measurement = {"item": "F", "count": 2, "thickness_m": 0.5, "reference": "Synthetic trial F1"}
+        resolved = expand_footing_volume(submitted, geometry, measurement)
+        summary, _, bars = calculate(resolved)
+        self.assertEqual(Decimal(summary["Volume (m³)"]), 6)
+        self.assertEqual(len(bars), 1)
+        self.assertIsNone(summary["Total"])
+        self.assertNotIn("volumes", submitted)
+        with self.assertRaisesRegex(ValueError, "depth_m"):
+            expand_footing_volume(submitted, geometry, {**measurement, "thickness_m": None})
 
     def test_example_totals_and_csv_exports(self):
         calculation = calculate(self.sample)

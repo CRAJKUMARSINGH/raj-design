@@ -138,3 +138,18 @@ def uniaxial_contact(force_kn, length_m, breadth_m, moment_knm):
     contact = 3 * (length_m / 2 - eccentricity)
     return {**result, "state": "partial_contact", "contact_length_m": contact,
             "q_min_kpa": 0.0, "q_max_kpa": 2 * force_kn / (breadth_m * contact)}
+
+
+def footing_contact_evidence(force, width, length, moment_x, moment_y, full_contact):
+    """Classify the available contact model for the submitted service-load case."""
+    if full_contact:
+        return {"status": "linear_full_contact", "basis": "SOM biaxial linear pressure screen."}
+    if moment_x != 0 and moment_y != 0:
+        return {"status": "withheld", "reason": "Biaxial uplift requires a verified two-axis contact model."}
+    axis = "x" if moment_x != 0 else "y"
+    span, breadth, moment = (length, width, moment_x) if axis == "x" else (width, length, moment_y)
+    return {
+        "status": "uniaxial_diagnostic", "moment_axis": axis,
+        "basis": "BEDACH CAN-ABUTMENT FOOTING DESIGN D5:D10, compression-only one-axis model.",
+        **uniaxial_contact(force, span, breadth, moment),
+    }

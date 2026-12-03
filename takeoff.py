@@ -156,6 +156,30 @@ def expand_deck_volume(payload, *, source=None):
     return result
 
 
+def expand_footing_volume(payload, footing, measurement):
+    """Use the submitted trial footprint with a measured rectangular thickness."""
+    if not isinstance(payload, dict) or not isinstance(measurement, dict) or measurement.keys() - {
+        "item", "reference", "count", "thickness_m", "rate_per_m3", "rate_components"
+    }:
+        raise ValueError("Footing measurement requires a takeoff, item, count, thickness and source reference.")
+    volumes = payload.get("volumes", [])
+    if not isinstance(volumes, list):
+        raise ValueError("volumes must be a list.")
+    line = {
+        "item": label(measurement.get("item"), "Footing item"),
+        "description": "Rectangular gross footing concrete",
+        "reference": label(measurement.get("reference"), "Footing measurement source"),
+        "count": positive_count(measurement.get("count")),
+        "length_m": footing.get("length_m"),
+        "width_m": footing.get("width_m"),
+        "depth_m": measurement.get("thickness_m"),
+        **{key: measurement[key] for key in ("rate_per_m3", "rate_components") if key in measurement},
+    }
+    for field in ("length_m", "width_m", "depth_m"):
+        number(line[field], f"Footing {field}")
+    return {**payload, "volumes": [*volumes, line]}
+
+
 def calculate(payload):
     payload = expand_deck_volume(payload)
     if not isinstance(payload, dict) or payload.keys() - {"project", "currency", "rate_basis", "volumes", "bars"}:
