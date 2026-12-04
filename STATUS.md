@@ -17,6 +17,8 @@ The formulas evaluator's per-cell "Error in loading" warnings for archived `.xls
 
 The report compares submitted SOM overrides with the original input cells before deciding whether to include historical drawing and slab exhibits. The distributed baseline JSON explicitly submits HFL 100.60 m, the archived value. That submission now retains the historical exhibits. Cases that change a mapped input continue to withhold them. The audit preserves the submitted overrides.
 
+On Windows with Python 3.11.9, the baseline replay produced 103 pages and eight PDF attachments verified byte-for-byte against the supplied drawing files. The changed-HFL replay produced 91 pages and zero archived drawing attachments. Both reported zero unresolved formula rows. The arrangement shows the worksheet footing datum at RL 91.970 m on baseline page 74 and variant page 73. Evidence is in `outputs/2026-12-04_064155_IST_archive-baseline/` and `outputs/2026-12-04_064155_IST_archive-variant/`. The focused workbook and publish suites passed 11 tests.
+
 ### Live SOM pier footing datum · 4 December 2026
 
 The SOM arrangement uses the recalculated pier footing level from `STABILITY CHECK FOR PIER!D109`. The report, SVG and DXF plot it between the outer pier axes and record the source cell in the audit. Changing rock embedment from 1.50 to 0.80 m moved the worksheet and plotted datum from RL 91.970 to 92.670 m. The rendered arrangement comparison and cell-to-DXF check are under `outputs/2026-12-04_061733_IST_footing-datum-rock/`. Both SOM replays completed with zero unresolved rows. All 234 unit tests and 31 source hashes passed after correcting an SVG label split. This is a level reference. Detailed foundation shape and reinforcement remain open.
