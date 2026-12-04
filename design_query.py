@@ -13,6 +13,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import LongTable, PageBreak, Paragraph, Spacer, TableStyle
 
 from design import footing
+from design_evidence import design_evidence
 from drawings import trial_outline
 from foundation import footing_contact_evidence
 from pdf_layout import CONTENT_WIDTH, review_document
@@ -141,6 +142,7 @@ def run_design_query(root, request, *, bridge_sections=None, rate_diagnostics=()
         "drawings": drawings,
         "footing_measurement_used": measured_footing if estimate else None,
         "foundation_review": {"contact": contact, "settlement": settlement},
+        "archive_design_evidence": design_evidence(scope="abutment", estimate=estimate_requested),
         "reference": REFERENCES.get(reference) if isinstance(reference, str) else None,
         "release_status": "engineering_review_required",
     }
@@ -172,6 +174,7 @@ def report(path, request, answer, boq, bridge_sections=None):
     if bridge_sections is not None:
         story.append(paragraph("Original 18-section index and preliminary bridge evidence"))
     story.extend([paragraph("2. Estimate and bill of quantities"),
+             paragraph("Annexure. Archive findings and project checks"),
              PageBreak(), paragraph("1. Technical report and design basis", "Heading1"),
              paragraph(request["query"]), paragraph(f"Abutment type: {answer['abutment_type'] or 'Awaiting selection'}")])
     if answer["reference"]:
@@ -231,4 +234,12 @@ def report(path, request, answer, boq, bridge_sections=None):
         story.append(paragraph("Estimate withheld pending measurements and rate inputs."))
     else:
         story.append(paragraph("Estimate declined in the submitted request."))
+    story.extend([PageBreak(), paragraph("Archive findings and project checks", "Heading1")])
+    for item in answer["archive_design_evidence"]:
+        story.extend([
+            paragraph(item["topic"], "Heading3"),
+            paragraph(f"Source: {item['reference']}"),
+            paragraph(item["finding"]),
+            paragraph("Project check: " + item["current_project_action"]),
+        ])
     doc.build(story)

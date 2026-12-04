@@ -14,10 +14,12 @@ from anchorage import review_som_anchorage
 from annexures import annexure_register
 from archive_drawings import available_drawings
 from bedach import review_estimate, review_footings, review_measurements, review_skew_load_benchmark
+from design_evidence import workbook_design_evidence
 from drawings import export_legacy_geometry
 from engine import calculate, external_link_notices, sheet_values
 from foundation import review_som_bearing, review_som_shear_width
 from hydraulics import compare_som_afflux, compare_som_hydraulics
+from output_review import report_checks
 from print_parity import som_reference_crosswalk, worksheet_page_coverage
 from project import LegacyProject
 from reinforcement import compare_som_caps, workbook_shear_review
@@ -180,6 +182,11 @@ def audit(out, project):
             except (ValueError, TypeError, KeyError) as error:
                 metadata["structural_comparison_unavailable"] = str(error)
             metadata["sheet_composition"] = compose_for_case("som", include_estimate=False)
+            try:
+                metadata["anchorage_review"] = review_som_anchorage(calculated)
+            except (KeyError, TypeError, ValueError) as error:
+                metadata["anchorage_review_unavailable"] = str(error)
+            metadata["output_review"] = report_checks(calculated, project.case, metadata)
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
                                                review=metadata,
                                                composition=metadata["sheet_composition"])
@@ -192,8 +199,7 @@ def audit(out, project):
             metadata["annexures"] = annexure_register()
             for key, review in (("hydraulic_comparison", compare_som_hydraulics),
                                 ("afflux_comparison", compare_som_afflux),
-                                ("cap_flexure_comparison", compare_som_caps),
-                                ("anchorage_review", review_som_anchorage)):
+                                ("cap_flexure_comparison", compare_som_caps)):
                 try:
                     metadata[key] = review(calculated)
                 except (ValueError, TypeError) as error:
@@ -209,6 +215,7 @@ def audit(out, project):
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
             metadata["drawing_geometry"]["design_notes_span_cc_m"] = 10.8
             metadata["sheet_composition"] = compose_for_case("sirval", include_estimate=True)
+            metadata["output_review"] = report_checks(calculated, project.case, metadata)
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case="sirval", estimate=stage / "estimate.xlsx", review=metadata,
                                                withheld_checks=metadata["withheld_checks"],
@@ -242,10 +249,12 @@ def audit(out, project):
             metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
             metadata["measurement_review"] = review_measurements(archived, stage / "measurements.csv")
             metadata["sheet_composition"] = compose_for_case(project.case, include_estimate=True)
+            metadata["output_review"] = report_checks(calculated, project.case, metadata)
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case=project.case, review=metadata,
                                                withheld_checks=metadata["withheld_checks"],
                                                composition=metadata["sheet_composition"])
+        metadata["archive_design_evidence"] = workbook_design_evidence(project.case, metadata["sheet_composition"])
         metadata["project"] = project.to_dict()
         metadata["status"] = "engineering_review_required"
         metadata["limitations"] = (

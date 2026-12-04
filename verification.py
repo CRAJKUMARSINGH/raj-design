@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from design_evidence import design_evidence
+
 
 def _safe(func, *args, **kwargs):
     """Call func and return (result, None) or (None, error_string)."""
@@ -228,6 +230,7 @@ def verify_trial_design(project, structural_demands=None) -> dict:
         "checks": checks,
         "governing_case": governing_case,
         "all_pass": all_pass,
+        "archive_design_evidence": design_evidence(bridge_type=project.bridge_type, alignment=project.alignment),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "basis": "Preliminary verification. Not certified for construction use.",
     }

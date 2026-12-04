@@ -232,6 +232,14 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/chitorgarh", "/chitorgarh.json"):
             return self.serve_chitorgarh(as_json=path.endswith(".json"))
         items = path.strip("/").split("/")
+        if len(items) == 3 and items[0] == "bridge-verification" and re.fullmatch(RUN_PATTERN, items[1]):
+            if items[1].split("_IST_", 1)[1].startswith("bridge-verification-") and items[2] in (
+                "verification.pdf", "verification.json"
+            ):
+                file = DESIGN_RUNS / items[1] / "output" / items[2]
+                if file.is_file():
+                    return self.send_download(file.name, file.read_bytes())
+            return self.send_error(404)
         if len(items) == 3 and items[0] == "design-queries" and re.fullmatch(RUN_PATTERN, items[1]):
             if items[2] in {"answer.json", "design-report.pdf", "boq.csv", "bar-schedule.csv", "rate-analysis.csv",
                             "abutment-footing-plan.dxf", "abutment-footing-plan.svg",
@@ -626,6 +634,7 @@ certified for construction use.</div>
 
     def handle_verify(self):
         from verification import verify_trial_design
+        from trial_report import publish_trial_report
         try:
             payload = self._read_json_body()
             demands = payload.get("structural_demands")
@@ -634,6 +643,11 @@ certified for construction use.</div>
             if errors:
                 raise ValueError(" ".join(errors))
             result = verify_trial_design(project, structural_demands=demands)
+            report_requested = payload.get("report_requested", False)
+            if type(report_requested) is not bool:
+                raise ValueError("Report requested must be true or false.")
+            if report_requested:
+                publish_trial_report(DESIGN_RUNS, payload, project, result)
             response = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
         except (ValueError, TypeError, KeyError, ArithmeticError) as err:
             return self.send_error(400, explain=str(err))
@@ -1189,6 +1203,7 @@ The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.
 <button type="submit">Run design check</button></p>
 </form>
 <p id="design-check-status" role="status"></p>
+<p id="design-check-downloads" hidden></p>
 <pre id="design-check-output" style="white-space:pre-wrap;overflow-wrap:anywhere" hidden></pre></section>
 <section><h2>Measured BOQ and bar bending schedule</h2>
 <p>Use measured dimensions, drawing references, supplied cut lengths, unit masses and optional rates.</p>
@@ -1214,6 +1229,7 @@ and optional pricing to the takeoff JSON. The volume uses gross centre-to-centre
 const checkForm = document.querySelector("#design-check-form");
 const checkStatus = document.querySelector("#design-check-status");
 const checkOutput = document.querySelector("#design-check-output");
+const checkDownloads = document.querySelector("#design-check-downloads");
 const exampleSite = {{hfl_m: 100.6, bed_level_m: 94, discharge_m3s: 900,
     road_width_m: 8.4, bridge_type: "submersible"}};
 const examples = {{
@@ -1233,11 +1249,16 @@ document.querySelector("#design-example").addEventListener("click", () => {{
 checkForm.addEventListener("submit", async (event) => {{
     event.preventDefault();
     checkOutput.hidden = true;
+    checkDownloads.hidden = true;
+    checkDownloads.replaceChildren();
     const submit = event.submitter;
     submit.disabled = true;
     checkStatus.textContent = "Running preliminary check…";
     try {{
         const payload = JSON.parse(checkForm.elements.payload.value);
+        if (checkForm.elements.mode.value === "verify" && payload && typeof payload === "object") {{
+            payload.report_requested = true;
+        }}
         const response = await fetch("/" + checkForm.elements.mode.value, {{
             method: "POST", headers: {{"Content-Type": "application/json"}}, body: JSON.stringify(payload)
         }});
@@ -1245,7 +1266,15 @@ checkForm.addEventListener("submit", async (event) => {{
             const page = new DOMParser().parseFromString(await response.text(), "text/html");
             throw new Error(page.body.textContent.trim());
         }}
-        checkOutput.textContent = JSON.stringify(await response.json(), null, 2);
+        const result = await response.json();
+        checkOutput.textContent = JSON.stringify(result, null, 2);
+        if (result.downloads?.["verification.pdf"]) {{
+            const pdfLink = document.createElement("a");
+            pdfLink.href = result.downloads["verification.pdf"];
+            pdfLink.textContent = "Download bridge verification PDF";
+            checkDownloads.append(pdfLink);
+            checkDownloads.hidden = false;
+        }}
         checkOutput.hidden = false;
         checkStatus.textContent = "Preliminary result · Engineering review required";
     }} catch (error) {{

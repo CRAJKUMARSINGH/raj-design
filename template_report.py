@@ -24,6 +24,7 @@ from reportlab.platypus import Paragraph
 
 from archive_drawings import available_drawings, merge_archive_drawings
 from bedach import ESTIMATE_SHEETS, numeric
+from design_evidence import workbook_design_evidence
 from drawings import arrangement_elevation, plan
 from project import CASE_LABELS, GeometryProject
 from reinforcement import SHEAR_CELLS, review_legacy_shear
@@ -430,6 +431,10 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
         pdf.drawString(MARGIN, 62, f"Applicable sheet composition | {axes}")
         pdf.drawString(MARGIN, 51, f"Selected {counts['selected']} of {counts['catalogue']} catalogued sheets "
                        f"({counts['calculation']} calculation). Sheets outside this set are omitted.")
+    pdf.setFont("Helvetica-Bold", 8)
+    pdf.setFillColor(TEAL)
+    pdf.drawRightString(PAGE_W - MARGIN, 51, "Archive findings and project checks")
+    pdf.linkRect("", "archive-design-evidence", (PAGE_W - MARGIN - 165, 48, PAGE_W - MARGIN, 61), relative=0)
     pdf.showPage()
 
 
@@ -910,6 +915,45 @@ def print_bedach_drawing_notes(pdf):
     pdf.showPage()
 
 
+def print_output_review(pdf, number, title, notes):
+    header(pdf, f"{number}. {title}", "Drawing and calculation review")
+    pdf.setFont("Helvetica", 10)
+    y = TOP - 20
+    for note in notes:
+        for line in simpleSplit(note, "Helvetica", 10, CONTENT_WIDTH):
+            pdf.drawString(MARGIN, y, line)
+            y -= 15
+        y -= 8
+    pdf.showPage()
+
+
+def print_archive_design_evidence(pdf, findings):
+    title = "Archive findings and project checks"
+    pdf.bookmarkPage("archive-design-evidence")
+    pdf.addOutlineEntry(title, "archive-design-evidence")
+    header(pdf, "Design review annexure", title)
+    y = TOP - 21
+    for row in findings:
+        blocks = [
+            (f"{row['topic']} | {row['sections']}", "Helvetica-Bold", 10),
+            (f"Source: {row['reference']}", "Helvetica", 8),
+            (row["finding"], "Helvetica", 9),
+            ("Project check: " + row["current_project_action"], "Helvetica", 9),
+        ]
+        lines = [(line, font, size) for value, font, size in blocks
+                 for line in simpleSplit(value, font, size, CONTENT_WIDTH)]
+        if y - len(lines) * 12 < BOTTOM + 6:
+            pdf.showPage()
+            header(pdf, "Design review annexure", title)
+            y = TOP - 21
+        for line, font, size in lines:
+            pdf.setFont(font, size)
+            pdf.drawString(MARGIN, y, line)
+            y -= 12
+        y -= 7
+    pdf.showPage()
+
+
 def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=(),
            composition=None):
     book = load_workbook(source, data_only=True, rich_text=True)
@@ -975,6 +1019,9 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
                 print_shear_width_review(pdf, review["shear_width_review"])
         if arrangement and number == 11:
             print_arrangement(pdf, arrangement)
+        notes = (review or {}).get("output_review", {}).get(number)
+        if notes:
+            print_output_review(pdf, number, title, notes)
         elif is_bedach and number == 11:
             print_bedach_drawing_notes(pdf)
         archive_bookmark = not sheets and not (arrangement and number == 11)
@@ -1010,6 +1057,7 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
             print_sheet(pdf, estimate_book, sheet, estimate_assets[sheet.title],
                         "Annexure | Archived estimate and rates",
                         "estimate" if index == 0 else None)
+    print_archive_design_evidence(pdf, workbook_design_evidence(case, composition))
     page_count = pdf.getPageNumber() - 1
     pdf.save()
     if archive:
