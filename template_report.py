@@ -261,12 +261,20 @@ def page_limits(sheet, ys, assets):
 def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_level=0,
                 withheld_checks=()):
     xs, ys, content, scale = prepare_rows(sheet, assets, withheld_checks)
-    for start, stop in page_limits(sheet, ys, assets):
+    drawing_sheet = sheet.title.casefold() == "abutment drawing"
+    limits = [(0, len(ys) - 1)] if drawing_sheet else page_limits(sheet, ys, assets)
+    fit = min(1, (TOP - BOTTOM) / ys[-1]) if drawing_sheet and ys[-1] else 1
+    for start, stop in limits:
         if bookmark is not None:
             pdf.bookmarkPage(bookmark)
             pdf.addOutlineEntry(sheet.title.strip() if outline_level else section, bookmark, level=outline_level)
             bookmark = None
         header(pdf, section, sheet.title.strip())
+        pdf.saveState()
+        if fit < 1:
+            pdf.translate(MARGIN, TOP)
+            pdf.scale(fit, fit)
+            pdf.translate(-MARGIN, -TOP)
         offset = TOP + ys[start]
         for row in range(start, stop):
             top = offset - ys[row]
@@ -308,8 +316,9 @@ def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_lev
                         pdf.drawString(x + 2, y, line)
         pdf.saveState()
         clip = pdf.beginPath()
-        clip.rect(MARGIN, max(BOTTOM, offset - ys[stop]), PAGE_W - MARGIN * 2,
-                  TOP - max(BOTTOM, offset - ys[stop]))
+        floor = TOP - (TOP - BOTTOM) / fit
+        clip_bottom = max(floor, offset - ys[stop])
+        clip.rect(MARGIN, clip_bottom, CONTENT_WIDTH, TOP - clip_bottom)
         pdf.clipPath(clip, stroke=0)
         for first, last, shape, chart in assets:
             if min(first[1], last[1]) >= stop or max(first[1], last[1]) < start:
@@ -321,6 +330,7 @@ def print_sheet(pdf, book, sheet, assets, section, bookmark=None, *, outline_lev
                 paint_chart(pdf, book, sheet.title.strip(), chart, x, y, width, height)
             else:
                 paint_shape(pdf, shape, x, y, width, height, scale)
+        pdf.restoreState()
         pdf.restoreState()
         pdf.showPage()
 
@@ -713,23 +723,43 @@ def print_preamble(pdf, book):
     )):
         pdf.drawString(MARGIN, TOP - 17 * (i + 1), text)
     source = PdfReader(original)
-    y = TOP - 96
-    for index in range(30, 34):
-        text = source.pages[index].extract_text()
-        for paragraph in text.splitlines():
-            line = paragraph.strip()
-            if not line or line == str(index - 29):
-                continue
-            for wrapped in simpleSplit(line, "Helvetica", 9, PAGE_W - MARGIN * 2):
-                if y < BOTTOM:
-                    pdf.showPage()
-                    header(pdf, "1. Preamble | Historical source, reference pages 31–34", "SOM design preamble")
-                    y = TOP
-                pdf.setFont("Helvetica", 9)
-                pdf.drawString(MARGIN, y, wrapped)
-                y -= 12
-        y -= 8
-    pdf.showPage()
+    headings = {"PREAMBLE", "Type of Bridge", "Decking Arrangement", "Design Loads",
+                "Safe Bearing Capacity", "Depth of Foundation/Founding Level", "Scour Depth",
+                "Reinforcement Detail & other Detail of Deck slab", "Bearing detail",
+                "Approach slab", "Pier Cap Detail"}
+    for group, indices in enumerate(((30,), (31,), (32, 33))):
+        if group:
+            header(pdf, "1. Preamble | Historical source, reference pages 31–34", "SOM design preamble")
+        y = TOP - (96 if group == 0 else 14)
+        for index in indices:
+            blocks = []
+            paragraph = []
+            for raw in source.pages[index].extract_text().splitlines():
+                line = " ".join(raw.split())
+                heading = line in headings
+                starts_item = bool(re.match(r"^(?:[IVX]+\.|[1-9]\.|[a-z]\)|\[[A-Z]\]) ", line))
+                if not line or heading or starts_item:
+                    if paragraph:
+                        blocks.append((" ".join(paragraph), False))
+                        paragraph = []
+                if heading:
+                    blocks.append((line, True))
+                elif line and line != str(index - 29):
+                    paragraph.append(line)
+            if paragraph:
+                blocks.append((" ".join(paragraph), False))
+            for text, heading in blocks:
+                font = "Helvetica-Bold" if heading else "Helvetica"
+                for line in simpleSplit(text, font, 11, CONTENT_WIDTH):
+                    if y < BOTTOM + 3:
+                        pdf.showPage()
+                        header(pdf, "1. Preamble | Historical source, reference pages 31–34", "SOM design preamble")
+                        y = TOP - 14
+                    pdf.setFont(font, 11)
+                    pdf.drawString(MARGIN, y, line)
+                    y -= 15
+                y -= 5
+        pdf.showPage()
 
 
 def print_sirval_preamble(pdf, book):

@@ -6,6 +6,11 @@ Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 accept
 
 ## V1.0 progress
 
+### SOM preamble and abutment pagination
+
+Pages 5–7 reflow the archived preamble prose across the A4 landscape text frame within the 15 mm margins. The AbutMENT Drawing worksheet now starts on its own page and scales as a unit so a row break cannot cut its worksheet drawing across two pages. The separately labelled historical attachments remain subject to their existing applicability rules. No design inputs or source files changed. Rendered verification confirmed pages 5–7 and the complete drawing on page 81. All 234 unit tests, Windows loopback, both SOM variant replays and 31 source hashes passed. The regenerated report is under `outputs/2026-12-03_214900_IST_som-page-layout/`.
+
+
 ### Shared A4 landscape PDF layout · 3 December 2026
 
 The workbook publication, calculation register and abutment query now share a 15 mm content boundary on all four sides and running headers and footers in the margin bands. The calculation and query frames use zero extra padding, while worksheet columns, estimate tables and the reconstruction evidence scale to the usable width. Source PDFs retain their original geometry.
