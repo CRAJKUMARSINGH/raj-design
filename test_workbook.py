@@ -1,6 +1,7 @@
 """Regression tests for verified bridge review workflows."""
 
 import json
+import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -10,7 +11,7 @@ import ezdxf
 from openpyxl import load_workbook
 
 from drawings import export
-from engine import excel_roundup
+from engine import excel_roundup, external_link_notices
 from hydraulics import compare_som_afflux, compare_som_hydraulics, som_afflux, som_river_section
 from integration import SOM, SOM_FOOTING, SOM_TROUGH
 from project import LegacyProject
@@ -20,6 +21,15 @@ from workbook import sheet_parts, write_workbook
 
 
 class WorkbookTests(unittest.TestCase):
+    def test_external_link_notices_are_captured_without_propagation(self):
+        logger = logging.getLogger("formulas.excel")
+        self.assertFalse(logger.propagate)
+        before = len(external_link_notices())
+        logger.warning("Error in loading `[9]TEST!A1`:\nopenpyxl does not support file format")
+        notices = external_link_notices()
+        self.assertEqual(len(notices), before + 1)
+        self.assertIn("[9]TEST!A1", notices[-1])
+
     def test_roundup_against_excel_boundary_observations(self):
         self.assertEqual(excel_roundup(242.88000000000005, 2), 242.88)
         self.assertEqual(excel_roundup(75.40000000000002, 2), 75.4)

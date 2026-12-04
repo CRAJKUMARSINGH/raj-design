@@ -20,6 +20,8 @@ class TestWorkbookTrialWorkflow(unittest.TestCase):
     def test_som_archive_applicability_compares_submitted_values_to_source(self):
         self.assertFalse(has_changed_inputs(SOM, {}))
         self.assertFalse(has_changed_inputs(SOM, {"HYDRAULICS!F4": 100.6}))
+        self.assertFalse(has_changed_inputs(SOM, {"STABILITY CHECK FOR PIER!E17": 20.0000000001}))
+        self.assertFalse(has_changed_inputs(SOM, {"STABILITY CHECK FOR PIER!E17": 20.0}))
         self.assertTrue(has_changed_inputs(SOM, {"HYDRAULICS!F4": 101.0}))
         self.assertTrue(has_changed_inputs(SOM, {
             "HYDRAULICS!F4": 100.6,

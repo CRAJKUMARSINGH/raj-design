@@ -5,6 +5,10 @@
 Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
 ## V1.0 progress
+### External-link log classification and applicability tolerance · 4 December 2026
+
+The formulas evaluator's per-cell "Error in loading" warnings for archived `.xls` external links are captured on the `formulas.excel` logger instead of propagating to the console. Each `calculate()` run prints one classified summary line, and `run_workbook` records the distinct skipped references under `external_link_load_notices` in the audit metadata with classification `expected_archived_xls_external_links`. Pass/fail semantics are unchanged. The SIRVAL audit shows 210 skipped references in both the stability replay and the embedded estimate replay, matching the archived LABOUR/MATERIAL/PLANT & MACHINERY/ESTIMATE external workbooks. `has_changed_inputs` now compares numeric overrides with a 1e-9 relative/absolute tolerance so unit-conversion noise (for example `sbc_kpa / 10`) cannot falsely withhold the archived exhibits. Verification: 14 focused tests passed in 34.160 s, the loopback smoke passed 9/9 (`outputs/2026-12-04_082400_IST_windows-load-smoke/`), the SOM integration returned 2,258 matches and 33 review rows with the baseline exhibits retained, and the SIRVAL integration completed both replays with the classified notices recorded.
+
 ### Loopback smoke and applicability hardening · 4 December 2026
 
 `verify_http.py --smoke` runs nine concurrent read-only probes against `/`, `/intake-template.xlsx` and an invalid run path, writes `smoke.json` under a timestamped `outputs/` record and is wired into the Windows review workflow before the unit suite. `has_changed_inputs` now treats an unreadable or malformed override address as a changed input, withholding the historical exhibits rather than failing the audit. All 235 unit tests, the full offline HTTP workflow and the smoke probes passed on the project virtualenv (Python 3.11.9).

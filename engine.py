@@ -1,11 +1,28 @@
 """Experimental legacy workbook evaluator. Not a certified bridge design engine."""
-import argparse,json,math
+import argparse, json, logging, math
 from pathlib import Path
 import formulas
 from formulas.functions import get_functions
 from formulas.functions.math import wrap_ufunc, xround
 from formulas.tokens.operand import XlError
 from openpyxl import load_workbook
+
+_EXTERNAL_LINK_NOTICES = []
+
+
+class _NoticeCapture(logging.Handler):
+    def emit(self, record):
+        _EXTERNAL_LINK_NOTICES.append(record.getMessage())
+
+
+_excel_log = logging.getLogger("formulas.excel")
+_excel_log.addHandler(_NoticeCapture())
+_excel_log.propagate = False
+
+
+def external_link_notices():
+    """Archived external-link load warnings captured during evaluation."""
+    return list(_EXTERNAL_LINK_NOTICES)
 
 
 def excel_boundary_ceil(scaled):
@@ -28,6 +45,7 @@ get_functions()["ROUNDUP"] = wrap_ufunc(excel_roundup)
 
 
 def calculate(path,overrides,*,typed=False):
+ before=len(_EXTERNAL_LINK_NOTICES)
  w=load_workbook(path); model=formulas.ExcelModel().loads(str(path)).finish(); inputs={}
  for key,value in overrides.items():
   sheet,cell=key.rsplit('!',1); c=w[sheet][cell]
@@ -48,6 +66,8 @@ def calculate(path,overrides,*,typed=False):
     result[k] = str(scalar)
   elif not typed:
    result[k] = str(v)
+ skipped=len(_EXTERNAL_LINK_NOTICES)-before
+ if skipped: print(f"Legacy evaluator skipped {skipped} unloadable external-link reference(s) (archived .xls; non-fatal).")
  return result
 
 

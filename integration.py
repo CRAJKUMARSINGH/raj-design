@@ -1,7 +1,9 @@
 """Generate review exports from the original legacy workbooks."""
 
 import json
+import math
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from zipfile import ZipFile
@@ -13,7 +15,7 @@ from annexures import annexure_register
 from archive_drawings import available_drawings
 from bedach import review_estimate, review_footings, review_measurements, review_skew_load_benchmark
 from drawings import export_legacy_geometry
-from engine import calculate, sheet_values
+from engine import calculate, external_link_notices, sheet_values
 from foundation import review_som_bearing, review_som_shear_width
 from hydraulics import compare_som_afflux, compare_som_hydraulics
 from print_parity import som_reference_crosswalk, worksheet_page_coverage
@@ -54,7 +56,11 @@ def has_changed_inputs(source, overrides):
                 archived = original[sheet][cell].value if separator else None
             except (KeyError, ValueError):
                 return True
-            if archived != submitted:
+            same = archived == submitted or (
+                isinstance(archived, (int, float)) and isinstance(submitted, (int, float))
+                and not isinstance(archived, bool) and not isinstance(submitted, bool)
+                and math.isclose(archived, submitted, rel_tol=1e-9, abs_tol=1e-9))
+            if not same:
                 return True
         return False
     finally:
@@ -68,7 +74,9 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
     with TemporaryDirectory(prefix=".calc-", dir=output) as temp:
         candidate = Path(temp) / source.name
         write_workbook(source, candidate, overrides, repairs=changes)
+        notice_mark = len(external_link_notices())
         raw = calculate(candidate, {}, typed=True)
+        link_notices = external_link_notices()[notice_mark:]
         fresh = sheet_values(candidate, raw)
     if array_values:
         raw.update({f"'[{source.name}]{sheet.upper()}'!{cell}": value
@@ -100,6 +108,12 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
         "invalid_print_names_removed": print_metadata,
         "comparison": statuses,
         "unresolved_categories": unresolved,
+        "external_link_load_notices": {
+            "count": len(link_notices),
+            "references": sorted({ref for notice in link_notices
+                                  for ref in re.findall(r"`([^`]+)`", notice)}),
+            "classification": "expected_archived_xls_external_links",
+        },
         "elapsed_seconds": round(perf_counter() - start, 3),
     }
 
