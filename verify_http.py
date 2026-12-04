@@ -1,10 +1,14 @@
 """Exercise browser form endpoints and downloads over the loopback interface."""
 
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 import http.client
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from time import perf_counter
 from unittest.mock import patch
 from urllib.parse import urlencode
 
@@ -12,6 +16,7 @@ from pypdf import PdfReader
 from io import BytesIO
 
 import app
+from design_query import IST
 from test_intake import filled_template, packed
 
 
@@ -20,7 +25,44 @@ class TestHTTPServer(app.ThreadingHTTPServer):
     daemon_threads = False
 
 
-def verify():
+def smoke(port, record):
+    probes = (("/", 200, b"RAJ-DESIGN"), ("/intake-template.xlsx", 200, b"PK"),
+              ("/runs/invalid/design-report.pdf", 404, b"404"))
+
+    def probe(spec):
+        path, expected_status, marker = spec
+        start = perf_counter()
+        client = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+        result = {"path": path, "expected_status": expected_status}
+        try:
+            client.request("GET", path)
+            response = client.getresponse()
+            result["status"] = response.status
+            result["passed"] = response.status == expected_status and marker in response.read()
+        except (OSError, http.client.HTTPException) as error:
+            result.update(passed=False, error=str(error))
+        finally:
+            client.close()
+        result["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
+        return result
+
+    with ThreadPoolExecutor(max_workers=3) as workers:
+        results = list(workers.map(probe, probes * 3))
+    (record / "output" / "smoke.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    failures = [result for result in results if not result["passed"]]
+    if failures:
+        raise AssertionError(f"Loopback smoke failed. See {record}: {failures}")
+    print(f"Loopback smoke passed: {len(results)} requests. Evidence: {record}")
+
+
+def verify(*, smoke_only=False):
+    record = None
+    if smoke_only:
+        stamp = datetime.now(IST).strftime("%Y-%m-%d_%H%M%S_IST_windows-load-smoke")
+        record = app.ROOT / "outputs" / stamp
+        (record / "input").mkdir(parents=True)
+        (record / "output").mkdir()
+        (record / "input" / "command.txt").write_text("python -B verify_http.py --smoke\n", encoding="utf-8")
     scratch = app.ROOT / "output"
     scratch.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix="http-test-", dir=scratch) as directory:
@@ -29,11 +71,15 @@ def verify():
             with TestHTTPServer(("127.0.0.1", 0), app.Handler) as server:
                 thread = Thread(target=server.serve_forever)
                 thread.start()
+                client = None
                 try:
+                    if smoke_only:
+                        return smoke(server.server_port, record)
                     client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=300)
                     check_routes(client)
                 finally:
-                    client.close()
+                    if client is not None:
+                        client.close()
                     server.shutdown()
                     thread.join()
 
@@ -363,4 +409,6 @@ def check_routes(client):
 
 
 if __name__ == "__main__":
-    verify()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--smoke", action="store_true", help="Run concurrent read-only loopback probes")
+    verify(smoke_only=parser.parse_args().smoke)

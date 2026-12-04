@@ -9,7 +9,7 @@ import ezdxf
 from openpyxl import load_workbook
 
 from drawings import export_legacy_geometry, pier_section
-from integration import SIRVAL, SOM
+from integration import SIRVAL, SOM, has_changed_inputs
 from project import BridgeProject
 from reinforcement import generate_bar_schedule
 from takeoff import design_linked_quantities
@@ -17,6 +17,18 @@ from verification import verify_trial_design
 
 
 class TestWorkbookTrialWorkflow(unittest.TestCase):
+    def test_som_archive_applicability_compares_submitted_values_to_source(self):
+        self.assertFalse(has_changed_inputs(SOM, {}))
+        self.assertFalse(has_changed_inputs(SOM, {"HYDRAULICS!F4": 100.6}))
+        self.assertTrue(has_changed_inputs(SOM, {"HYDRAULICS!F4": 101.0}))
+        self.assertTrue(has_changed_inputs(SOM, {
+            "HYDRAULICS!F4": 100.6,
+            "STABILITY CHECK FOR PIER!E19": 1.7,
+        }))
+        self.assertTrue(has_changed_inputs(SOM, {"HYDRAULICS!ZZZ9": 1.0}))
+        self.assertTrue(has_changed_inputs(SOM, {"missing sheet!A1": 1.0}))
+        self.assertTrue(has_changed_inputs(SOM, {"malformed": 1.0}))
+
     def test_som_workbook_trial(self):
         self.check_workflow(
             SOM, "som", "submersible", spans=12, span=8.8, hfl=100.6, gross_volume=665.28

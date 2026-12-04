@@ -5,6 +5,14 @@
 Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
 ## V1.0 progress
+### Loopback smoke and applicability hardening · 4 December 2026
+
+`verify_http.py --smoke` runs nine concurrent read-only probes against `/`, `/intake-template.xlsx` and an invalid run path, writes `smoke.json` under a timestamped `outputs/` record and is wired into the Windows review workflow before the unit suite. `has_changed_inputs` now treats an unreadable or malformed override address as a changed input, withholding the historical exhibits rather than failing the audit. All 235 unit tests, the full offline HTTP workflow and the smoke probes passed on the project virtualenv (Python 3.11.9).
+
+### SOM baseline archive applicability · 4 December 2026
+
+The report compares submitted SOM overrides with the original input cells before deciding whether to include historical drawing and slab exhibits. The distributed baseline JSON explicitly submits HFL 100.60 m, the archived value. That submission now retains the historical exhibits. Cases that change a mapped input continue to withhold them. The audit preserves the submitted overrides.
+
 ### Live SOM pier footing datum · 4 December 2026
 
 The SOM arrangement uses the recalculated pier footing level from `STABILITY CHECK FOR PIER!D109`. The report, SVG and DXF plot it between the outer pier axes and record the source cell in the audit. Changing rock embedment from 1.50 to 0.80 m moved the worksheet and plotted datum from RL 91.970 to 92.670 m. The rendered arrangement comparison and cell-to-DXF check are under `outputs/2026-12-04_061733_IST_footing-datum-rock/`. Both SOM replays completed with zero unresolved rows. All 234 unit tests and 31 source hashes passed after correcting an SVG label split. This is a level reference. Detailed foundation shape and reinforcement remain open.

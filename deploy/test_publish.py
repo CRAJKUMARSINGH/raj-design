@@ -4,9 +4,11 @@ from csv import DictReader
 from decimal import Decimal
 from html.parser import HTMLParser
 import json
+import re
 from pathlib import Path
 import tomllib
 import unittest
+from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -74,6 +76,32 @@ class PublishTests(unittest.TestCase):
         })
         self.assertEqual(parser.styles, {"/styles.css"})
         self.assertGreater((self.publish / "styles.css").stat().st_size, 0)
+
+    def test_all_public_pages_resolve_local_links_and_repository_docs(self):
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        headings = re.findall(r"^#{1,6} +(.+)$", readme, flags=re.MULTILINE)
+        anchors = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+                   for heading in headings}
+        for page in self.publish.rglob("*.html"):
+            parser = PageLinks()
+            parser.feed(page.read_text(encoding="utf-8"))
+            page_url = "https://example.invalid/" + page.relative_to(self.publish).as_posix()
+            for link in sorted(parser.links | parser.images | parser.styles):
+                with self.subTest(page=page.relative_to(self.publish), link=link):
+                    url = urlsplit(urljoin(page_url, link))
+                    if url.netloc == "example.invalid":
+                        relative = unquote(url.path).lstrip("/")
+                        target = (self.publish / (relative or "index.html")).resolve()
+                        self.assertTrue(target.is_relative_to(self.publish))
+                        self.assertTrue(target.is_file(), f"Missing publish file: {relative}")
+                        self.assertGreater(target.stat().st_size, 0)
+                    elif link.startswith(GITHUB + "#"):
+                        self.assertIn(unquote(url.fragment), anchors)
+                    elif link.startswith(GITHUB + "/blob/main/"):
+                        relative = unquote(url.path.split("/blob/main/", 1)[1])
+                        target = (REPO / relative).resolve()
+                        self.assertTrue(target.is_relative_to(REPO))
+                        self.assertTrue(target.is_file(), f"Missing repository document: {relative}")
 
     def test_landing_illustration_is_available_under_the_publish_policy(self):
         parser = PageLinks()

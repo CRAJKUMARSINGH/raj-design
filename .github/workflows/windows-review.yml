@@ -31,6 +31,15 @@ jobs:
           python -m pip check
       - name: Verify sources from the clean checkout
         run: python -B -c "from verify_artifacts import verify_source_hashes; verify_source_hashes()"
+      - name: Run the local startup and route smoke
+        run: python -B verify_http.py --smoke
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-loopback-smoke
+          path: outputs/*_IST_windows-load-smoke/
+          if-no-files-found: ignore
       - name: Run unit and regression tests
         run: python -B -m unittest discover -v
       - name: Run the offline HTTP workflow

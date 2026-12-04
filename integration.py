@@ -43,6 +43,24 @@ SOM_FOOTING = ROOT / "sources" / "legacy" / "design of Pier Footing SOM 060905.x
 AYAD_FOOTING_COMPARISON = ROOT / "sources" / "legacy" / "Ayad footing Excel comparison.xlsx"
 
 
+def has_changed_inputs(source, overrides):
+    if not overrides:
+        return False
+    original = load_workbook(source, read_only=True)
+    try:
+        for address, submitted in overrides.items():
+            sheet, separator, cell = address.rpartition("!")
+            try:
+                archived = original[sheet][cell].value if separator else None
+            except (KeyError, ValueError):
+                return True
+            if archived != submitted:
+                return True
+        return False
+    finally:
+        original.close()
+
+
 def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconstructed=(),
                  reconstruction_evidence=(), array_values=None, restore_deck_heading=False):
     start = perf_counter()
@@ -137,11 +155,11 @@ def audit(out, project):
                 except ValueError as error:
                     metadata["shear_width_review"] = {"status": "comparison_unavailable", "reason": str(error)}
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
-            metadata["archive_drawings_withheld"] = bool(project.overrides)
+            metadata["archive_drawings_withheld"] = has_changed_inputs(SOM, project.overrides)
             metadata["archive_drawings"] = [
                 {"section": drawing.section, "filename": drawing.filename, "notes": drawing.notes,
                  "compiled_reference_page": drawing.reference_page}
-                for drawing in (() if project.overrides else available_drawings())
+                for drawing in (() if metadata["archive_drawings_withheld"] else available_drawings())
             ]
             try:
                 metadata["structural_comparison"] = compare_structural(calculated)
