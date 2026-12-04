@@ -24,7 +24,9 @@ from output_review import report_checks
 from print_parity import som_reference_crosswalk, worksheet_page_coverage
 from project import LegacyProject
 from reinforcement import compare_som_caps, workbook_shear_review
-from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs, bedach_tracked_reaction_repairs,
+from repair import (bedach_estimate_amount_repairs, bedach_general_abstract_repairs, bedach_load_summary_repairs,
+                    bedach_stress_diagram_repairs,
+                    bedach_tracked_reaction_repairs,
                     bedach_title_array, compare_named_ayad_footing, deck_anchorage_repairs, plan_repairs,
                     som_external_source_repairs)
 from report import build
@@ -228,12 +230,15 @@ def audit(out, project):
             anchorage, evidence = deck_anchorage_repairs(source, project.case, SOM)
             stress = bedach_stress_diagram_repairs(source, SIRVAL) if high_level else ([], [])
             tracked = bedach_tracked_reaction_repairs(source, SIRVAL) if high_level else ([], [])
+            amounts = bedach_estimate_amount_repairs(source)
+            charges = (bedach_general_abstract_repairs(source, BEDACH_SOURCES["bedach-high"])
+                       if not high_level and amounts[0] else ([], []))
             load_summary = () if high_level else bedach_load_summary_repairs(
                 source, BEDACH_SOURCES["bedach-high"], SIRVAL)
-            reconstructed = (*anchorage, *stress[0], *tracked[0], *load_summary)
+            reconstructed = (*anchorage, *stress[0], *tracked[0], *load_summary, *amounts[0], *charges[0])
             title_array = bedach_title_array(source) if high_level else None
             metadata = run_workbook(source, stage, {}, reconstructed=reconstructed,
-                                    reconstruction_evidence=[*evidence, *stress[1], *tracked[1]],
+                                    reconstruction_evidence=[*evidence, *stress[1], *tracked[1], *amounts[1], *charges[1]],
                                     array_values=title_array, restore_deck_heading=True)
             metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             if title_array:

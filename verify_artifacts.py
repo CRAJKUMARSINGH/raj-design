@@ -487,8 +487,8 @@ def verify(output):
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
         assert result["abutment_review"][-1]["uniaxial_contact"]["q_max_kpa"] is None
         if case == "bedach-high":
-            assert len(result["reconstructed_formula_cells"]) == 15
-            assert len(result["reconstruction_evidence"]) == 15
+            assert len(result["reconstructed_formula_cells"]) == 51
+            assert len(result["reconstruction_evidence"]) == 51
             tracked = next(row for row in result["sheet_calculation_coverage"]
                            if row["sheet"] == "Pier Cap LL tracked vehicle")
             assert tracked["fresh_input_linked_formulas"] == 6
@@ -499,14 +499,16 @@ def verify(output):
             assert load_workbook(folder / "recalculated.xlsx")["Tech Report"].array_formulae == {"D3": "D3:K3"}
             spans = 18
         else:
-            assert len(result["reconstructed_formula_cells"]) == 66
-            assert len(result["reconstruction_evidence"]) == 6
+            assert len(result["reconstructed_formula_cells"]) == 108
+            assert len(result["reconstruction_evidence"]) == 48
             assert len(result["invalid_print_names_removed"]) == 11
             assert load_workbook(folder / "recalculated.xlsx")["Deck Anchorage"]["D7"].data_type == "f"
             return_shear = next(item for item in result["shear_review"]
                                 if item["sheet"] == "CAN-RETURN FOOTING DESIGN")
             assert return_shear["comparison"] == "Shear sign requires review"
             spans = 12
+        abstract = next(row for row in result["sheet_calculation_coverage"] if row["sheet"] == "Abstract")
+        assert abstract["fresh_input_linked_formulas"] == (36 if case == "bedach-high" else 35)
         verify_pdf(folder / "design-report.pdf", result["report_pages"],
                    ["Cantilever abutments and return walls", "Estimate reconciliation",
                     "Archived foundation evidence", "Bridge measurements", "Model peak", "Withheld",

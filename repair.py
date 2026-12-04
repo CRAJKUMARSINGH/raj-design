@@ -416,3 +416,98 @@ def bedach_tracked_reaction_repairs(source, donor):
         archived.close()
         reference.close()
         target.close()
+
+
+def bedach_estimate_amount_repairs(source):
+    """Replace a reconciled estimate abstract's fixed amounts with quantity times rate."""
+    from math import fsum
+
+    book = load_source_workbook(source)
+    try:
+        sheet = book["Abstract"]
+        total = next(cell for cell in sheet["F"] if isinstance(cell.value, str)
+                     and cell.value.strip().startswith("Total"))
+        with ZipFile(source) as package:
+            part = dict(sheet_parts(package))[sheet.title]
+        changes, evidence, amounts = [], [], []
+        for row in range(5, total.row):
+            quantity, rate, amount = (sheet[f"{column}{row}"].value for column in "CEG")
+            if amount is None or (isinstance(amount, str) and not amount.strip() and quantity == 0):
+                continue
+            if (not all(type(value) in (int, float) and isfinite(value) for value in (quantity, rate, amount))
+                    or not isclose(quantity * rate, amount, rel_tol=1e-12, abs_tol=1e-9)):
+                return [], []
+            amounts.append(amount)
+            changes.append((part, f"G{row}", str(amount), f"C{row}*E{row}"))
+        subtotal = sheet[f"G{total.row}"].value
+        if not amounts or type(subtotal) not in (int, float) or not isclose(fsum(amounts), subtotal, rel_tol=1e-12):
+            return [], []
+        addresses = [cell for _, cell, _, _ in changes]
+        changes.append((part, f"G{total.row}", str(subtotal), "SUM(" + ",".join(addresses) + ")"))
+        for _, cell, original, formula in changes:
+            row = int(cell[1:])
+            sources = (f"C{row}", f"E{row}") if row != total.row else tuple(addresses)
+            evidence.append({
+                "sheet": sheet.title, "cell": cell, "original": original,
+                "replayed_formula": "=" + formula, "source_cells": [f"Abstract!{key}" for key in sources],
+                "source_values": {key: sheet[key].value for key in sources},
+                "basis": "Local BEDACH quantity-rate identity and subtotal, reproduced from the archived abstract.",
+                "status": "reconstructed_requires_engineering_review",
+            })
+        return changes, evidence
+    finally:
+        book.close()
+
+
+def bedach_general_abstract_repairs(source, donor):
+    """Rebind the submersible estimate charges to its own bridge subtotal."""
+    links = {
+        "G9": ("ROUND(Abstract!G113,0)", ("Abstract!G113",)),
+        "G11": ("SUM(G9:G10)", ("G9", "G10")),
+        "G13": ("ROUND(G11*0.01,0)", ("G11",)),
+        "G17": ("ROUND(G11*0.015,0)", ("G11",)),
+        "G19": ("SUM(G11:G17)", ("G11", "G13", "G15", "G17")),
+        "G21": ("ROUND(G19*0.13,0)", ("G19",)),
+        "G23": ("G19+G21", ("G19", "G21")),
+    }
+    book = load_source_workbook(source)
+    reference = load_source_workbook(donor)
+    try:
+        sheet = book["General Abs. "]
+        witness = reference[sheet.title]
+        for row in range(9, 24):
+            if any(sheet[f"{col}{row}"].value != witness[f"{col}{row}"].value for col in "BEF"):
+                return [], []
+        if any(sheet[f"G{row}"].value is not None for row in (10, 12, 14, 16)) or sheet["G15"].value != 0:
+            return [], []
+        subtotal = book["Abstract"]["G113"].value
+        if type(subtotal) not in (int, float) or not isfinite(subtotal):
+            return [], []
+        amount = round(subtotal)
+        qc, contingency = round(amount * .01), round(amount * .015)
+        total = amount + qc + contingency
+        prorata = round(total * .13)
+        expected = dict(zip(links, (amount, amount, qc, contingency, total, prorata, total + prorata)))
+        if any(witness[cell].value != "=" + formula or sheet[cell].value != expected[cell]
+               for cell, (formula, _) in links.items()):
+            return [], []
+        with ZipFile(source) as package:
+            part = dict(sheet_parts(package))[sheet.title]
+        changes, evidence = [], []
+        for cell, (formula, sources) in links.items():
+            original = str(sheet[cell].value)
+            changes.append((part, cell, original, formula))
+            evidence.append({
+                "sheet": sheet.title, "cell": cell, "original": original,
+                "replayed_formula": "=" + formula, "donor_workbook": donor.name,
+                "donor_cell": f"{sheet.title}!{cell}", "donor_formula": "=" + formula,
+                "source_cells": [key if "!" in key else f"{sheet.title}!{key}" for key in sources],
+                "source_values": {key: subtotal if "!" in key else sheet[key].value for key in sources},
+                "dependency_map": {key: key for key in sources},
+                "basis": "Matched BEDACH general abstract labels, archived charge rates and local baseline.",
+                "status": "reconstructed_requires_engineering_review",
+            })
+        return changes, evidence
+    finally:
+        reference.close()
+        book.close()
