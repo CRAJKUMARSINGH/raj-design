@@ -383,7 +383,7 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
         pdf.drawRightString(MARGIN + 20, y, str(number))
         pdf.setFont("Helvetica", 9)
         pdf.drawString(MARGIN + 30, y, title)
-        if sheets or number == 1 or (number == 11 and has_arrangement) or number in archive_sections:
+        if sheets or number == 1 or (number == 11 and (has_arrangement or is_bedach)) or number in archive_sections:
             pdf.linkRect("", f"section-{number}", (MARGIN, y - 3, 355, y + 9), relative=0)
         note = AVAILABILITY.get(number) if pdf.case == "som" else None
         if pdf.case == "sirval" and not sheets and number != 1:
@@ -404,6 +404,7 @@ def print_index(pdf, sections, book, has_arrangement, *, reconstructed=False, ar
             note = {
                 8: "Archived footing inputs and cantilever/return wall checks.",
                 10: "SBC worksheet and embedded exhibits.",
+                11: "Archived drawing notes and applicability review.",
                 17: "Abutment, cantilever walls, returns, cap and dirt wall.",
                 19: "Technical report, price abstract and detailed measurements.",
             }.get(number, "See linked worksheet detail." if sheets else "Source drawing unavailable.")
@@ -893,6 +894,22 @@ def print_bedach_skew_evidence(pdf, evidence):
     pdf.showPage()
 
 
+def print_bedach_drawing_notes(pdf):
+    from word_archive import BEDACH_NOTES
+
+    pdf.bookmarkPage("section-11")
+    pdf.addOutlineEntry("11. General Arrangement Drawing", "section-11")
+    header(pdf, "11. General Arrangement Drawing", "BEDACH archived drawing applicability")
+    pdf.setFont("Helvetica", 10)
+    y = TOP - 22
+    for note in BEDACH_NOTES:
+        for line in simpleSplit(note, "Helvetica", 10, CONTENT_WIDTH):
+            pdf.drawString(MARGIN, y, line)
+            y -= 15
+        y -= 9
+    pdf.showPage()
+
+
 def render(source, output, *, case="som", estimate=None, review=None, withheld_checks=(),
            composition=None):
     book = load_workbook(source, data_only=True, rich_text=True)
@@ -958,6 +975,8 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
                 print_shear_width_review(pdf, review["shear_width_review"])
         if arrangement and number == 11:
             print_arrangement(pdf, arrangement)
+        elif is_bedach and number == 11:
+            print_bedach_drawing_notes(pdf)
         archive_bookmark = not sheets and not (arrangement and number == 11)
         for drawing in archive:
             if drawing.section != number:

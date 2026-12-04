@@ -27,6 +27,7 @@ from project import (BINDINGS, CASE_LABELS, INTAKE_TRIAL_FIELDS, BridgeProject,
                      GeometryProject, LegacyProject, geometry_from_intake)
 from takeoff import calculate as calculate_takeoff, expand_deck_volume, export_takeoff
 from review_signoff import release_state
+from word_archive import ARCHIVE_DOWNLOADS, generate_run as generate_word_archive_run
 
 
 PUBLIC_ASSETS = ROOT / "deploy" / "public" / "assets"
@@ -210,6 +211,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_public_asset(path.removeprefix("/assets/"))
         if path in ("/casebook", "/casebook.json"):
             return self.casebook(as_json=path.endswith(".json"))
+        if path == "/word-archive":
+            return self.word_archive_page()
+        archive_run = re.fullmatch(r"/word-archive/(\d{4}-\d{2}-\d{2}_\d{6}_IST_word-archive-benchmarks)(?:/([^/]+))?", path)
+        if archive_run:
+            run, filename = archive_run.groups()
+            folder = DESIGN_RUNS / run / "output"
+            if not filename and all((folder / name).is_file() for name in ARCHIVE_DOWNLOADS):
+                return self.word_archive_page(run)
+            return self.review_bundle_file(folder, filename, filename in ARCHIVE_DOWNLOADS)
         if path.startswith("/som-options/"):
             return self.som_options(path.removeprefix("/som-options/"))
         if path.startswith("/bedach-issue/"):
@@ -308,7 +318,35 @@ confirm load cases and footing geometry before comparing stresses.</p>
 <p><a href="/casebook.json" download>Download casebook JSON</a></p>{"".join(sections)}</main></html>""",
                             "text/html")
 
+    def word_archive_page(self, run=None):
+        downloads = ""
+        if run:
+            links = "".join(f'<li><a href="/word-archive/{run}/{name}">{label}</a></li>'
+                            for name, label in ARCHIVE_DOWNLOADS.items())
+            downloads = f"<h2>Run downloads</h2><ul>{links}</ul>"
+        return self.respond(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge archive benchmarks | RAJ-DESIGN</title>
+<style>body{{max-width:48rem;margin:2rem auto;padding:0 1rem;color:#173449;font:1rem/1.55 system-ui}}
+a{{color:#0b647c}} button{{font:inherit;padding:.4rem .75rem}}</style>
+<nav><a href="/">Project workspace</a></nav>
+<main><h1>Bridge archive benchmarks</h1>
+<p>Review CHAP hydraulics, Parwan structural checks, Ayad peer review, BEDACH drawing notes
+and the separate Larathi historical estimate. The reports retain the original Word evidence.</p>
+<form method="post" action="/word-archive"><button>Generate archive review</button></form>{downloads}
+</main></html>""", "text/html")
+
     def do_POST(self):
+        if self.path == "/word-archive":
+            try:
+                run = generate_word_archive_run(DESIGN_RUNS)
+            except (OSError, ValueError) as error:
+                self.log_error("%r", error)
+                return self.send_error(503, "Archive review could not be generated.")
+            self.send_response(303)
+            self.send_header("Location", f"/word-archive/{run.name}")
+            self.end_headers()
+            return
         if self.path == "/design-queries":
             try:
                 answer = run_design_query(DESIGN_RUNS, self._read_json_body(limit=262144))
@@ -933,6 +971,7 @@ figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6p
 <div style="margin:16px 0 0" class="action-row">
   <a class="btn btn-primary" href="#workspace">Open project workspace →</a>
   <a class="btn btn-outline" href="/casebook">Design casebook</a>
+  <a class="btn btn-outline" href="/word-archive">Bridge archive benchmarks</a>
   <a class="btn btn-outline" href="/conflicts">Engineering decisions</a>
   <a class="btn btn-outline" href="/review-gate">Release checklist</a>
   <a class="btn btn-outline" href="/composition">Applicable worksheets</a>

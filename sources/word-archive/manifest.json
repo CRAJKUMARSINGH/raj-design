@@ -1,0 +1,47 @@
+[
+  {
+    "file": "chap-hydraulics.doc",
+    "sha256": "e5939bccb3816687aab5a19157266fb154798cc63ea3c0d74dea090e141f3af5",
+    "archive_path": "CHAP RIVER SUBMER BRIDGE\\Hydraulic Calculations CHAP BRIDGE.doc"
+  },
+  {
+    "file": "parwan-pier.doc",
+    "sha256": "e13fd33461fd82da3f0fda356c65a464b3f93a98db7d90ec4ba6668a228eac05",
+    "archive_path": "PARWAN BRIDGE\\design parwan bridge 1900906 SBC 75 TONNE.doc"
+  },
+  {
+    "file": "parwan-footing.doc",
+    "sha256": "7744adca40b91dfbe4f23a86b8d79011460a6eee5d6335183ca60bf843311f0f",
+    "archive_path": "PARWAN BRIDGE\\pier footing.doc"
+  },
+  {
+    "file": "parwan-abutment.doc",
+    "sha256": "bf1eb0beea804129cb56662f11a016fa144cfd2765a3f0a1cbf242ab0fb1e807",
+    "archive_path": "PARWAN BRIDGE\\ABUTMENT PARWAN.doc"
+  },
+  {
+    "file": "bedach-skew-slab-notes.docx",
+    "sha256": "ed27054403d67a56098e024ebc2c236b8512186be6e587ef7e6f36ff2fbd67fe",
+    "archive_path": "CHITORGARH PWD\\bedach bridge\\DRAWING NOTES.docx"
+  },
+  {
+    "file": "bedach-drawing-notes.docx",
+    "sha256": "0b167ae24a429f0f16e2de031a2c719a3fbee5914145e5f0805e2ff3b8a25ffc",
+    "archive_path": "CHITORGARH PWD\\bedach bridge\\DRAWING NOTES BEDACH.docx"
+  },
+  {
+    "file": "larathi-design-notes.doc",
+    "sha256": "9ffde0bb81457824d0ce8d303245d81ce828005c7dd0fe29dcacea57fa34db22",
+    "archive_path": "KHERWARA BRIDGE II\\Design Notes  Submersible Bridge on  SOM RIVER.doc"
+  },
+  {
+    "file": "larathi-2022-estimate.docx",
+    "sha256": "287306182cb80c2b3bd3e92b1e5d9db9a9e75a9469e6c0d243fc9abd2a3ed422",
+    "archive_path": "KHERWARA BRIDGE II\\INPUT\\CONSTRUCTION OF SUBMERSIBLE BRIDGE ON SOM RIVER AT LARATHI TO LARATHI B 28.06.2022.docx"
+  },
+  {
+    "file": "ayad-peer-review.doc",
+    "sha256": "f8bf3ed6856ed16fa832b27fd3dfe13ed8404d8d27300af98752a2c6bca17318",
+    "archive_path": "UIT BRIDGES\\Bridge Nr Police Chowki\\tRILOK gUPTA Comments_on_Bridge_Part-II.doc"
+  }
+]

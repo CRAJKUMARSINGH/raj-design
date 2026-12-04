@@ -37,7 +37,8 @@ def page_furniture(canvas, title, *, subtitle=None):
 
 def review_document(path, title):
     """Use an unpadded frame so content starts at the exact margin."""
-    document = BaseDocTemplate(str(path), pagesize=PAGE_SIZE, title=title,
+    output = path if hasattr(path, "write") else str(path)
+    document = BaseDocTemplate(output, pagesize=PAGE_SIZE, title=title,
                                leftMargin=MARGIN_PT, rightMargin=MARGIN_PT,
                                topMargin=MARGIN_PT, bottomMargin=MARGIN_PT)
     frame = Frame(MARGIN_PT, MARGIN_PT, CONTENT_WIDTH, CONTENT_HEIGHT,
