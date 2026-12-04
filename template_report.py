@@ -927,12 +927,18 @@ def print_output_review(pdf, number, title, notes):
     pdf.showPage()
 
 
-def print_archive_design_evidence(pdf, findings):
+def print_archive_design_evidence(pdf, findings, coverage=()):
     title = "Archive findings and project checks"
     pdf.bookmarkPage("archive-design-evidence")
     pdf.addOutlineEntry(title, "archive-design-evidence")
     header(pdf, "Design review annexure", title)
     y = TOP - 21
+    if coverage:
+        live = sum(row["fresh_input_linked_formulas"] > 0 for row in coverage)
+        pdf.setFont("Helvetica", 9)
+        pdf.drawString(MARGIN, y, f"{live} of {len(coverage)} workbook sheets have freshly evaluated reference formulas.")
+        pdf.drawString(MARGIN, y - 12, "See audit.json for sheet-level coverage, stored numeric cells and unresolved formulas.")
+        y -= 32
     for row in findings:
         blocks = [
             (f"{row['topic']} | {row['sections']}", "Helvetica-Bold", 10),
@@ -1057,7 +1063,8 @@ def render(source, output, *, case="som", estimate=None, review=None, withheld_c
             print_sheet(pdf, estimate_book, sheet, estimate_assets[sheet.title],
                         "Annexure | Archived estimate and rates",
                         "estimate" if index == 0 else None)
-    print_archive_design_evidence(pdf, workbook_design_evidence(case, composition))
+    coverage = (review or {}).get("sheet_calculation_coverage", ())
+    print_archive_design_evidence(pdf, workbook_design_evidence(case, composition), coverage)
     page_count = pdf.getPageNumber() - 1
     pdf.save()
     if archive:

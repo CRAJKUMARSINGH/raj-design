@@ -356,3 +356,63 @@ def bedach_stress_diagram_repairs(source, sirval):
             "status": "reconstructed_requires_engineering_review",
         })
     return changes, evidence
+
+
+def bedach_tracked_reaction_repairs(source, donor):
+    """Restore the two archived tracked-load intensity and reaction chains."""
+    name = "Pier Cap LL tracked vehicle"
+    variables = {
+        "E56": ("79.63/5.3/6.695", "B56/5.3/6.695", ("B56",)),
+        "D62": ("2.24*3*1.5*1/10", "ROUND(E56,2)*3*1.5/10", ("E56",)),
+        "D64": ("2.24*3-1.01", "ROUND(E56,2)*3-ROUND(D62,2)", ("E56", "D62")),
+        "E87": ("79.63/5.3/1.9", "B87/5.3/B75", ("B87", "B75")),
+        "D92": ("7.91*3*1.5*1/10", "ROUND(E87,2)*3*1.5/10", ("E87",)),
+        "D94": ("7.91*3-3.56", "ROUND(E87,2)*3-ROUND(D92,2)", ("E87", "D92")),
+    }
+    bindings = {
+        "E56": {"79.63": "B56"},
+        "D62": {"2.24": "ROUND(E56,2)"},
+        "D64": {"2.24": "ROUND(E56,2)", "1.01": "ROUND(D62,2)"},
+        "E87": {"79.63": "B87", "1.9": "B75"},
+        "D92": {"7.91": "ROUND(E87,2)"},
+        "D94": {"7.91": "ROUND(E87,2)", "3.56": "ROUND(D92,2)"},
+    }
+    target = load_source_workbook(source)
+    reference = load_source_workbook(donor)
+    archived = load_source_workbook(donor, data_only=True)
+    try:
+        sheet = target[name]
+        witness = reference[name]
+        for label in ("B57", "B61", "B63", "B88", "B91", "B93"):
+            if sheet[label].value != witness[label].value:
+                return [], []
+        for cell, (original_formula, _, sources) in variables.items():
+            value = sheet[cell].value
+            cached = archived[name][cell].value
+            if (witness[cell].value != "=" + original_formula or type(value) not in (int, float)
+                    or type(cached) not in (int, float) or not isclose(value, cached, rel_tol=1e-12)):
+                return [], []
+            if any(sheet[address].value != archived[name][address].value for address in sources):
+                return [], []
+        with ZipFile(source) as package:
+            part = dict(sheet_parts(package))[name]
+        changes, evidence = [], []
+        for cell, (original_formula, formula, sources) in variables.items():
+            value = sheet[cell].value
+            changes.append((part, cell, str(value), formula))
+            evidence.append({
+                "sheet": name, "cell": cell, "original": str(value), "archived_value": value,
+                "replayed_formula": "=" + formula, "donor_workbook": donor.name,
+                "donor_cell": f"{name}!{cell}", "donor_formula": "=" + original_formula,
+                "dependency_map": bindings[cell],
+                "source_cells": [f"{name}!{address}" for address in sources],
+                "source_values": {address: sheet[address].value for address in sources},
+                "output_unit": "legacy T/m" if cell.startswith("E") else "legacy T",
+                "basis": "Matched donor worksheet narrative and stored values. Preserves printed rounding and geometry.",
+                "status": "reconstructed_requires_engineering_review",
+            })
+        return changes, evidence
+    finally:
+        archived.close()
+        reference.close()
+        target.close()

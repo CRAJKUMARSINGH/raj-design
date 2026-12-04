@@ -487,8 +487,11 @@ def verify(output):
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
         assert result["abutment_review"][-1]["uniaxial_contact"]["q_max_kpa"] is None
         if case == "bedach-high":
-            assert len(result["reconstructed_formula_cells"]) == 9
-            assert len(result["reconstruction_evidence"]) == 9
+            assert len(result["reconstructed_formula_cells"]) == 15
+            assert len(result["reconstruction_evidence"]) == 15
+            tracked = next(row for row in result["sheet_calculation_coverage"]
+                           if row["sheet"] == "Pier Cap LL tracked vehicle")
+            assert tracked["fresh_input_linked_formulas"] == 6
             stress = book["Abut Footing STRESS DIAGRAM (2)"]
             assert stress["B8"].value == stress["F8"].value == 1
             assert math.isclose(stress["D18"].value, 6.45)

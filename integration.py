@@ -14,6 +14,7 @@ from anchorage import review_som_anchorage
 from annexures import annexure_register
 from archive_drawings import available_drawings
 from bedach import review_estimate, review_footings, review_measurements, review_skew_load_benchmark
+from calculation_coverage import sheet_calculation_coverage
 from design_evidence import workbook_design_evidence
 from drawings import export_legacy_geometry
 from engine import calculate, external_link_notices, sheet_values
@@ -23,7 +24,7 @@ from output_review import report_checks
 from print_parity import som_reference_crosswalk, worksheet_page_coverage
 from project import LegacyProject
 from reinforcement import compare_som_caps, workbook_shear_review
-from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs,
+from repair import (bedach_load_summary_repairs, bedach_stress_diagram_repairs, bedach_tracked_reaction_repairs,
                     bedach_title_array, compare_named_ayad_footing, deck_anchorage_repairs, plan_repairs,
                     som_external_source_repairs)
 from report import build
@@ -97,6 +98,7 @@ def run_workbook(source, output, overrides, *, som=False, stem="legacy", reconst
     title_binding = replayed.get(("Deck Anchorage", "A2"))
     return {
         "source": source.name,
+        "sheet_calculation_coverage": sheet_calculation_coverage(output / filename, fresh, array_values or {}),
         "overrides": overrides,
         "repairs": changes,
         "reconstructed_formula_cells": [cell for _, cell, _, _ in reconstructed],
@@ -225,12 +227,13 @@ def audit(out, project):
             high_level = project.case == "bedach-high"
             anchorage, evidence = deck_anchorage_repairs(source, project.case, SOM)
             stress = bedach_stress_diagram_repairs(source, SIRVAL) if high_level else ([], [])
+            tracked = bedach_tracked_reaction_repairs(source, SIRVAL) if high_level else ([], [])
             load_summary = () if high_level else bedach_load_summary_repairs(
                 source, BEDACH_SOURCES["bedach-high"], SIRVAL)
-            reconstructed = (*anchorage, *stress[0], *load_summary)
+            reconstructed = (*anchorage, *stress[0], *tracked[0], *load_summary)
             title_array = bedach_title_array(source) if high_level else None
             metadata = run_workbook(source, stage, {}, reconstructed=reconstructed,
-                                    reconstruction_evidence=[*evidence, *stress[1]],
+                                    reconstruction_evidence=[*evidence, *stress[1], *tracked[1]],
                                     array_values=title_array, restore_deck_heading=True)
             metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             if title_array:
