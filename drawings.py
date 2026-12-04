@@ -31,7 +31,7 @@ def elevation(project):
     return lines
 
 
-def write_dxf(path, lines, annotation, waterline=False, *, afflux=False):
+def write_dxf(path, lines, annotation, waterline=False, *, afflux=False, footing_datum=False):
     document = ezdxf.new("R2013")
     document.units = units.M
     document.layers.new("BRIDGE_AXIS", dxfattribs={"color": 4})
@@ -39,58 +39,73 @@ def write_dxf(path, lines, annotation, waterline=False, *, afflux=False):
     document.layers.new("HFL", dxfattribs={"color": 5, "linetype": "DASHED"})
     if afflux:
         document.layers.new("FLOOD_WITH_AFFLUX", dxfattribs={"color": 1, "linetype": "DASHED"})
+    if footing_datum:
+        document.layers.new("PIER_FOOTING_DATUM", dxfattribs={"color": 6, "linetype": "DASHED"})
     document.layers.new("ANNOTATION", dxfattribs={"color": 7})
     model = document.modelspace()
     for i, (x, y, u, v) in enumerate(lines):
         layer = "HFL" if waterline and i == len(lines) - 1 - int(afflux) else "BRIDGE_AXIS"
         if afflux and i == len(lines) - 1:
             layer = "FLOOD_WITH_AFFLUX"
+        if footing_datum and i == len(lines) - 2 - int(afflux):
+            layer = "PIER_FOOTING_DATUM"
         model.add_line((x, y), (u, v), dxfattribs={"layer": layer})
     model.add_text(annotation, dxfattribs={"layer": "ANNOTATION", "height": .3,
                                            "insert": (0, max(max(y, v) for _, y, _, v in lines) + .8)})
     document.saveas(path)
 
 
-def write_svg(path, lines, annotation, waterline=False, *, afflux=False):
+def write_svg(path, lines, annotation, waterline=False, *, afflux=False, footing_datum=False):
     left = min(min(x, u) for x, _, u, _ in lines)
     right = max(max(x, u) for x, _, u, _ in lines)
     top = max(max(y, v) for _, y, _, v in lines)
     bottom = min(min(y, v) for _, y, _, v in lines)
     scale = min(700 / (right - left), 230 / (top - bottom))
-    svg_height = max(130, (top - bottom) * scale + 96)
+    labels = [annotation]
+    if footing_datum:
+        labels = (annotation.replace(", flood with afflux RL ", "\nflood with afflux RL ")
+                  .replace(", pier footing RL ", "\npier footing RL ").splitlines())
+    top_padding = 56 + 19 * (len(labels) - 1)
+    svg_height = max(130, (top - bottom) * scale + top_padding + 40)
     markup = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 {svg_height}">',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
-        '<text x="25" y="24" font-family="sans-serif" font-size="15" fill="#173449">'
-        f'{escape(annotation)}</text>',
+        *(f'<text x="25" y="{24 + 19 * index}" font-family="sans-serif" font-size="15" fill="#173449">'
+          f'{escape(label)}</text>' for index, label in enumerate(labels)),
     ]
     for i, (x, y, u, v) in enumerate(lines):
         style = ('stroke="#357db2" stroke-dasharray="7 4"'
                  if waterline and i == len(lines) - 1 - int(afflux) else 'stroke="#166779"')
         if afflux and i == len(lines) - 1:
             style = 'stroke="#a33b26" stroke-dasharray="3 3"'
+        if footing_datum and i == len(lines) - 2 - int(afflux):
+            style = 'stroke="#705483" stroke-dasharray="8 3 2 3"'
         markup.append(
-            f'<line x1="{50 + (x-left)*scale}" y1="{56 + (top-y)*scale}" '
-            f'x2="{50 + (u-left)*scale}" y2="{56 + (top-v)*scale}" {style} stroke-width="1.5"/>'
+            f'<line x1="{50 + (x-left)*scale}" y1="{top_padding + (top-y)*scale}" '
+            f'x2="{50 + (u-left)*scale}" y2="{top_padding + (top-v)*scale}" {style} stroke-width="1.5"/>'
         )
     markup.append("</svg>")
     path.write_text("".join(markup), encoding="utf-8")
 
 
-def arrangement_elevation(project, flood_with_afflux_m=None):
+def arrangement_elevation(project, flood_with_afflux_m=None, pier_footing_rl_m=None):
     lines = elevation(project)
+    if pier_footing_rl_m is not None:
+        # Draw only the referenced level between the outer pier axes.
+        lines.insert(-1, (project.span, pier_footing_rl_m,
+                          (project.n - 1) * project.span, pier_footing_rl_m))
     if flood_with_afflux_m is not None:
         lines.append((0, flood_with_afflux_m, project.n * project.span, flood_with_afflux_m))
     return lines
 
 
-def export(inputs, out, *, basis="", flood_with_afflux_m=None):
+def export(inputs, out, *, basis="", flood_with_afflux_m=None, pier_footing_rl_m=None):
     project = GeometryProject(**inputs)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     descriptions = [
         ("plan", plan(project), f"{project.span:g} m c/c, {project.width:g} m wide, skew {project.skew:g}°"),
-        ("elevation", arrangement_elevation(project, flood_with_afflux_m),
+        ("elevation", arrangement_elevation(project, flood_with_afflux_m, pier_footing_rl_m),
          f"Deck RL {project.deck:g} m, HFL {project.hfl:g} m, span c/c {project.span:g} m"),
     ]
     for name, lines, dimensions in descriptions:
@@ -98,9 +113,12 @@ def export(inputs, out, *, basis="", flood_with_afflux_m=None):
         has_afflux = name == "elevation" and flood_with_afflux_m is not None
         if has_afflux:
             dimensions += f", flood with afflux RL {flood_with_afflux_m:.3f} m"
+        has_datum = name == "elevation" and pier_footing_rl_m is not None
+        if has_datum:
+            dimensions += f", pier footing RL {pier_footing_rl_m:.3f} m"
         title = f"{heading} | {dimensions} | NOT FOR CONSTRUCTION"
-        write_svg(out / f"{name}.svg", lines, title, name == "elevation", afflux=has_afflux)
-        write_dxf(out / f"{name}.dxf", lines, title, name == "elevation", afflux=has_afflux)
+        write_svg(out / f"{name}.svg", lines, title, name == "elevation", afflux=has_afflux, footing_datum=has_datum)
+        write_dxf(out / f"{name}.dxf", lines, title, name == "elevation", afflux=has_afflux, footing_datum=has_datum)
     return project.results()
 
 
@@ -137,12 +155,18 @@ def export_legacy_geometry(book, case, out):
     flood = flood if type(flood) in (int, float) and isfinite(flood) else None
     if flood is not None:
         sources["flood_with_afflux_m"] = "afflux calculation!F79"
+    footing = sheet["D109"].value if case == "som" and values["n"] > 2 else None
+    footing = footing if type(footing) in (int, float) and isfinite(footing) else None
+    if footing is not None:
+        sources["pier_footing_rl_m"] = f"{sheet.title}!D109"
     return {
+        "pier_footing_rl_m": footing,
         "flood_with_afflux_m": flood,
         "inputs": values,
         "sources": sources,
         "scope": "Schematic deck and support axes. Elevation shows structural slab thickness.",
-        "results": export(values, out, basis=f"{case.upper()} workbook", flood_with_afflux_m=flood),
+        "results": export(values, out, basis=f"{case.upper()} workbook", flood_with_afflux_m=flood,
+                          pier_footing_rl_m=footing),
     }
 
 

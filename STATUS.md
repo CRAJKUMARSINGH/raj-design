@@ -5,6 +5,10 @@
 Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
 ## V1.0 progress
+### Live SOM pier footing datum · 4 December 2026
+
+The SOM arrangement uses the recalculated pier footing level from `STABILITY CHECK FOR PIER!D109`. The report, SVG and DXF plot it between the outer pier axes and record the source cell in the audit. Changing rock embedment from 1.50 to 0.80 m moved the worksheet and plotted datum from RL 91.970 to 92.670 m. The rendered arrangement comparison and cell-to-DXF check are under `outputs/2026-12-04_061733_IST_footing-datum-rock/`. Both SOM replays completed with zero unresolved rows. All 234 unit tests and 31 source hashes passed after correcting an SVG label split. This is a level reference. Detailed foundation shape and reinforcement remain open.
+
 
 ### SOM preamble and abutment pagination
 

@@ -666,7 +666,8 @@ def print_arrangement(pdf, geometry):
     pdf.drawString(MARGIN, TOP - 53, "Plan")
     pdf.drawString(MARGIN, TOP - 206, "Elevation")
     flood = geometry.get("flood_with_afflux_m")
-    profile = arrangement_elevation(project, flood)
+    footing = geometry.get("pier_footing_rl_m")
+    profile = arrangement_elevation(project, flood, footing)
     high = max(line[1] for line in profile)
     low = min(line[1] for line in profile)
     waterline_count = 2 if flood is not None else 1
@@ -677,8 +678,10 @@ def print_arrangement(pdf, geometry):
         for index, (x1, y1, x2, y2) in enumerate(lines):
             is_waterline = waterline and index >= len(lines) - waterline_count
             is_afflux = is_waterline and flood is not None and index == len(lines) - 1
-            pdf.setStrokeColor(colors.HexColor("#a33b26") if is_afflux else TEAL if is_waterline else INK)
-            pdf.setDash([2, 3] if is_afflux else [5, 3] if is_waterline else [])
+            is_footing = waterline and footing is not None and index == len(lines) - waterline_count - 1
+            pdf.setStrokeColor(colors.HexColor("#705483") if is_footing else
+                               colors.HexColor("#a33b26") if is_afflux else TEAL if is_waterline else INK)
+            pdf.setDash([8, 3, 2, 3] if is_footing else [2, 3] if is_afflux else [5, 3] if is_waterline else [])
             pdf.line(left + x1 * drawing_scale, base + (y1 - datum) * drawing_scale,
                      left + x2 * drawing_scale, base + (y2 - datum) * drawing_scale)
     pdf.setDash([])
@@ -689,6 +692,8 @@ def print_arrangement(pdf, geometry):
         pdf.drawString(MARGIN, TOP - 350, f"Flood with afflux RL {flood:.3f} m (short dash); HFL (long dash).")
     notes = ["Support axes and slab envelope are schematic. The signed arrangement and structural details are unavailable.",
              "Metre-coordinate DXF and SVG files accompany the report. Source cells are listed in audit.json."]
+    if footing is not None:
+        notes.insert(0, f"Pier footing datum RL {footing:.3f} m (dash-dot) | SOM pier stability worksheet D109.")
     if "design_notes_span_cc_m" in geometry:
         notes.append(f"The SIRVAL design notes give {geometry['design_notes_span_cc_m']:.2f} m c/c. "
                      f"This drawing uses the worksheet spacing of {project.span:.2f} m c/c.")

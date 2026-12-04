@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 import ezdxf
 from openpyxl import load_workbook
@@ -28,19 +29,24 @@ class TestWorkbookTrialWorkflow(unittest.TestCase):
                 folder = Path(tmp)
                 pier = workbook["STABILITY CHECK FOR PIER"]
                 afflux = workbook["afflux calculation"]
-                for hfl, flood in ((100.6, 100.83), (101.6, 102.52)):
+                for hfl, flood, footing in ((100.6, 100.83, 91.97), (101.6, 102.52, 92.67)):
                     pier["E8"] = hfl
+                    pier["D109"] = footing
                     afflux["F79"] = flood
                     audit = export_legacy_geometry(workbook, "som", folder)
                     self.assertEqual(audit["sources"]["flood_with_afflux_m"], "afflux calculation!F79")
                     doc = ezdxf.readfile(folder / "elevation.dxf")
-                    for layer, expected in (("HFL", hfl), ("FLOOD_WITH_AFFLUX", flood)):
+                    self.assertEqual(audit["sources"]["pier_footing_rl_m"], "STABILITY CHECK FOR PIER!D109")
+                    for layer, expected in (("HFL", hfl), ("FLOOD_WITH_AFFLUX", flood),
+                                            ("PIER_FOOTING_DATUM", footing)):
                         lines = doc.modelspace().query(f'LINE[layer=="{layer}"]')
                         self.assertEqual(len(lines), 1)
                         self.assertEqual(lines[0].dxf.start.y, expected)
                         self.assertEqual(lines[0].dxf.end.y, expected)
-                    self.assertIn(f"flood with afflux RL {flood:.3f} m",
-                                  (folder / "elevation.svg").read_text(encoding="utf-8"))
+                    svg = ElementTree.parse(folder / "elevation.svg")
+                    labels = " ".join(node.text or "" for node in svg.findall(".//{*}text"))
+                    self.assertIn(f"flood with afflux RL {flood:.3f} m", labels)
+                    self.assertIn(f"pier footing RL {footing:.3f} m", labels)
         finally:
             workbook.close()
 
