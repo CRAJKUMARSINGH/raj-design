@@ -374,7 +374,8 @@ def check_routes(client):
     status, _, content = request("GET", f"{route}/audit.json")
     payload = json.loads(content)
     assert status == 200 and payload["comparison"].get("UNRESOLVED", 0) == 0
-    assert len(payload["reconstruction_evidence"]) == 6
+    assert sum(item["sheet"] == "Deck Anchorage" for item in payload["reconstruction_evidence"]) == 6
+    assert len(payload["pier_water_current"]) == 6
     assert payload["anchorage_heading_binding"]["local_formula"] == "='STABILITY CHECK FOR PIER'!A2"
     assert all(item["dependency_map"] for item in payload["reconstruction_evidence"])
     assert payload["withheld_checks"] == ["Deck Anchorage!H16", "Deck Anchorage!H37"]
@@ -395,7 +396,8 @@ def check_routes(client):
         payload = json.loads(content)
         assert status == 200 and payload["estimate_review"]["abstract_matches"]
         assert payload["comparison"].get("UNRESOLVED", 0) == 0
-        assert len(payload["reconstruction_evidence"]) == (9 if case == "bedach-high" else 6)
+        assert sum(item["sheet"] == "Deck Anchorage" for item in payload["reconstruction_evidence"]) == 6
+        assert len(payload["pier_water_current"]) == 6
         assert payload["anchorage_heading_binding"]["local_formula"] == "='STABILITY CHECK FOR PIER'!A2"
         status, _, content = request("GET", f"{route}/design-report.pdf")
         report = PdfReader(BytesIO(content))

@@ -21,6 +21,7 @@ from engine import calculate, external_link_notices, sheet_values
 from foundation import review_som_bearing, review_som_shear_width
 from hydraulics import compare_som_afflux, compare_som_hydraulics
 from output_review import report_checks
+from pier_water_current import recover_pier_water_current, review_pier_water_current
 from print_parity import som_reference_crosswalk, worksheet_page_coverage
 from project import LegacyProject
 from reinforcement import compare_som_caps, workbook_shear_review
@@ -190,6 +191,7 @@ def audit(out, project):
                 metadata["anchorage_review"] = review_som_anchorage(calculated)
             except (KeyError, TypeError, ValueError) as error:
                 metadata["anchorage_review_unavailable"] = str(error)
+            metadata["pier_water_current"] = review_pier_water_current(calculated)
             metadata["output_review"] = report_checks(calculated, project.case, metadata)
             metadata["report_pages"] = render(workbook, stage / "design-report.pdf",
                                                review=metadata,
@@ -210,8 +212,9 @@ def audit(out, project):
                     metadata[f"{key}_unavailable"] = str(error)
         elif project.case == "sirval":
             anchorage, evidence = deck_anchorage_repairs(SIRVAL, "sirval", SOM)
-            metadata = run_workbook(SIRVAL, stage, {}, reconstructed=anchorage,
-                                    reconstruction_evidence=evidence, restore_deck_heading=True)
+            drag, drag_evidence = recover_pier_water_current(SIRVAL, SOM, skew=False)
+            metadata = run_workbook(SIRVAL, stage, {}, reconstructed=(*anchorage, *drag),
+                                    reconstruction_evidence=[*evidence, *drag_evidence], restore_deck_heading=True)
             metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             metadata["estimate"] = run_workbook(ESTIMATE, stage, {}, stem="estimate")
             calculated = load_workbook(stage / "recalculated.xlsx", data_only=True)
@@ -219,6 +222,7 @@ def audit(out, project):
             metadata["drawing_geometry"] = export_legacy_geometry(calculated, project.case, stage)
             metadata["drawing_geometry"]["design_notes_span_cc_m"] = 10.8
             metadata["sheet_composition"] = compose_for_case("sirval", include_estimate=True)
+            metadata["pier_water_current"] = review_pier_water_current(calculated)
             metadata["output_review"] = report_checks(calculated, project.case, metadata)
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case="sirval", estimate=stage / "estimate.xlsx", review=metadata,
@@ -233,12 +237,16 @@ def audit(out, project):
             amounts = bedach_estimate_amount_repairs(source)
             charges = (bedach_general_abstract_repairs(source, BEDACH_SOURCES["bedach-high"])
                        if not high_level and amounts[0] else ([], []))
+            drag, drag_evidence = recover_pier_water_current(
+                source, SOM, skew=True, design_velocity_cell="B91" if high_level else "B92",
+            )
             load_summary = () if high_level else bedach_load_summary_repairs(
                 source, BEDACH_SOURCES["bedach-high"], SIRVAL)
-            reconstructed = (*anchorage, *stress[0], *tracked[0], *load_summary, *amounts[0], *charges[0])
+            reconstructed = (*anchorage, *stress[0], *tracked[0], *load_summary, *amounts[0], *charges[0], *drag)
             title_array = bedach_title_array(source) if high_level else None
             metadata = run_workbook(source, stage, {}, reconstructed=reconstructed,
-                                    reconstruction_evidence=[*evidence, *stress[1], *tracked[1], *amounts[1], *charges[1]],
+                                    reconstruction_evidence=[*evidence, *stress[1], *tracked[1], *amounts[1],
+                                                             *charges[1], *drag_evidence],
                                     array_values=title_array, restore_deck_heading=True)
             metadata["withheld_checks"] = ["Deck Anchorage!H16", "Deck Anchorage!H37"]
             if title_array:
@@ -257,6 +265,7 @@ def audit(out, project):
             metadata["estimate_review"] = review_estimate(archived, stage / "estimate.csv")
             metadata["measurement_review"] = review_measurements(archived, stage / "measurements.csv")
             metadata["sheet_composition"] = compose_for_case(project.case, include_estimate=True)
+            metadata["pier_water_current"] = review_pier_water_current(calculated)
             metadata["output_review"] = report_checks(calculated, project.case, metadata)
             metadata["report_pages"] = render(stage / "recalculated.xlsx", stage / "design-report.pdf",
                                                case=project.case, review=metadata,

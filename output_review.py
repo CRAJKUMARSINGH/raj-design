@@ -10,6 +10,30 @@ def number(sheet, cell):
 
 def report_checks(book, case, review):
     sections = {}
+    water = review.get("pier_water_current")
+    if water:
+        notes = [
+            "Water-current forces and moments | Deck slab, pier cap and pier shaft are checked separately.",
+            "The archived longitudinal and transverse branches are separate checks. "
+            "Their angles and moments cannot be combined as one simultaneous load case.",
+        ]
+        for row in water:
+            if row["status"] == "withheld":
+                notes.append(f"{row['direction'].title()} {row['workbook_total_cell']}: "
+                             "withheld pending the force and common reference level.")
+                continue
+            notes.append(
+                f"{row['direction'].title()} at RL {row['reference_rl_m']:.3f} m: "
+                f"force {row['force_kn']:.2f} kN, component moment {row['calculated_moment_knm']:.2f} kN-m, "
+                f"worksheet {row['workbook_moment_knm']:.2f} kN-m ({row['status']})."
+            )
+            notes.append("; ".join(
+                f"{member['element']} {member['force_kn']:.2f} kN at RL {member['force_rl_m']:.3f} m"
+                for member in row["members"]
+            ) + ".")
+        notes.append("Resolve conflicting moments before using them for bearing. "
+                     "Standard slab live-load reaction table is pending.")
+        sections[3] = notes
     if case == "som":
         sheet = book["afflux calculation"]
         hfl = number(book["HYDRAULICS"], "F4")

@@ -433,8 +433,8 @@ def verify(output):
     assert book["Deck Anchorage"]["A2"].value == book["STABILITY CHECK FOR PIER"]["A2"].value
     assert math.isclose(book["Deck Anchorage"]["D7"].value, .14)
     assert math.isclose(book["Deck Anchorage"]["E20"].value, 3836.72 / 284.8213222145056)
-    assert len(result["reconstructed_formula_cells"]) == 6
-    assert len(result["reconstruction_evidence"]) == 6
+    assert sum(item["sheet"] == "Deck Anchorage" for item in result["reconstruction_evidence"]) == 6
+    assert len(result["pier_water_current"]) == 6
     assert all(item["status"] == "reconstructed_requires_engineering_review"
                for item in result["reconstruction_evidence"])
     assert all(item["donor_workbook"] == SOM.name and item["dependency_map"]
@@ -486,9 +486,12 @@ def verify(output):
                    for item in result["reconstruction_evidence"])
         assert result["abutment_review"][-1]["status"] == "Resultant at or beyond footing edge"
         assert result["abutment_review"][-1]["uniaxial_contact"]["q_max_kpa"] is None
+        drag_repairs = [item for item in result["reconstruction_evidence"]
+                        if item["sheet"] == "STABILITY CHECK FOR PIER"]
+        assert drag_repairs and len(result["pier_water_current"]) == 6
         if case == "bedach-high":
-            assert len(result["reconstructed_formula_cells"]) == 51
-            assert len(result["reconstruction_evidence"]) == 51
+            assert len(result["reconstructed_formula_cells"]) == 51 + len(drag_repairs)
+            assert len(result["reconstruction_evidence"]) == 51 + len(drag_repairs)
             tracked = next(row for row in result["sheet_calculation_coverage"]
                            if row["sheet"] == "Pier Cap LL tracked vehicle")
             assert tracked["fresh_input_linked_formulas"] == 6
@@ -499,8 +502,8 @@ def verify(output):
             assert load_workbook(folder / "recalculated.xlsx")["Tech Report"].array_formulae == {"D3": "D3:K3"}
             spans = 18
         else:
-            assert len(result["reconstructed_formula_cells"]) == 108
-            assert len(result["reconstruction_evidence"]) == 48
+            assert len(result["reconstructed_formula_cells"]) == 108 + len(drag_repairs)
+            assert len(result["reconstruction_evidence"]) == 48 + len(drag_repairs)
             assert len(result["invalid_print_names_removed"]) == 11
             assert load_workbook(folder / "recalculated.xlsx")["Deck Anchorage"]["D7"].data_type == "f"
             return_shear = next(item for item in result["shear_review"]
