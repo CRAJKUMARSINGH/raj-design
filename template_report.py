@@ -921,6 +921,11 @@ def print_output_review(pdf, number, title, notes):
     y = TOP - 20
     for note in notes:
         for line in simpleSplit(note, "Helvetica", 10, CONTENT_WIDTH):
+            if y < BOTTOM + 12:
+                pdf.showPage()
+                header(pdf, f"{number}. {title}", "Drawing and calculation review (continued)")
+                pdf.setFont("Helvetica", 10)
+                y = TOP - 20
             pdf.drawString(MARGIN, y, line)
             y -= 15
         y -= 8

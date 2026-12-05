@@ -31,6 +31,17 @@ def report_checks(book, case, review):
                 f"{member['element']} {member['force_kn']:.2f} kN at RL {member['force_rl_m']:.3f} m"
                 for member in row["members"]
             ) + ".")
+            if row["status"] == "conflict":
+                for member in row["members"]:
+                    difference = member["moment_difference_knm"]
+                    if difference is None or abs(difference) <= .01:
+                        continue
+                    notes.append(
+                        f"{member['element']} moment from {member['force_cell']} at its recorded lever arm is "
+                        f"{member['moment_knm']:.2f} kN-m. Worksheet {member['workbook_moment_cell']} shows "
+                        f"{member['workbook_moment_knm']:.2f} kN-m "
+                        f"(recomputed minus worksheet {difference:+.2f} kN-m)."
+                    )
         notes.append("Resolve conflicting moments before using them for bearing. "
                      "Standard slab live-load reaction table is pending.")
         sections[3] = notes

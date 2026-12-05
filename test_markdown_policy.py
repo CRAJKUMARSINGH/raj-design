@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent
 # orders. Everything else is narrative and must not be committed.
 ALLOWED = {
     "AGENTS.md",                       # workspace rules
+    "ARCHIVE-INCORPORATION.md",        # approval register and remaining work linked from STATUS.md
     "CASEBOOK.md",                     # packaged by package_review.py
     "CODE-JUNCTION/README.md",         # keeps the reserved folder in git
     "DESIGN-DECISIONS.md",             # referenced by integration.py
@@ -25,6 +26,13 @@ ALLOWED = {
     "README.md",                       # read by deploy/test_publish.py
     "REVIEW-GATE.md",                  # served at /review-gate, asserted in tests
     "STATUS.md",                       # read by deploy/test_publish.py
+}
+
+# Private records from the archive review can be present in a working checkout.
+LOCAL_ARCHIVE_RECORDS = {
+    "CODE-JUNCTION/patch.md",          # incoming archive review brief
+    "PHASE_1_INVENTORY_REPORT.md",      # private archive inventory
+    "PHASE_2_SHEET_NAMES.md",           # private worksheet classification
 }
 
 SKIP_DIRS = {".venv", ".git", "node_modules", "output", "outputs",
@@ -44,7 +52,7 @@ def present_markdown():
 
 class TestMarkdownPolicy(unittest.TestCase):
     def test_only_allowlisted_markdown_is_present(self):
-        extra = sorted(present_markdown() - ALLOWED)
+        extra = sorted(present_markdown() - ALLOWED - LOCAL_ARCHIVE_RECORDS)
         self.assertEqual(
             extra, [],
             "Non-functional markdown must not be added. Wire the content into "

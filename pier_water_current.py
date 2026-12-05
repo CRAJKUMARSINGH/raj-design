@@ -139,8 +139,14 @@ def review_pier_water_current(book):
                     valid = False
                     break
                 levels.append(reference)
+                moment_cell = f"J{row + offset}"
+                moment = force * (rl - reference)
+                stored_member = sheet[moment_cell].value
                 members.append(dict(element=label, force_kn=force, force_rl_m=rl,
-                                    lever_m=rl - reference, moment_knm=force * (rl - reference),
+                                    lever_m=rl - reference, moment_knm=moment,
+                                    workbook_moment_cell=moment_cell,
+                                    workbook_moment_knm=stored_member if numeric(stored_member) else None,
+                                    moment_difference_knm=moment - stored_member if numeric(stored_member) else None,
                                     force_cell=f"M{row}", force_level_cell=f"P{row}",
                                     moment_reference_level_cell=f"D{row + offset}"))
             stored = sheet[f"J{total}"].value
@@ -149,6 +155,7 @@ def review_pier_water_current(book):
             rows.append(dict(direction=direction, reference_rl_m=levels[0] if valid else None,
                              force_kn=sum(item["force_kn"] for item in members) if valid else None,
                              calculated_moment_knm=calculated, workbook_moment_knm=stored if numeric(stored) else None,
+                             moment_difference_knm=calculated - stored if valid and numeric(stored) else None,
                              workbook_total_cell=f"J{total}", members=members,
                              status=("withheld" if calculated is None or not numeric(stored) else
                                      "matches" if isclose(calculated, stored, abs_tol=.01, rel_tol=0) else "conflict")))
