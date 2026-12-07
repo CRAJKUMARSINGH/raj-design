@@ -23,6 +23,80 @@ COMPARISON_WORKBOOKS = {
 }
 
 
+def verified_xls(approved_dir: Path, relative_path: str, expected_sha256: str) -> "xlrd.Book":
+    """Open an XLS workbook only after verifying its SHA-256.
+
+    Parameters
+    ----------
+    approved_dir:
+        Absolute path to the approved archive directory (trust boundary).
+    relative_path:
+        Path to the workbook, relative to *approved_dir*.
+    expected_sha256:
+        Lower-case hex SHA-256 that the file must match before it is opened.
+
+    Returns
+    -------
+    xlrd.Book
+        The opened workbook (``on_demand=True``).
+
+    Raises
+    ------
+    ValueError
+        If *relative_path* resolves outside *approved_dir*, or if the
+        computed SHA-256 does not equal *expected_sha256*.
+    """
+    approved_dir = Path(approved_dir).resolve()
+    path = (approved_dir / relative_path).resolve()
+    if not path.is_relative_to(approved_dir):
+        raise ValueError(
+            f"Path {relative_path!r} resolves outside approved_dir {approved_dir}"
+        )
+    actual = sha256(path.read_bytes()).hexdigest()
+    if actual != expected_sha256:
+        raise ValueError(
+            f"Hash mismatch for {relative_path}: expected {expected_sha256}, got {actual}"
+        )
+    return xlrd.open_workbook(path, on_demand=True)
+
+
+def verified_xlsx(approved_dir: Path, relative_path: str, expected_sha256: str):
+    """Open an XLSX workbook only after verifying its SHA-256.
+
+    Parameters
+    ----------
+    approved_dir:
+        Absolute path to the approved archive directory (trust boundary).
+    relative_path:
+        Path to the workbook, relative to *approved_dir*.
+    expected_sha256:
+        Lower-case hex SHA-256 that the file must match before it is opened.
+
+    Returns
+    -------
+    openpyxl.Workbook
+        Read-only, data-only workbook (``keep_links=False``).
+
+    Raises
+    ------
+    ValueError
+        If *relative_path* resolves outside *approved_dir*, or if the
+        computed SHA-256 does not equal *expected_sha256*.
+    """
+    approved_dir = Path(approved_dir).resolve()
+    path = (approved_dir / relative_path).resolve()
+    if not path.is_relative_to(approved_dir):
+        raise ValueError(
+            f"Path {relative_path!r} resolves outside approved_dir {approved_dir}"
+        )
+    actual = sha256(path.read_bytes()).hexdigest()
+    if actual != expected_sha256:
+        raise ValueError(
+            f"Hash mismatch for {relative_path}: expected {expected_sha256}, got {actual}"
+        )
+    return load_workbook(path, read_only=True, data_only=True, keep_links=False)
+
+
 def check_register(directory):
     directory = directory.resolve()
     groups = json.loads((directory / "register.json").read_text(encoding="utf-8-sig"))
@@ -33,16 +107,21 @@ def check_register(directory):
             source_id = entry["id"]
             if source_id in sources or not path.is_relative_to(directory):
                 raise ValueError(f"Invalid archive entry {source_id}")
-            if sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
-                raise ValueError(f"Source hash mismatch for archive entry {source_id}")
+            # Reuse the named helpers so hash verification is centralised.
             if path.suffix.casefold() == ".xls":
-                book = xlrd.open_workbook(path, on_demand=True)
+                try:
+                    book = verified_xls(directory, entry["path"], entry["sha256"])
+                except ValueError as exc:
+                    raise ValueError(f"Source hash mismatch for archive entry {source_id}") from exc
                 try:
                     names = book.sheet_names()
                 finally:
                     book.release_resources()
             elif path.suffix.casefold() == ".xlsx":
-                book = load_workbook(path, read_only=True, keep_links=False)
+                try:
+                    book = verified_xlsx(directory, entry["path"], entry["sha256"])
+                except ValueError as exc:
+                    raise ValueError(f"Source hash mismatch for archive entry {source_id}") from exc
                 try:
                     names = book.sheetnames
                 finally:

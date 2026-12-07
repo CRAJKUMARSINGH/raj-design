@@ -305,8 +305,12 @@ def check_routes(client):
     assert f'href="{route}/elevation.dxf"'.encode() in content
     status, _, content = request("GET", f"{route}/project.json")
     assert status == 200 and json.loads(content)["skew"] == 25
-    status, _, content = request("POST", "/import", {"kind": "geometry", "project_json": content})
+    status, opened, _ = request("POST", "/import", {"kind": "geometry", "project_json": content})
+    assert status == 303 and opened.startswith("/import/")
+    status, _, content = request("GET", opened)
     assert status == 200 and b'name="skew" value="25.0"' in content
+    status, _, _ = request("GET", "/import/" + "0" * 32)
+    assert status == 404
 
     linked = {"project": "Geometry test", "currency": "INR", "rate_basis": "Synthetic test",
               "deck": {"item": "DECK", "rate_per_m3": 100}}
@@ -328,7 +332,9 @@ def check_routes(client):
     assert status == 200 and b"444.00" in content and b"INR" in content
     status, _, content = request("GET", f"{route}/project.json")
     assert status == 200 and json.loads(content) == json.loads(takeoff)
-    status, _, content = request("POST", "/import", {"kind": "takeoff", "project_json": takeoff})
+    status, opened, _ = request("POST", "/import", {"kind": "takeoff", "project_json": takeoff})
+    assert status == 303 and opened.startswith("/import/")
+    status, _, content = request("GET", opened)
     assert status == 200 and b"Synthetic takeoff example" in content
 
     status, route, _ = request("POST", "/legacy",
@@ -403,8 +409,11 @@ def check_routes(client):
         report = PdfReader(BytesIO(content))
         assert status == 200 and "Formula reconstruction evidence" in report.pages[1].extract_text()
 
-    status, _, _ = request("POST", "/legacy", {"case": "sirval", "hfl": "95"})
-    assert status == 400
+    # A stray override carried over from a SOM run must not crash a locked case.
+    status, sirval_run, _ = request("POST", "/legacy", {"case": "sirval", "hfl": "95"})
+    assert status == 303
+    status, _, content = request("GET", f"{sirval_run}/project.json")
+    assert status == 200 and json.loads(content) == {"schema_version": 1, "case": "sirval"}
     status, _, _ = request("GET", "/runs/invalid/design-report.pdf")
     assert status == 404
     print("Verified offline form submission, SQLite reload, PDF/JSON download and validation.")

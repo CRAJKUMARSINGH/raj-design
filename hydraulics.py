@@ -93,6 +93,51 @@ def som_afflux(river_area_m2, gross_bridge_area_m2, obstruction_areas_m2,
     }
 
 
+def legacy_scour_check(
+    discharge_m3s: float,
+    waterway_m: float,
+    silt_factor: float,
+    *,
+    source_cell_discharge: str = "SCOUR!B3",
+    source_cell_waterway: str = "SCOUR!B4",
+    source_cell_silt: str = "SCOUR!B5",
+) -> dict:
+    """
+    Lacey mean scour depth and design scour (1.27× for piers) from IRC:1966.
+
+    D_m = 0.473 * (Q / f)^(1/3)
+    D_design_pier = 1.27 * D_m
+
+    Returns a dict with:
+      mean_scour_depth_m, design_scour_pier_m,
+      irc_profile, current_profile_applicability,
+      disclaimer, source_cells, review_status
+    """
+    if not isfinite(discharge_m3s) or discharge_m3s <= 0:
+        raise ValueError("discharge_m3s must be a finite positive number")
+    if not isfinite(waterway_m) or waterway_m <= 0:
+        raise ValueError("waterway_m must be a finite positive number")
+    if not isfinite(silt_factor) or silt_factor <= 0:
+        raise ValueError("silt_factor must be a finite positive number")
+
+    mean_scour = 0.473 * (discharge_m3s / silt_factor) ** (1 / 3)
+    design_scour_pier = 1.27 * mean_scour
+
+    return {
+        "mean_scour_depth_m": mean_scour,
+        "design_scour_pier_m": design_scour_pier,
+        "irc_profile": "IRC:6-1966",
+        "current_profile_applicability": "requires_verification",
+        "disclaimer": "IRC:1966 legacy formula — verify against current IRC:78",
+        "source_cells": {
+            "discharge_m3s": source_cell_discharge,
+            "waterway_m": source_cell_waterway,
+            "silt_factor": source_cell_silt,
+        },
+        "review_status": "engineering_review_required",
+    }
+
+
 def compare_som_hydraulics(book):
     """Cross-check named functions against fresh workbook outputs from the current run."""
     sheets = book["HYDRAULICS"], book["Bed Slope"], book["afflux calculation"]

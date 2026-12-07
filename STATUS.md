@@ -5,6 +5,81 @@
 Verified on Windows x64, 27 November 2026, with CPython 3.12.14. The V1.0 acceptance gate remains open. The generated reports and drawings require independent qualified engineering review before construction.
 
 ## V1.0 progress
+
+### Offline workspace audit and archive-evidence functions · 7 December 2026
+
+A headless Chrome pass over the loopback site catalogued eleven interface defects, all now addressed. The review gate renders its Markdown as styled HTML with real links and tables instead of an escaped dump. Sample downloads appear only when the referenced artifact exists, the Chitorgarh reference is linked from the workspace, and the hero elevation's flood-level label is offset and haloed clear of the abutment lines. The legacy case selector no longer fails when a SOM override is still in the form: the SIRVAL and BEDACH replays lock their archived inputs, disable the override fields and ignore stray values. The legacy, geometry, takeoff and import forms redirect to a stable GET URL after submission, so a refresh repeats a GET rather than re-posting. The takeoff form documents its JSON fields and offers a load-example button. A stale unit-rate unpack in the priced bar-line measure was corrected. Error pages render as navigable HTML, and the favicon and inline SVG attachment disposition were fixed.
+
+The archive-evidence workstream added hash-guarded workbook accessors `verified_xls` and `verified_xlsx`, footing-sheet formula recovery by similitude (`bedach_footing_repairs` and `bedach_abutment_footing_repairs`), preliminary pile-group load and capacity functions, a Lacey legacy scour check that names its IRC:6-1966 profile, and a Decimal-based archived rate fixture. Any cell whose donor dependency or sheet reference cannot be established is recorded as withheld rather than patched. The donor tests for Viroli, Larathi, Kherka piles, Kumbhalgarh, legacy loads and archived rates, the recovery perturbations and the gate-contribution audit remain open.
+
+Windows CPython 3.11.9 passed all 255 tests in 119.723 seconds, and the loopback form, SQLite reload, PDF/JSON download and validation smoke checks exited clean. The archive-sheet and redacted-fixture checks passed on their own. The Markdown inventory guard now ignores the untracked `.kiro` tooling folder, and the three copy-based archive guards skip on a checkout without the private archive. These functions are preliminary and require independent engineering review before any design use.
+
+### Archived live-load reaction benchmarks · 5 December 2026
+
+Run `python legacy_reactions.py` in the Windows virtual environment to reproduce the private, hash-verified audit. The placement workbook cites IRC:6-1966 in its third-lane reduction note. The companion three-lane examples use an 18.8 m pier span and a 15.0 m abutment span. The abutment example lists tracked cases. The implemented force replay covers the wheeled example in each workbook and retains the archived units of t and t·m.
+
+Eleven of 17 comparisons match the stored values. The six differences include the opposite-span pier reaction, the pier longitudinal reaction and the transverse reaction sum. The stored transverse components sum to 79.1085 t before rounding, while the independently recomputed components sum to 87.79 t. The 69.20 t and 30.80 t abutment reactions both reconcile. The placement sheet's 2.45 m two-lane Class A eccentricity independently reproduces both archived pier summary moments, 135.73 and 201.96 t·m. The two eccentricity cells printed beside those moments give different results.
+
+The benchmark supplies review evidence. The applicable revision, width, axle placement and conflicting pier reactions still require resolution before transfer to project load cases. The run retained all three originals under `outputs/2026-12-05_195807_IST_legacy-slab-reactions/input/`. All 38 focused design, structural and Markdown-policy tests passed.
+
+### Pier water-current discrepancy by member · 5 December 2026
+
+Section 3 now ties each material member moment difference to the force cell and the corresponding archived moment cell. The audit records each member's signed difference and the total difference at each reference level. Longer review notes continue on a second page where needed.
+
+The BEDACH high-level base comparison traces the 385.97 kN-m difference to the shaft. At the modified SOM HFL, the pier cap and shaft differences at the base are −1.09 and +3.42 kN-m, respectively, for a net +2.33 kN-m. The report directs reviewers to resolve these differences before using the moments in bearing checks. Legacy load combinations and their downstream results retain their archived inputs.
+
+Windows CPython 3.11.9 passed all 249 tests in 176.643 seconds. An earlier discovery run failed the Markdown inventory check because the archive incorporation register and three local archive records were missing from the policy. The check now recognizes these records. The source hash manifest passed. The SOM baseline, modified SOM HFL, SIRVAL, and both BEDACH variants generated PDFs and recalculated workbooks with zero unresolved ordinary formulas. Modified SOM reported 601 differences against the archived baseline. The BEDACH high-level and modified SOM review pages were rendered and visually inspected. The pagination check recovered all 60 synthetic review notes across three pages. Evidence is in the 5 December `pier-member-moments-*` and `resume-verified` run folders.
+
+All five run inputs match the registered workbook bytes. The generated XLSX packages passed the non-worksheet asset comparison, and the PDFs passed A4 landscape and review text checks. The two-page BEDACH submersible exhibit was visually inspected, including its continuation and closing review note.
+
+The approved archive contains a candidate reaction table in `liveloadtyp.xls`, worksheet `Loads`, and separate three-lane pier and abutment calculation examples. Confirm table revision, vehicle cases, span and width applicability, legacy units and any coverage of tracked loading before using these examples as design inputs.
+
+### Pier water-current forces and moments · 5 December 2026
+
+Reviewed 26 archive workbooks with a pier stability sheet. Twenty-two exposed water-current labels and calculation blocks. The source review is in `outputs/2026-12-05_084853_IST_pier-current-source-review/`. The separate `waterforce.xls` example has normal and seismic scour cases, projected velocity components and varying pier widths. Its geometry and formula basis remain separate from the simpler legacy workbook blocks.
+
+The generated SIRVAL and BEDACH pier sheets restore corroborated velocity components, pressure ordinates, deck/cap/shaft forces, moment arms, member moments and totals. The reconstruction requires agreement with stored results and preserves the historical angle and pressure conventions. BEDACH uses its own adopted design velocity at afflux B91/B92. SOM retains the HYDRAULICS C34 link. SIRVAL pier E15 is 2.683 m/s while HYDRAULICS C34 is 1.006 m/s, so E15 remains a documented independent archived input.
+
+Section 3 and audit JSON independently sum member forces times their own lever arms at three levels in each direction. All four baselines match the longitudinal totals and flag differences in all three transverse totals. Archived transverse shaft rows reuse longitudinal force values. The largest BEDACH high-level base check gives 98.84 kN-m versus 484.80 kN-m printed. Adoption of corrected totals in bearing requires verification of the applicable velocity, projected area, direction and load combinations. Wind, debris, scour-sensitive or simultaneous oblique action cases and the owner's standard deck live-load reaction table remain open. Existing bearing and live-load baselines retain their archived basis.
+
+The four Windows baselines in `outputs/2026-12-05_085827_IST_pier-final-*/` had zero differing or unresolved ordinary formulas. The pier block gained 119 inputs or equations in SIRVAL and 120 and 110 in BEDACH high-level and submersible. All 20 focused regressions passed.
+
+### Live formula coverage and tracked-load recovery · 5 December 2026
+
+Generated workbook audits identify every sheet's formula records, freshly evaluated reference formulas, stored numeric cells, unresolved formulas and formula records inside non-anchor merged cells. The report links to the audit. A sheet with fresh formulas may still contain archived results alongside legitimate fixed inputs.
+
+Six BEDACH high-level tracked-load cells now use worksheet variables and explicit equations. The SIRVAL donor text and baseline values corroborate the restored equations and rounding. Increasing B56 and B87 from 79.63 to 90 in a test copy changed each of the six results. D64 changed from 5.71 to 6.48 and D94 from 20.17 to 22.80 in the archived load units. Full workbook replay recorded 789 matches and 38 reviews.
+
+Both BEDACH estimate abstracts now calculate priced amounts and subtotals from local quantities and rates. Seven restored submersible general-abstract equations also link its subtotal to charges and grand total. The two BEDACH baseline totals remained INR 126,482,575 and INR 115,829,505. Increasing one submersible rate by INR 10 moved its grand total to INR 115,862,956 in the separate perturbation run. Final audit totals are 825 matches and 38 reviews for high-level, and 267 matches and 31 reviews for submersible, with zero differences or unresolved ordinary formulas in both. Non-anchor merged formula records are listed separately. OOXML assets and original source hashes verified. The focused suite passed 31 tests. Poppler rendered the coverage pages with its existing Symbol font notice.
+
+Coverage found fresh reference-driven formulas on 24 of 26 SOM sheets, 14 of 27 SIRVAL stability sheets, 1 of 5 SIRVAL estimate sheets, 24 of 41 BEDACH high-level sheets, and 16 of 39 BEDACH submersible sheets. Counts include blank and reference sheets. The remaining engineering sheets include archived hydraulics, stability, reinforcement and measurement outputs. Recover each from an equivalent donor with verified dependency, unit and load-case mapping before treating it as live. Evidence is in the 5 December `live-*`, `bedach-tracked-perturb` and `bedach-cost-perturb` run folders.
+
+### Archive findings in standard outputs · 4 December 2026
+
+The CODE-JUNCTION brief is covered by the 324-file local review, approval of all nine recommendations and the private incorporation register. Standard workbook PDFs now link from the index to the relevant archive findings. The same findings appear in audit JSON. Preliminary bridge verification provides a PDF download in the offline browser, with calculated or withheld design checks and precedent selected by bridge type and alignment. Abutment enquiries include foundation and detailing review, with quantity and rate checks when an estimate is requested.
+
+Windows verification covered the SOM baseline and BEDACH high-level PDFs and linked annexures, both with zero unresolved formula rows. Loopback downloads passed for square submersible, skew high-level and cantilever abutment trials. The focused suites passed 51 existing and report checks plus two selection regressions. The newly added pages were rendered for visual review. Evidence is under `outputs/2026-12-04_135131_IST_output-evidence-som/`, `outputs/2026-12-04_135130_IST_output-evidence-bedach/` and `outputs/2026-12-04_135400_IST_bridge-output-verified/`.
+
+### Project checks in generated workbook reports · 4 December 2026
+
+The main workbook PDF now includes project-specific review notes in the relevant sections. SOM reconciles the active flood level with HFL plus afflux and reports both anchorage area expressions. SIRVAL puts the two support spacings beside the arrangement. SIRVAL and BEDACH publish anchorage review requirements beside the calculation, and BEDACH adds measurement and rate verification notes to its estimate section. Each run retains the same notes in `audit.json` under `output_review`.
+
+Five Windows report runs covered SOM baseline and changed HFL, SIRVAL, and both BEDACH variants. All had zero unresolved formula rows. Review pages were text-checked and rendered for all five. The five focused report and fictional-calculation regression tests passed. Poppler recorded its existing Symbol display-font warning. Engineering review remains required.
+
+### Approved workbook incorporation · 4 December 2026
+
+All nine recommendations from the 324-file review are represented in the local, Git-ignored approved archive. Twenty verified sources and 71 selected worksheet entries are registered. Ten BEDACH tabs matched across 2,078 stored cells and 405 formula locations, and four Larathi tabs matched across 2,990 cells and 1,071 formula locations. BEDACH dispatch and working schedules agreed across 781 populated stored cells. All 14 focused design and publish tests passed, and the existing source manifest passed. The incorporation plan and open engineering work are in [ARCHIVE-INCORPORATION.md](ARCHIVE-INCORPORATION.md). Evidence is in `outputs/2026-12-04_134330_IST_approved-workbook-evidence/`.
+
+### Fictional calculation fixtures · 4 December 2026
+
+The archive-inspired fixture suite exercises a rectangular survey section and Manning flow, rounded afflux and blocked openings, biaxial full contact and uplift, one-axis partial contact and the footprint edge, and a priced concrete subtotal with unpriced reinforcement. The values, references and rates are fictional. The three fixture tests and 24 existing design, foundation and takeoff tests passed on Windows. The archive-specific transfer checks and remaining engineering gates are open.
+
+### Approved archive sheet verification · 4 December 2026
+
+`archive_sheet_review.py` reads the private approval register and verifies originals in place. The Windows run under `outputs/2026-12-04_134138_IST_archive-sheet-evidence/` matched all 46 source hashes and indexed 35 workbooks across nine groups. The BEDACH working and dispatch schedules matched on all 781 populated stored cells across five sheets. Formula, formatting and embedded drawing equivalence remain open. Three Ayad response cells confirm the recorded wearing-coat unit and SBC corrections. The final drawing and calculation issue still requires confirmation. The JSON audit keeps source paths local. No active workbook calculation or rate binding uses this evidence.
+
+Two focused tests verified source-hash gating and archive path boundaries. The existing Word archive suite passed three tests including Windows loopback artifact downloads. Redacted calculation fixtures and automatic report integration for the remaining cases are open.
+
 ### Approved Word archive benchmarks · 4 December 2026
 
 Nine byte-exact original files from the five approved groups are recorded in `sources/word-archive/manifest.json`. The offline workspace's **Bridge archive benchmarks** action and `python word_archive.py` generate timestamped local runs with an A4 evidence report, separate Larathi preamble and BOQ report, CSV reconciliations and a JSON audit. The PDFs attach the original Word documents. Ayad checks evaluate the archived examples for conflicting values, incompatible units and missing evidence. They are regression fixtures for the archived case.

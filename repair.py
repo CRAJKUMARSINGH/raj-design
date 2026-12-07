@@ -459,6 +459,264 @@ def bedach_estimate_amount_repairs(source):
         book.close()
 
 
+def _footing_repairs_for_sheets(target, donor_xls, donor_sha256, sheets):
+    """Shared implementation for footing-sheet formula recovery by similitude.
+
+    For every cell that the donor XLS carries as a BIFF formula record, check
+    whether the corresponding cell in *target* has an OOXML formula element.  If
+    it does, that cell is already live — skip it.  If the target cell holds only
+    a numeric value (cached-only), recover the donor formula, rebind any
+    single-cell range refs produced by the BIFF decompiler (``Sheet!R1:R1`` →
+    ``Sheet!R1``), verify that all sheet references exist in the target, and
+    emit a change entry and an evidence record.  Cells whose required sheet
+    references are absent from the target are withheld.
+
+    Parameters
+    ----------
+    target:
+        Path to the BEDACH XLSX workbook to be patched.
+    donor_xls:
+        Path to the registered XLS donor workbook (#071).
+    donor_sha256:
+        Lower-case hex SHA-256 that *donor_xls* must match before any cell is
+        read.
+    sheets:
+        Sequence of worksheet names to process.
+
+    Returns
+    -------
+    tuple[list, list]
+        ``(changes, evidence)`` in the same format as ``plan_repairs``.
+
+        *changes* entries: ``(part, cell_address, old_value, new_formula)``
+        where *part* is the OOXML sheet part path and *new_formula* does not
+        include the leading ``=``.
+
+        *evidence* entries: dicts with ``donor_workbook``, ``donor_sha256``,
+        ``donor_cell``, ``target_cell``, ``recovered_formula``,
+        ``dependency_mapping``, and ``review_status``.  Withheld cells carry
+        ``status = "withheld"`` and ``reason`` instead.
+
+    Raises
+    ------
+    ValueError
+        If the donor SHA-256 does not match, or if any required sheet from
+        *sheets* is absent from the target.
+    """
+    from approved_archive import verified_xls
+    from code_junction_check import formula_records as biff_formula_records
+
+    # ----- 1. Verify and open donor ------------------------------------------
+    donor_book = verified_xls(donor_xls.parent, donor_xls.name, donor_sha256)
+    try:
+        donor_records = biff_formula_records(donor_xls)
+    finally:
+        donor_book.release_resources()
+
+    # ----- 2. Load target (formulas view + data view) ------------------------
+    target_formulas = load_source_workbook(target)
+    for sheet_name in sheets:
+        if sheet_name not in target_formulas.sheetnames:
+            raise ValueError(
+                f"Required sheet {sheet_name!r} is absent from target workbook {target.name}"
+            )
+    target_sheetnames = set(target_formulas.sheetnames)
+
+    # ----- 3. Map OOXML sheet-part paths ------------------------------------
+    with ZipFile(target) as pkg:
+        part_map = dict(sheet_parts(pkg))
+        # Identify which cells already have OOXML formulas in each target sheet
+        target_formula_cells = {}
+        for sheet_name in sheets:
+            part = pkg.read(part_map[sheet_name])
+            root = ET.fromstring(part)
+            target_formula_cells[sheet_name] = {
+                cell.get("r")
+                for cell in root.findall("{*}sheetData/{*}row/{*}c")
+                if cell.find("{*}f") is not None
+            }
+
+    # ----- 4. Helper: normalise BIFF single-cell range refs ------------------
+    _RANGE_PATTERN = re.compile(
+        r"('(?:[^']|'')*'|(?!\d)\w+)!(\$?[A-Z]+\$?\d+):\2",
+        re.IGNORECASE,
+    )
+
+    def _normalise(formula):
+        """Collapse ``Sheet!A1:A1`` → ``Sheet!A1`` (BIFF decompiler artefact)."""
+        return _RANGE_PATTERN.sub(r"\1!\2", formula)
+
+    # ----- 5. Helper: collect sheet references from a formula ----------------
+    _SHEET_REF_PATTERN = re.compile(
+        r"(?:'([^']+)'|([A-Za-z_]\w*))!",
+        re.IGNORECASE,
+    )
+
+    def _referenced_sheets(formula):
+        return {
+            m.group(1) or m.group(2)
+            for m in _SHEET_REF_PATTERN.finditer(formula)
+        }
+
+    # ----- 6. Walk donor formula records for each target sheet ---------------
+    changes, evidence = [], []
+
+    for sheet_name in sheets:
+        part_path = part_map[sheet_name]
+        already_live = target_formula_cells[sheet_name]
+        target_sheet_data = target_formulas[sheet_name]
+
+        for (donor_sheet, cell_ref), record in sorted(donor_records.items()):
+            if donor_sheet != sheet_name:
+                continue
+
+            # Skip if the target already carries a live formula here
+            if cell_ref in already_live:
+                continue
+
+            # Skip if the target cell is completely absent (not cached-only)
+            target_cell = target_sheet_data[cell_ref]
+            cached_value = target_cell.value
+            if cached_value is None:
+                continue
+
+            # Only recover cells that hold a plain numeric cache
+            if not isinstance(cached_value, (int, float)):
+                continue
+
+            raw_formula = record.get("formula")
+            if not raw_formula:
+                evidence.append({
+                    "target_cell": f"{sheet_name}!{cell_ref}",
+                    "status": "withheld",
+                    "reason": "Donor formula text could not be decompiled",
+                })
+                continue
+
+            # Normalise BIFF single-cell range artefacts
+            normalised = _normalise(raw_formula)
+
+            # Build dependency mapping (original BIFF text → normalised)
+            dep_map = {}
+            if normalised != raw_formula:
+                for orig_m, norm_m in zip(
+                    _RANGE_PATTERN.finditer(raw_formula),
+                    [normalised],  # only used for the evidence record
+                ):
+                    orig_ref = orig_m.group(0)
+                    norm_ref = _RANGE_PATTERN.sub(r"\1!\2", orig_ref)
+                    dep_map[orig_ref] = norm_ref
+
+            # Verify every referenced sheet exists in the target
+            refs = _referenced_sheets(normalised)
+            missing_sheets = refs - target_sheetnames
+            if missing_sheets:
+                evidence.append({
+                    "target_cell": f"{sheet_name}!{cell_ref}",
+                    "status": "withheld",
+                    "reason": (
+                        f"Sheet reference(s) absent from target: "
+                        f"{sorted(missing_sheets)}"
+                    ),
+                })
+                continue
+
+            changes.append((part_path, cell_ref, str(cached_value), normalised))
+            evidence.append({
+                "donor_workbook": str(donor_xls),
+                "donor_sha256": donor_sha256,
+                "donor_cell": f"{sheet_name}!{cell_ref}",
+                "target_cell": f"{sheet_name}!{cell_ref}",
+                "recovered_formula": "=" + normalised,
+                "dependency_mapping": dep_map,
+                "review_status": "engineering_review_required",
+            })
+
+    return changes, evidence
+
+
+def bedach_footing_repairs(target, donor_xls, donor_sha256):
+    """Recover cached-only footing formulas by similitude from donor workbook #071.
+
+    Covers sheets: 'FOOTING DESIGN' and 'Footing STRESS DIAGRAM'.
+
+    Delegates to :func:`_footing_repairs_for_sheets`.  See that function for
+    full parameter and return documentation.
+
+    Raises
+    ------
+    ValueError
+        If the donor SHA-256 does not match, or if a required sheet ('FOOTING
+        DESIGN' or 'Footing STRESS DIAGRAM') is absent from the target.
+    """
+    return _footing_repairs_for_sheets(
+        target,
+        donor_xls,
+        donor_sha256,
+        ("FOOTING DESIGN", "Footing STRESS DIAGRAM"),
+    )
+
+
+def bedach_abutment_footing_repairs(target, donor_xls, donor_sha256):
+    """Recover cached-only formulas by similitude from donor workbook #071 for
+    the five abutment and cantilever footing sheets.
+
+    Covers sheets:
+      * ``ABUTMENT FOOTING DESIGN``
+      * ``Abut Footing STRESS DIAGRAM``
+      * ``CAN-ABUTMENT FOOTING DESIGN``
+      * ``Abut Footing STRESS DIAGRAM (2)``
+      * ``CAN-RETURN FOOTING DESIGN``
+
+    For every cell that the donor XLS carries as a BIFF formula record, check
+    whether the corresponding cell in *target* has an OOXML formula element.  If
+    it does, that cell is already live — skip it.  If the target cell holds only
+    a plain numeric cache, recover the donor formula, normalise any single-cell
+    range artefacts produced by the BIFF decompiler (``Sheet!R1:R1`` →
+    ``Sheet!R1``), verify that all sheet references exist in the target, and
+    emit a change entry and an evidence record.  Cells whose required sheet
+    references are absent from the target are withheld.
+
+    Parameters
+    ----------
+    target:
+        Path to the BEDACH XLSX workbook to be patched.
+    donor_xls:
+        Path to the registered XLS donor workbook (#071).
+    donor_sha256:
+        Lower-case hex SHA-256 that *donor_xls* must match before any cell is
+        read.
+
+    Returns
+    -------
+    tuple[list, list]
+        ``(changes, evidence)`` in the same format as ``plan_repairs``.
+
+        *changes* entries: ``(part, cell_address, old_value, new_formula)``
+        where *part* is the OOXML sheet part path and *new_formula* does not
+        include the leading ``=``.
+
+        *evidence* entries: dicts with ``donor_workbook``, ``donor_sha256``,
+        ``donor_cell``, ``target_cell``, ``recovered_formula``,
+        ``dependency_mapping``, and ``review_status``.  Withheld cells carry
+        ``status = "withheld"`` and ``reason`` instead.
+
+    Raises
+    ------
+    ValueError
+        If the donor SHA-256 does not match, or if any of the five required
+        sheets is absent from the target workbook.
+    """
+    _ABUTMENT_SHEETS = (
+        "ABUTMENT FOOTING DESIGN",
+        "Abut Footing STRESS DIAGRAM",
+        "CAN-ABUTMENT FOOTING DESIGN",
+        "Abut Footing STRESS DIAGRAM (2)",
+        "CAN-RETURN FOOTING DESIGN",
+    )
+    return _footing_repairs_for_sheets(target, donor_xls, donor_sha256, _ABUTMENT_SHEETS)
+
+
 def bedach_general_abstract_repairs(source, donor):
     """Rebind the submersible estimate charges to its own bridge subtotal."""
     links = {

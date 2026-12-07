@@ -37,26 +37,40 @@ def cost(quantity, rate):
     return (quantity * rate).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
 
 
+_ARCHIVE_NOTE = "archived_rate_requires_schedule_verification"
+
+
 def unit_rate(direct, components, title):
+    """Return (rate, component_rows, archive_provenance).
+
+    archive_provenance is True when any component dict carries
+    ``source_workbook_sha256``, indicating the rate originated from an
+    archived schedule and must be labelled accordingly in the BOQ.
+    """
     if components is None:
-        return (None if direct is None else number(direct, title, zero=True)), []
+        return (None if direct is None else number(direct, title, zero=True)), [], False
     if direct is not None:
         raise ValueError("Choose a direct rate or a component build-up for each line.")
     if not isinstance(components, list) or not components:
         raise ValueError("A rate build-up needs at least one component.")
     result = []
+    archive_provenance = False
     for position, entry in enumerate(components, 1):
-        if not isinstance(entry, dict) or entry.keys() != {
-            "description", "unit", "quantity_per_unit", "unit_cost", "reference"
-        }:
+        if not isinstance(entry, dict) or (
+            entry.keys() - {"description", "unit", "quantity_per_unit", "unit_cost", "reference",
+                             "source_workbook_sha256"}
+            or not {"description", "unit", "quantity_per_unit", "unit_cost", "reference"} <= entry.keys()
+        ):
             raise ValueError(f"Rate component {position} needs description, unit, quantity_per_unit, unit_cost and reference.")
+        if entry.get("source_workbook_sha256"):
+            archive_provenance = True
         description = label(entry["description"], "Component description")
         unit = label(entry["unit"], "Component unit")
         reference = label(entry["reference"], "Component reference")
         quantity = number(entry["quantity_per_unit"], "Component quantity")
         price = number(entry["unit_cost"], "Component unit cost", zero=True)
         result.append((description, unit, quantity, price, quantity * price, reference))
-    return sum((row[4] for row in result), Decimal(0)), result
+    return sum((row[4] for row in result), Decimal(0)), result, archive_provenance
 
 
 @dataclass(frozen=True)
@@ -70,6 +84,7 @@ class VolumeLine:
     depth_m: float
     rate_per_m3: float | None = None
     rate_components: list | None = None
+    source_workbook_sha256: str | None = None  # task 5.2: archive-rate provenance
 
     def measure(self):
         item = label(self.item, "Item")
@@ -78,8 +93,9 @@ class VolumeLine:
         volume = positive_count(self.count)
         for name in ("length_m", "width_m", "depth_m"):
             volume *= number(getattr(self, name), name)
-        rate, components = unit_rate(self.rate_per_m3, self.rate_components, "Rate per m³")
-        return (item, description, reference, "m3", volume, rate, cost(volume, rate)), components
+        rate, components, component_archive = unit_rate(self.rate_per_m3, self.rate_components, "Rate per m³")
+        notes = _ARCHIVE_NOTE if (self.source_workbook_sha256 or component_archive) else ""
+        return (item, description, reference, "m3", volume, rate, cost(volume, rate), notes), components
 
 
 @dataclass(frozen=True)
@@ -93,6 +109,7 @@ class BarLine:
     unit_mass_kg_m: float
     rate_per_kg: float | None = None
     rate_components: list | None = None
+    source_workbook_sha256: str | None = None  # task 5.2: archive-rate provenance
 
     def measure(self):
         member = label(self.member, "Member")
@@ -104,8 +121,9 @@ class BarLine:
         unit_mass = number(self.unit_mass_kg_m, "Mass per metre")
         length = cut * count / 1000
         mass = length * unit_mass
-        rate, components = unit_rate(self.rate_per_kg, self.rate_components, "Rate per kg")
-        return (member, mark, reference, count, diameter, cut, unit_mass, length, mass, rate), components
+        rate, components, component_archive = unit_rate(self.rate_per_kg, self.rate_components, "Rate per kg")
+        notes = _ARCHIVE_NOTE if (self.source_workbook_sha256 or component_archive) else ""
+        return (member, mark, reference, count, diameter, cut, unit_mass, length, mass, rate, notes), components
 
 
 def records(payload, key, row_type):
@@ -199,17 +217,17 @@ def calculate(payload):
     if len({(row[0].casefold(), row[1].casefold()) for row in bars}) != len(bars):
         raise ValueError("Bar marks must be unique within each member.")
     boq = [("Volume", *row) for row in volumes]
-    for member, mark, reference, _, _, _, _, _, mass, rate in bars:
-        boq.append(("Bar", mark, member, reference, "kg", mass, rate, cost(mass, rate)))
-    priced = [row[-1] for row in boq if row[-1] is not None]
+    for member, mark, reference, _, _, _, _, _, mass, rate, notes in bars:
+        boq.append(("Bar", mark, member, reference, "kg", mass, rate, cost(mass, rate), notes))
+    priced = [row[-2] for row in boq if row[-2] is not None]
     rate_basis = label(payload.get("rate_basis"), "Rate basis") if priced else None
     subtotal = sum(priced, Decimal("0.00"))
     summary = {
         "Project": project,
         "Currency": currency,
         "Rate basis": rate_basis or "Unpriced",
-        "Volume (m³)": str(sum((x[-3] for x in volumes), Decimal(0))),
-        "Bar mass (kg)": str(sum((x[-2] for x in bars), Decimal(0))),
+        "Volume (m³)": str(sum((x[-4] for x in volumes), Decimal(0))),
+        "Bar mass (kg)": str(sum((x[-3] for x in bars), Decimal(0))),
         "BOQ lines": len(boq),
         "Unpriced lines": len(boq) - len(priced),
         "Priced subtotal": str(subtotal) if priced else None,
@@ -243,11 +261,12 @@ def export_takeoff(out, calculated):
     out.mkdir(parents=True, exist_ok=True)
     write_csv(out / "boq.csv",
               ("kind", "item", "description_or_member", "reference", "unit", "quantity",
-               "currency", "rate_basis", "unit_rate", "amount"),
-              ((*row[:-2], summary["Currency"], summary["Rate basis"], *row[-2:]) for row in boq))
+               "currency", "rate_basis", "unit_rate", "amount", "notes"),
+              ((*row[:-3], summary["Currency"], summary["Rate basis"], *row[-3:]) for row in boq))
     write_csv(out / "bar-schedule.csv",
               ("member", "mark", "reference", "count", "diameter_mm", "cut_length_mm",
-               "unit_mass_kg_m", "total_length_m", "mass_kg", "rate_per_kg"), bars)
+               "unit_mass_kg_m", "total_length_m", "mass_kg", "rate_per_kg"),
+              (row[:-1] for row in bars))  # strip notes — physical schedule only
     write_csv(out / "rate-analysis.csv",
               ("kind", "item", "member", "output_unit", "component", "input_unit",
                "quantity_per_output_unit", "input_unit_cost", "cost_per_output_unit",
@@ -392,3 +411,117 @@ def design_linked_quantities(project, rates: dict = None) -> dict:
         ),
         "status": "design_linked_with_preliminary_estimates",
     }
+
+
+# ---------------------------------------------------------------------------
+# Task 5.1 — Archived rate fixture (archive-evidence-wiring spec)
+# ---------------------------------------------------------------------------
+
+def archived_rate_fixture(
+    group_id: str,
+    sheet_name: str,
+    component_rows: list,
+    *,
+    source_workbook_sha256: str,
+    schedule_year_label: str,
+    location_label: str,
+) -> dict:
+    """
+    Validate and format a set of archived rate line items.
+
+    Each element of component_rows must be a tuple/list of exactly four values:
+        (item_code: str, description: str, unit: str, rate_inr: int | float)
+
+    total_rate_inr is the exact Decimal sum converted to float.
+
+    Returns:
+        {
+          "source_group": group_id,
+          "source_sheet": sheet_name,
+          "source_workbook_sha256": source_workbook_sha256,
+          "schedule_year_label": schedule_year_label,
+          "location_label": location_label,
+          "applicability_note": "archived_rate_requires_schedule_verification",
+          "line_items": [{"item_code", "description", "unit", "rate_inr"}, ...],
+          "total_rate_inr": float,
+          "review_status": "engineering_review_required",
+        }
+
+    Raises ValueError with the offending field name for any validation failure.
+    """
+    for field_name, field_value in (
+        ("group_id", group_id),
+        ("sheet_name", sheet_name),
+        ("source_workbook_sha256", source_workbook_sha256),
+        ("schedule_year_label", schedule_year_label),
+        ("location_label", location_label),
+    ):
+        if not isinstance(field_value, str) or not field_value.strip():
+            raise ValueError(f"{field_name} must be a non-empty string")
+
+    if not isinstance(component_rows, list) or not component_rows:
+        raise ValueError("component_rows must be a non-empty list")
+
+    line_items = []
+    total = Decimal(0)
+    for position, row in enumerate(component_rows, 1):
+        if not isinstance(row, (tuple, list)) or len(row) != 4:
+            raise ValueError(
+                f"component_rows row {position}: each row must be a tuple/list of exactly 4 elements "
+                "(item_code, description, unit, rate_inr)"
+            )
+        item_code, description, unit, rate_inr = row
+        for str_field_name, str_val in (
+            ("item_code", item_code),
+            ("description", description),
+            ("unit", unit),
+        ):
+            if not isinstance(str_val, str) or not str_val.strip():
+                raise ValueError(
+                    f"component_rows row {position}: {str_field_name} must be a non-empty string"
+                )
+        if type(rate_inr) not in (int, float) or not isfinite(rate_inr) or rate_inr < 0:
+            raise ValueError(
+                f"component_rows row {position}: rate_inr must be a finite non-negative number"
+            )
+        total += Decimal(str(rate_inr))
+        line_items.append({
+            "item_code": item_code.strip(),
+            "description": description.strip(),
+            "unit": unit.strip(),
+            "rate_inr": rate_inr,
+        })
+
+    return {
+        "source_group": group_id.strip(),
+        "source_sheet": sheet_name.strip(),
+        "source_workbook_sha256": source_workbook_sha256.strip(),
+        "schedule_year_label": schedule_year_label.strip(),
+        "location_label": location_label.strip(),
+        "applicability_note": "archived_rate_requires_schedule_verification",
+        "line_items": line_items,
+        "total_rate_inr": float(total),
+        "review_status": "engineering_review_required",
+    }
+
+
+# --- Task 5.2 archived-rate enforcement ---
+ARCHIVED_RATE_NOTE = 'archived_rate_requires_schedule_verification'
+
+def apply_archived_rate_notes(boq_rows, rate_sources):
+    if not rate_sources:
+        return list(boq_rows)
+    result = []
+    for row in boq_rows:
+        item_id = row[1] if len(row) > 1 else None
+        source = rate_sources.get(item_id)
+        if source and 'source_workbook_sha256' in source:
+            existing = row[-1] or ''
+            if ARCHIVED_RATE_NOTE not in existing:
+                note = (existing + '; ' + ARCHIVED_RATE_NOTE).lstrip('; ')
+            else:
+                note = existing
+            row = row[:-1] + (note,)
+        result.append(row)
+    return result
+

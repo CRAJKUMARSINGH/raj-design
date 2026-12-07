@@ -35,7 +35,7 @@ LOCAL_ARCHIVE_RECORDS = {
     "PHASE_2_SHEET_NAMES.md",           # private worksheet classification
 }
 
-SKIP_DIRS = {".venv", ".git", "node_modules", "output", "outputs",
+SKIP_DIRS = {".venv", ".git", ".kiro", "node_modules", "output", "outputs",
              "wheelhouse", "history", "handoff"}
 
 

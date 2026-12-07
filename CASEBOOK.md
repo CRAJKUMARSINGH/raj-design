@@ -6,6 +6,8 @@ Open **Design casebook** from the local RAJ-DESIGN home page. The first version 
 
 ## Planned additions
 
+The [fictional calculation fixtures](samples/archive-validation/calculation-fixtures.json) exercise survey section geometry, Manning flow, afflux, footing contact and measured takeoff. Their expected results are independent of any archived workbook cache. Run `python -m unittest -v test_redacted_calculations` to check these examples. A fictional run carries no engineering disposition for the corresponding archive case.
+
 | Addition | What it does | Acceptance evidence |
 | --- | --- | --- |
 | Searchable archive inventory | Search the read-only archive by confirmed project, road or river, bridge type, workbook role, worksheet and known revision. Show byte-identical copies as aliases and record unreadable or unmapped files. Store the index locally. | Start with Kherwara SOM, Larathi SOM and the Ayad records. Confirm distinct project identities even when sheets or filenames look alike. Verify a second scan reports a changed file by hash and leaves archive files untouched. |

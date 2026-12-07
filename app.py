@@ -37,6 +37,10 @@ PROJECT_DB = ROOT / "projects.sqlite"
 SAMPLE_RUNS = ROOT / "output" / "verified"
 SOM_OPTIONS = ROOT / "output" / "som-hfl-options-reviewed"
 BEDACH_ISSUE = ROOT / "output" / "bedach-issue"
+# "Open a project" validates pasted JSON and redirects to a stable GET URL so a
+# browser refresh re-issues a GET instead of re-submitting the form.
+IMPORT_STAGED = {}
+IMPORT_STAGE_LIMIT = 64
 SAMPLE_LABELS = {**CASE_LABELS, "som-hfl": "SOM modified HFL",
                  "som-hydraulic-inputs": "SOM modified roughness and silt factor",
                  "takeoff-demo": "BOQ and BBS example"}
@@ -152,6 +156,97 @@ def table(values, labels):
     return "<table>" + "".join(cells) + "</table>"
 
 
+def render_markdown(text):
+    """Minimal Markdown to HTML for the served review-gate document."""
+    def inline(value):
+        value = escape(value)
+        value = re.sub(r"`([^`]+)`", r"<code>\1</code>", value)
+        value = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", value)
+        value = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", value)
+
+        def link(match):
+            label, href = match.group(1), match.group(2)
+            if href.startswith(("http://", "https://")):
+                return f'<a href="{escape(href, quote=True)}">{label}</a>'
+            # Local repository files are not served, so show the path as text.
+            return f'{label} <code>{href}</code>'
+
+        return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, value)
+
+    blocks, paragraph, items, list_tag, rows = [], [], [], None, []
+
+    def close_paragraph():
+        if paragraph:
+            blocks.append("<p>" + " ".join(paragraph) + "</p>")
+            paragraph.clear()
+
+    def close_list():
+        nonlocal list_tag
+        if list_tag:
+            entries = "".join(f"<li>{item}</li>" for item in items)
+            blocks.append(f"<{list_tag}>{entries}</{list_tag}>")
+            items.clear()
+            list_tag = None
+
+    def close_table():
+        if not rows:
+            return
+        header, *rest = rows
+        if rest and set("".join(rest[0]).strip()) <= set("-: "):
+            rest = rest[1:]
+        head = "".join(f"<th>{cell}</th>" for cell in header)
+        body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rest)
+        blocks.append(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>")
+        rows.clear()
+
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if line.startswith("|"):
+            close_paragraph()
+            close_list()
+            rows.append([inline(cell.strip()) for cell in line.strip("|").split("|")])
+            continue
+        close_table()
+        stripped = line.strip()
+        if not stripped:
+            close_paragraph()
+            close_list()
+            continue
+        heading = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+        if heading:
+            close_paragraph()
+            close_list()
+            level = len(heading.group(1))
+            blocks.append(f"<h{level}>{inline(heading.group(2))}</h{level}>")
+            continue
+        if len(stripped) >= 3 and set(stripped) <= set("-*_"):
+            close_paragraph()
+            close_list()
+            blocks.append("<hr>")
+            continue
+        if stripped.startswith(">"):
+            close_paragraph()
+            close_list()
+            blocks.append(f"<blockquote>{inline(stripped.lstrip('> ').strip())}</blockquote>")
+            continue
+        ordered = re.match(r"^\d+\.\s+(.*)$", stripped)
+        bullet = re.match(r"^[-*]\s+(.*)$", stripped)
+        if ordered or bullet:
+            close_paragraph()
+            tag = "ol" if ordered else "ul"
+            if list_tag and list_tag != tag:
+                close_list()
+            list_tag = tag
+            items.append(inline((ordered or bullet).group(1)))
+            continue
+        close_list()
+        paragraph.append(inline(stripped))
+    close_paragraph()
+    close_list()
+    close_table()
+    return "".join(blocks)
+
+
 def som_bearing_results(results):
     cases = results.get("bearing_review")
     if not cases:
@@ -192,6 +287,8 @@ def bedach_results(results):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/favicon.ico":
+            return self.serve_favicon()
         if path == "/intake-template.xlsx":
             return self.send_download("project-intake.xlsx", template_bytes())
         case = path.removeprefix("/intake-seed/").removesuffix(".xlsx")
@@ -231,6 +328,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_review_gate(as_md=path.endswith(".md"))
         if path in ("/chitorgarh", "/chitorgarh.json"):
             return self.serve_chitorgarh(as_json=path.endswith(".json"))
+        opened = re.fullmatch(r"/import/([0-9a-f]{32})", path)
+        if opened:
+            staged = IMPORT_STAGED.get(opened.group(1))
+            if staged is None:
+                return self.send_error(404)
+            return self.page(*staged)
         items = path.strip("/").split("/")
         if len(items) == 3 and items[0] == "bridge-verification" and re.fullmatch(RUN_PATTERN, items[1]):
             if items[1].split("_IST_", 1)[1].startswith("bridge-verification-") and items[2] in (
@@ -394,13 +497,22 @@ and the separate Larathi historical estimate. The reports retain the original Wo
                 kind = data["kind"][0]
                 payload = json.loads(data["project_json"][0])
                 if kind == "legacy":
-                    return self.page(kind, LegacyProject.parse(payload).to_dict())
-                if kind == "geometry":
-                    return self.page(kind, asdict(GeometryProject(**payload)))
-                if kind == "takeoff":
+                    staged = (kind, LegacyProject.parse(payload).to_dict())
+                elif kind == "geometry":
+                    staged = (kind, asdict(GeometryProject(**payload)))
+                elif kind == "takeoff":
                     calculate_takeoff(payload)
-                    return self.page(kind, payload)
-                raise ValueError("Select a valid project type.")
+                    staged = (kind, payload)
+                else:
+                    raise ValueError("Select a valid project type.")
+                token = uuid4().hex
+                IMPORT_STAGED[token] = staged
+                while len(IMPORT_STAGED) > IMPORT_STAGE_LIMIT:
+                    IMPORT_STAGED.pop(next(iter(IMPORT_STAGED)))
+                self.send_response(303)
+                self.send_header("Location", f"/import/{token}")
+                self.end_headers()
+                return
             if kind == "takeoff":
                 submitted_takeoff = json.loads(data["project_json"][0])
                 inputs = submitted_takeoff
@@ -455,10 +567,13 @@ and the separate Larathi historical estimate. The reports retain the original Wo
                 inputs = asdict(project)
                 results = project.results()
             else:
-                project = LegacyProject.parse({
-                    "case": data["case"][0],
-                    **{name: float(data[name][0]) for name in BINDINGS if data.get(name, [""])[0]},
-                })
+                case = data["case"][0]
+                # SIRVAL and BEDACH replay locked source inputs, so overrides only
+                # apply to SOM. A pre-filled field carried over from a SOM run is
+                # ignored here instead of failing the whole request.
+                overrides = ({name: float(data[name][0]) for name in BINDINGS if data.get(name, [""])[0]}
+                             if case == "som" else {})
+                project = LegacyProject.parse({"case": case, **overrides})
                 inputs = project.to_dict()
         except (UnicodeError, ValueError, KeyError, TypeError, ArithmeticError) as error:
             return self.send_error(400, explain=str(error))
@@ -539,13 +654,25 @@ and the separate Larathi historical estimate. The reports retain the original Wo
         content = gate_path.read_text(encoding="utf-8")
         if as_md:
             return self.respond(content, "text/markdown")
-        # Render as simple HTML
-        escaped = escape(content)
         body = (
             '<!doctype html><html lang="en"><meta charset="utf-8"><title>Review Gate</title>'
-            '<body style="font-family:monospace;max-width:900px;margin:auto;padding:24px;white-space:pre-wrap">'
-            f'{escaped}'
-            '<p><a href="/review-gate.md">Download Markdown</a> | <a href="/">Home</a></p></body></html>'
+            '<style>'
+            'body{font:15px/1.6 system-ui;max-width:56rem;margin:0 auto;padding:28px 24px 56px;color:#173449}'
+            'h1{font-size:26px;border-bottom:2px solid #cfe0e7;padding-bottom:8px}'
+            'h2{font-size:20px;margin-top:1.8em;color:#0c3a4e}'
+            'h3{font-size:16px}'
+            'table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}'
+            'th,td{border:1px solid #cfe0e7;padding:7px 9px;text-align:left;vertical-align:top}'
+            'th{background:#eef5f8}'
+            'blockquote{margin:14px 0;padding:8px 16px;border-left:4px solid #146579;background:#f2f8fa;color:#2b4a5a}'
+            'code{background:#eef3f5;padding:1px 5px;border-radius:4px;font-size:13px}'
+            'a{color:#0b647c}'
+            'hr{border:0;border-top:1px solid #d8e6ec;margin:24px 0}'
+            '.gate-actions{margin-top:32px;padding-top:14px;border-top:1px solid #d8e6ec;font-size:14px}'
+            '</style></head><body>'
+            f'{render_markdown(content)}'
+            '<p class="gate-actions"><a href="/review-gate.md">Download Markdown</a> | '
+            '<a href="/">Back to the project workspace</a></p></body></html>'
         )
         self.respond(body, "text/html")
 
@@ -803,12 +930,19 @@ certified for construction use.</div>
         return self.send_download(name, (folder / name).read_bytes())
 
     def send_download(self, name, payload):
+        inline = name.endswith((".svg", ".html"))
+        disposition = "inline" if inline else "attachment"
         self.send_response(200)
         self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
-        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.send_header("Content-Disposition", f'{disposition}; filename="{name}"')
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
+
+    def serve_favicon(self):
+        self.send_response(204)
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.end_headers()
 
     def page(self, kind=None, inputs=None, results=None, folder=None, route=None):
         geometry = inputs if kind == "geometry" else asdict(GeometryProject())
@@ -941,6 +1075,20 @@ certified for construction use.</div>
             )
         drawing_list = f'<ul>{"".join(extra_drawings)}</ul>' if extra_drawings else ""
         plate_html = "".join(plates)
+
+        def sample_button(key, artifact, label, css="btn btn-outline"):
+            if artifact in ARTIFACTS and (SAMPLE_RUNS / key / artifact).is_file():
+                return f'<a class="{css}" href="/samples/{key}/{artifact}">{label}</a>'
+            return ""
+
+        sample_outputs = "".join((
+            sample_button("som", "design-report.pdf", "SOM report (PDF)"),
+            sample_button("sirval", "design-report.pdf", "SIRVAL report (PDF)"),
+            sample_button("bedach-high", "design-report.pdf", "BEDACH HL (PDF)"),
+            sample_button("som", "plan.svg", "SOM plan (SVG)"),
+        ))
+        hero_sample = sample_button("som", "design-report.pdf", "SOM sample report")
+
         body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAJ-DESIGN</title>
@@ -962,10 +1110,18 @@ h2{{margin:0 0 10px;font-size:20px;color:#0d2d3f}} h3{{margin:14px 0 6px;font-si
 table{{width:100%;border-collapse:collapse;font-size:14px}} th,td{{text-align:left;padding:5px 12px 5px 0;border-bottom:1px solid #e5edf1}}
 th{{color:#156d73;font-weight:600}} code{{background:#eef3f5;padding:1px 5px;border-radius:3px;font-size:13px}}
 a{{color:#0b647c;text-decoration:none}} a:hover{{text-decoration:underline}}
+form label{{display:block;margin:10px 0;font-size:14px;color:#0c3a4e}}
+input,select,textarea{{font:inherit;width:100%;margin-top:4px;padding:7px 9px;border:1px solid #b9d2dc;border-radius:6px;background:#fff;box-sizing:border-box}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 18px;align-items:end;margin:10px 0}}
+.grid label{{margin:0}}
+button{{font:600 14px system-ui;padding:9px 18px;border:0;border-radius:6px;background:#146579;color:#fff;cursor:pointer}}
+button[type=button]{{background:#e3edf2;color:#0d2d3f}}
+button:disabled{{opacity:.6;cursor:default}}
 .action-row{{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}}
 .btn{{display:inline-block;border-radius:6px;padding:9px 18px;font:600 14px system-ui;cursor:pointer;border:0;text-decoration:none}}
 .btn-primary{{background:#146579;color:white}} .btn-outline{{background:white;border:1.5px solid #146579;color:#146579}}
 .disclaimer{{background:#fff8e1;border-left:4px solid #f5a623;padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;color:#6b4c00}}
+.hint{{font-size:13px;color:#3c5a54;background:#f2f8fa;border-radius:6px;padding:8px 12px}}
 .plate{{display:block;width:100%;height:auto}}
 .linework{{mix-blend-mode:multiply}}
 figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6px}}
@@ -989,7 +1145,7 @@ figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6p
   <a class="btn btn-outline" href="/conflicts">Engineering decisions</a>
   <a class="btn btn-outline" href="/review-gate">Release checklist</a>
   <a class="btn btn-outline" href="/composition">Applicable worksheets</a>
-  <a class="btn btn-outline" href="/samples/som/design-report.pdf">SOM sample report</a>
+  {hero_sample}
 </div>
 
 <section>
@@ -1066,18 +1222,14 @@ figure{{margin:0 0 16px}} figcaption{{font-size:13px;color:#3c5a54;margin-top:6p
     <tr><td>Deck slab</td><td>719.17 m³</td><td>5,625/m³</td></tr>
     <tr><td>Footing shear τ</td><td colspan="2">0.06 N/mm² &lt; 0.23 (FOOTING REINFORCEMEN.pdf)</td></tr>
   </table>
-  <p style="font-size:13px;margin-top:8px">Source: Intali BHadsoda New.xlsx (latest base estimate)</p>
+  <p style="font-size:13px;margin-top:8px">Source: Intali BHadsoda New.xlsx (latest base estimate).
+  <a href="/chitorgarh">Open the Chitorgarh reference</a> · <a href="/chitorgarh.json">JSON</a></p>
 </section>
 
 <section>
   <h2>Sample outputs</h2>
   {sample_links if sample_links else '<p>Generate a run first to see downloads here.</p>'}
-  <div class="action-row" style="margin-top:12px">
-    <a class="btn btn-outline" href="/samples/som/design-report.pdf">SOM report (PDF)</a>
-    <a class="btn btn-outline" href="/samples/sirval/design-report.pdf">SIRVAL report (PDF)</a>
-    <a class="btn btn-outline" href="/samples/bedach-high/design-report.pdf">BEDACH HL (PDF)</a>
-    <a class="btn btn-outline" href="/samples/som/plan.svg">SOM plan (SVG)</a>
-  </div>
+  {f'<div class="action-row" style="margin-top:12px">{sample_outputs}</div>' if sample_outputs else ''}
 </section>
 
 </div>
@@ -1181,9 +1333,10 @@ Add survey and rate entries in the supporting sheets when available.</p>
 <section><h2>Legacy workbook verification</h2>
 <p>SOM accepts the mapped overrides below. Blank fields use source values. SIRVAL and BEDACH use source values.
 All results require engineering review before construction.</p>
-<form action="/legacy" method="post"><div class="grid">
-<label>Bridge project<select name="case">{case_options}</select></label>
-{legacy_fields}</div><button>Run workbook verification</button></form></section>
+<form id="legacy-form" action="/legacy" method="post"><div class="grid">
+<label>Bridge project<select name="case" id="legacy-case">{case_options}</select></label>
+{legacy_fields}</div><p class="legacy-override-note" id="legacy-note" hidden></p>
+<button>Run workbook verification</button></form></section>
 <section><h2>Preliminary geometry</h2><p>Geometry inputs drive schematic drawings and deck concrete quantity.
 The default dimensions use the SIRVAL preamble. Deck thickness is a trial input.</p>
 <form action="/geometry" method="post"><div class="grid">{geometry_fields}</div>
@@ -1215,8 +1368,13 @@ and optional pricing to the takeoff JSON. The volume uses gross centre-to-centre
 <select name="rate_intake"><option value="">Use rates entered in takeoff</option>{rate_options}</select></label>
 <p>To apply a scheduled rate, enter its item code as <code>rate_item</code> on a measured line. Use m3 for volume items and kg for bars.</p>
 <label>Takeoff project JSON
-<textarea name="project_json" rows="6" required>{takeoff_text}</textarea></label>
-<p><button>Calculate and save takeoff</button></p></form></section>
+<textarea name="project_json" id="takeoff-json" rows="6" required>{takeoff_text}</textarea></label>
+<p class="hint">Volume lines use <code>item, description, reference, count, length_m, width_m, depth_m</code>.
+Bar lines use <code>member, mark, reference, count, diameter_mm, cut_length_mm, unit_mass_kg_m</code>.
+Add optional <code>rate_per_m3</code> / <code>rate_per_kg</code>, a <code>rate_components</code> build-up, or a
+<code>rate_item</code> code from a dated schedule.</p>
+<p><button type="button" id="takeoff-example">Load example JSON</button>
+<button>Calculate and save takeoff</button></p></form></section>
 <section><h2>Open a project</h2>
 <form action="/import" method="post"><div class="grid">
 <label>Project type<select name="kind"><option value="legacy">Legacy workbook</option>
@@ -1283,6 +1441,50 @@ checkForm.addEventListener("submit", async (event) => {{
         submit.disabled = false;
     }}
 }});
+const legacyForm = document.querySelector("#legacy-form");
+if (legacyForm) {{
+    const legacyCase = document.querySelector("#legacy-case");
+    const legacyNote = document.querySelector("#legacy-note");
+    const legacyOverrides = ["hfl", "manning_n", "silt_factor", "sbc_t_m2", "rock_embedment"];
+    const syncLegacyOverrides = () => {{
+        const som = legacyCase.value === "som";
+        legacyNote.hidden = som;
+        legacyNote.textContent = som ? "" :
+            "The selected case replays locked source inputs, so the override fields are cleared and ignored.";
+        legacyOverrides.forEach((name) => {{
+            const input = legacyForm.elements[name];
+            if (!input) return;
+            input.disabled = !som;
+            if (!som) input.value = "";
+        }});
+    }};
+    legacyCase.addEventListener("change", syncLegacyOverrides);
+    syncLegacyOverrides();
+    legacyForm.addEventListener("submit", () => {{
+        const button = legacyForm.querySelector("button");
+        if (button) {{
+            button.disabled = true;
+            button.textContent = "Running workbook verification…";
+        }}
+        legacyNote.hidden = false;
+        legacyNote.textContent = "Replaying the source workbook. This can take up to a minute for SOM.";
+    }});
+}}
+const takeoffButton = document.querySelector("#takeoff-example");
+if (takeoffButton) {{
+    const takeoffExample = {{
+        project: "Example takeoff", currency: "INR", rate_basis: "Illustrative rates",
+        volumes: [{{item: "V1", description: "Rectangular concrete block",
+            reference: "Example dimensions", count: 2, length_m: 3, width_m: 2,
+            depth_m: 0.5, rate_per_m3: 100}}],
+        bars: [{{member: "Example member", mark: "B1", reference: "Example drawing ref",
+            count: 4, diameter_mm: 12, cut_length_mm: 2500, unit_mass_kg_m: 0.888,
+            rate_per_kg: 50}}]
+    }};
+    takeoffButton.addEventListener("click", () => {{
+        document.querySelector("#takeoff-json").value = JSON.stringify(takeoffExample, null, 2);
+    }});
+}}
 </script></html>"""
         self.respond(body, "text/html")
 
@@ -1293,6 +1495,28 @@ checkForm.addEventListener("submit", async (event) => {{
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)
+
+    def send_error(self, code, message=None, explain=None):
+        short, long = self.responses.get(code, ("Error", "Error"))
+        message = message or short
+        detail = (explain or long).strip()
+        if detail and not detail.endswith((".", "!", "?")):
+            detail += "."
+        body = (
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            f"<title>{code} {escape(message)}</title>"
+            "<style>body{font:16px system-ui;max-width:42rem;margin:3rem auto;padding:0 1.2rem;color:#173449}"
+            "h1{font-size:20px;margin:0 0 8px}a{color:#0b647c}</style>"
+            f"<main><h1>{code} — {escape(message)}</h1><p>{escape(detail)}</p>"
+            '<p><a href="/">Back to the project workspace</a></p></main></html>'
+        )
+        encoded = body.encode("utf-8")
+        self.send_response(code, message)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(encoded)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,27 @@
+{
+  "basis": "Fictional inputs for archive-inspired regression tests",
+  "hydraulics": {
+    "stations_m": [[0, 10], [6, 10], [12, 10]],
+    "hfl_m": 12,
+    "roughness": 0.04,
+    "slope_endpoints_m": [[0, 10], [625, 9]],
+    "expected": {"area_m2": 24, "perimeter_m": 12, "velocity_m_s": 1.5874010519681994, "discharge_m3_s": 38.09762524723679},
+    "afflux": {"inputs": [100, 100, [15, 5], 2, 200, 12], "expected": {"net_bridge_area_m2": 80, "afflux_m": 0.14, "flood_level_with_afflux_m": 12.14, "obstructed_velocity_m_s": 2.5}}
+  },
+  "footing": [
+    {"id": "biaxial-full-contact", "inputs": [1200, 3, 4, -80, 60, 150], "expected": {"q_min": 80, "q_max": 120, "full_contact": true, "within_sbc": true}},
+    {"id": "biaxial-uplift", "inputs": [1200, 3, 4, -480, 360, 250], "expected": {"q_min": -20, "q_max": 220, "full_contact": false, "within_sbc": null}},
+    {"id": "one-axis-partial-contact", "inputs": [900, 6, 3, -1800], "expected": {"state": "partial_contact", "contact_length_m": 3, "q_min_kpa": 0, "q_max_kpa": 200}},
+    {"id": "one-axis-resultant-at-edge", "inputs": [900, 6, 3, 2700], "expected": {"state": "resultant_at_or_beyond_edge", "contact_length_m": null, "q_max_kpa": null}}
+  ],
+  "takeoff": {
+    "inputs": {
+      "project": "Fictional bridge quantity trial",
+      "currency": "INR",
+      "rate_basis": "Illustrative rate assumption",
+      "volumes": [{"item": "V1", "description": "Concrete block", "reference": "Synthetic measurement", "count": 3, "length_m": 2.4, "width_m": 1.5, "depth_m": 0.8, "rate_per_m3": 200}],
+      "bars": [{"member": "Example member", "mark": "B1", "reference": "Synthetic schedule", "count": 5, "diameter_mm": 10, "cut_length_mm": 1700, "unit_mass_kg_m": 0.617}]
+    },
+    "expected": {"Volume (m³)": "8.640", "Bar mass (kg)": "5.2445", "Priced subtotal": "1728.00", "Unpriced lines": 1, "Total": null}
+  }
+}

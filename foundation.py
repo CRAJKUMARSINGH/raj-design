@@ -1,6 +1,6 @@
 """Uniaxial rectangular footing contact under a linear compression model."""
 
-from math import isclose, isfinite
+from math import fsum, isclose, isfinite, pi, sqrt
 
 from design import footing
 
@@ -174,4 +174,119 @@ def footing_contact_evidence(force, width, length, moment_x, moment_y, full_cont
         "status": "uniaxial_diagnostic", "moment_axis": axis, "resultant": resultant,
         "basis": "BEDACH CAN-ABUTMENT FOOTING DESIGN D5:D10, compression-only one-axis model.",
         **uniaxial_contact(force, span, breadth, moment),
+    }
+
+
+def pile_group_loads(vertical_kn, moment_x_knm, moment_y_knm, pile_positions):
+    """Axial load on each pile by biaxial distribution.
+
+    P_i = V/n + Mx * y_i / Σy_i² + My * x_i / Σx_i²
+
+    pile_positions: list of (x, y) coordinate pairs in metres (≥ 4 entries, no duplicates).
+
+    Returns a dict with pile_loads_kn, max_load_kn, min_load_kn, governing_pile_index,
+    review_status, and disclaimer.
+
+    Not certified for construction use.
+    """
+    inputs = (vertical_kn, moment_x_knm, moment_y_knm)
+    if not all(isfinite(v) for v in inputs):
+        raise ValueError("pile_group_loads requires finite vertical_kn, moment_x_knm, moment_y_knm.")
+    if len(pile_positions) < 4:
+        raise ValueError(
+            f"pile_group_loads requires at least 4 pile positions; {len(pile_positions)} supplied."
+        )
+    for i, (xi, yi) in enumerate(pile_positions):
+        if not (isfinite(xi) and isfinite(yi)):
+            raise ValueError(f"pile_positions[{i}] contains a non-finite coordinate.")
+    for i in range(len(pile_positions)):
+        for j in range(i + 1, len(pile_positions)):
+            xi, yi = pile_positions[i]
+            xj, yj = pile_positions[j]
+            dist = sqrt((xi - xj) ** 2 + (yi - yj) ** 2)
+            if dist < 1e-6:
+                raise ValueError(
+                    f"pile_positions[{i}] and pile_positions[{j}] are closer than 1e-6 m "
+                    f"(distance = {dist:.2e} m); duplicate positions are not permitted."
+                )
+    n = len(pile_positions)
+    xs = [pos[0] for pos in pile_positions]
+    ys = [pos[1] for pos in pile_positions]
+    sum_x2 = fsum(x ** 2 for x in xs)
+    sum_y2 = fsum(y ** 2 for y in ys)
+    if sum_x2 == 0 and moment_y_knm != 0:
+        raise ValueError(
+            "Moment arm is zero in x — pile layout requires review "
+            "(all piles share the same x-coordinate but moment_y_knm is non-zero)."
+        )
+    if sum_y2 == 0 and moment_x_knm != 0:
+        raise ValueError(
+            "Moment arm is zero in y — pile layout requires review "
+            "(all piles share the same y-coordinate but moment_x_knm is non-zero)."
+        )
+    v_per_pile = vertical_kn / n
+    loads = []
+    for x, y in pile_positions:
+        mx_term = (moment_x_knm * y / sum_y2) if sum_y2 != 0 else 0.0
+        my_term = (moment_y_knm * x / sum_x2) if sum_x2 != 0 else 0.0
+        loads.append(fsum([v_per_pile, mx_term, my_term]))
+    max_load = max(loads)
+    min_load = min(loads)
+    governing_index = loads.index(max_load)
+    return {
+        "pile_loads_kn": loads,
+        "max_load_kn": max_load,
+        "min_load_kn": min_load,
+        "governing_pile_index": governing_index,
+        "review_status": "engineering_review_required",
+        "disclaimer": "Not certified for construction use.",
+    }
+
+
+def pile_group_capacity(pile_load_kn, pile_diameter_mm, embedded_length_m,
+                        unit_skin_friction_kpa, end_bearing_kpa):
+    """Preliminary single-pile capacity by unit friction and end bearing.
+
+    Capacity = π × d × L × fs + (π/4) × d² × fb
+
+    All inputs must be finite and positive. Returns capacity_kn, utilisation_ratio,
+    review_status, and disclaimer.
+
+    Not validated against IS 2911; requires independent geotechnical review.
+    """
+    inputs = (pile_load_kn, pile_diameter_mm, embedded_length_m,
+              unit_skin_friction_kpa, end_bearing_kpa)
+    if not all(isfinite(v) for v in inputs):
+        raise ValueError(
+            "pile_group_capacity requires finite pile_load_kn, pile_diameter_mm, "
+            "embedded_length_m, unit_skin_friction_kpa, end_bearing_kpa."
+        )
+    if min(inputs) <= 0:
+        raise ValueError(
+            "pile_group_capacity requires all inputs to be positive: "
+            "pile_load_kn, pile_diameter_mm, embedded_length_m, "
+            "unit_skin_friction_kpa, and end_bearing_kpa must each be > 0."
+        )
+    d_m = pile_diameter_mm / 1000.0
+    skin_area_m2 = pi * d_m * embedded_length_m
+    end_area_m2 = pi / 4 * d_m ** 2
+    skin_friction_kn = skin_area_m2 * unit_skin_friction_kpa
+    end_bearing_kn = end_area_m2 * end_bearing_kpa
+    capacity_kn = skin_friction_kn + end_bearing_kn
+    utilisation = pile_load_kn / capacity_kn
+    return {
+        "capacity_kn": capacity_kn,
+        "skin_friction_kn": skin_friction_kn,
+        "end_bearing_kn": end_bearing_kn,
+        "utilisation_ratio": utilisation,
+        "pile_diameter_mm": pile_diameter_mm,
+        "embedded_length_m": embedded_length_m,
+        "review_status": "engineering_review_required",
+        "source_workbook_sha256": None,
+        "source_sheet": None,
+        "source_cell": None,
+        "disclaimer": (
+            "Not certified for construction use — preliminary pile capacity estimate only. "
+            "Requires independent geotechnical review per IS 2911."
+        ),
     }
